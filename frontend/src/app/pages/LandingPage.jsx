@@ -1,0 +1,349 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import {
+  ArrowRight, BellRing, CalendarClock, Check, ChevronDown, CreditCard, Fingerprint, History, KeyRound, LockKeyhole,
+  MailCheck, Menu, Moon, ScanLine, ShieldCheck, Sun, Wallet, X,
+} from "lucide-react";
+import { Logo } from "../components/Logo";
+import { CardPreview } from "../components/CardPreview";
+import { useTheme } from "../context/ThemeContext";
+
+/* Content mirrors what the app really does (see README): no figures or partners are implied
+   beyond the product's own features. */
+
+const NAV = [
+  ["Features", "#features"],
+  ["How it works", "#how-it-works"],
+  ["Security", "#security"],
+  ["FAQ", "#faq"],
+];
+
+// Bank logos shipped in public/banks (card_providers master data lists 32 banks).
+const BANKS = [
+  ["sbi", "SBI Card"], ["hdfc", "HDFC Bank"], ["icici", "ICICI Bank"], ["axis", "Axis Bank"], ["kotak", "Kotak"],
+  ["amex", "American Express"], ["idfc", "IDFC FIRST"], ["indusind", "IndusInd"], ["yes", "YES Bank"],
+  ["au", "AU Bank"], ["rbl", "RBL Bank"], ["hsbc", "HSBC"], ["sc", "Standard Chartered"], ["bob", "BOBCARD"],
+];
+
+const FEATURES = [
+  { icon: CreditCard, title: "Link your credit cards", text: "Pick your bank, enter the last 4 digits and confirm with an OTP to your registered mobile. We never ask for your full card number or CVV." },
+  { icon: Wallet, title: "Pay EMIs with your card", text: "Pay an EMI or part-payment with a linked credit card through Cashfree. Every payment is confirmed server-to-server before it shows as paid." },
+  { icon: CalendarClock, title: "Loans and EMIs in one view", text: "See what is due, when, and what you have already paid in the app — with figures shown only when your lender provides them." },
+  { icon: History, title: "Complete payment history", text: "Every payment with its status, receipt number and the card used. Filter by loan or status in a tap." },
+  { icon: ScanLine, title: "Scan & pay any UPI QR", text: "Scan a UPI code and hand it straight to your UPI app. Your recent scans stay in one list." },
+  { icon: BellRing, title: "Alerts that matter", text: "Optional emails when a payment succeeds or fails and when your account is signed in on a new device." },
+];
+
+const STEPS = [
+  { icon: MailCheck, title: "Create your account", text: "Your name, mobile, email and a password. Verify your email once with a 5-digit code." },
+  { icon: CreditCard, title: "Link a credit card", text: "Choose your bank, enter the last 4 digits and confirm with an OTP." },
+  { icon: Fingerprint, title: "Secure the app", text: "Set a 4-digit MPIN and, if your device supports it, fingerprint or Face ID." },
+  { icon: Wallet, title: "Pay your EMIs", text: "Choose the amount, pay with your linked card and get a receipt instantly." },
+];
+
+const SECURITY = [
+  "Passwords and MPINs are stored only as salted, slow hashes — never in readable form.",
+  "Only the last 4 digits of a card are ever stored. No full card number, no CVV.",
+  "Payments are confirmed with Cashfree server-to-server; the browser can never mark one as paid.",
+  "The app locks itself when idle. Unlock with your MPIN or biometrics.",
+  "Signed-in devices are listed in Settings, and you can sign any of them out.",
+  "Rotating session tokens: a stolen sign-in token stops working the moment it is reused.",
+];
+
+const FAQS = [
+  ["Is LendEase a bank or a lender?",
+    "No. LendEase helps you keep track of your loans and pay EMIs with the credit cards you already have. Your loan stays with your lender and your card with your bank."],
+  ["Do I have to share my card number?",
+    "No. To link a card you only enter its last 4 digits and confirm an OTP sent to your registered mobile. When you pay, the card details are entered in Cashfree's secure checkout, never in LendEase."],
+  ["Which banks are supported?",
+    "Credit cards from 32 Indian banks and card issuers can be linked today, including SBI Card, HDFC Bank, ICICI Bank, Axis Bank, Kotak and American Express."],
+  ["Which lenders can I link?",
+    "Lender integrations are being added. Each lender must confirm that a loan belongs to you before it appears in the app, so a loan number alone is never enough."],
+  ["Do I need a code every time I sign in?",
+    "No. You verify your email once with a 5-digit code when you create your account. After that, you sign in with your email and password, and the app itself is protected by your MPIN."],
+];
+
+function ThemeToggle() {
+  const { theme, setTheme } = useTheme();
+  const dark = theme === "dark" || (theme === "system" && typeof window !== "undefined"
+    && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+  return (
+    <button type="button" onClick={() => setTheme(dark ? "light" : "dark")}
+      aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+      className="w-10 h-10 rounded-xl flex items-center justify-center text-muted hover:text-fg hover:bg-surface-2 transition-colors">
+      {dark ? <Sun className="w-[18px] h-[18px]" aria-hidden /> : <Moon className="w-[18px] h-[18px]" aria-hidden />}
+    </button>
+  );
+}
+
+function CtaLink({ to, children, variant = "primary", className = "" }) {
+  const styles = variant === "primary"
+    ? "bg-mint-600 text-on-primary hover:bg-mint-500 active:bg-mint-700 shadow-sm"
+    : variant === "dark"
+      ? "bg-white/10 text-white border border-white/15 hover:bg-white/15"
+      : "bg-surface border border-line-strong text-fg hover:bg-surface-2";
+  return (
+    <Link to={to} className={`inline-flex items-center justify-center gap-2 h-12 px-5 rounded-[var(--radius-control)] text-sm sm:text-[15px] font-semibold transition-colors ${styles} ${className}`}>
+      {children}
+    </Link>
+  );
+}
+
+function SectionHeading({ eyebrow, title, text, center = true, inverse = false }) {
+  return (
+    <div className={center ? "text-center max-w-2xl mx-auto" : "max-w-xl"}>
+      <p className={`text-xs font-bold uppercase tracking-[0.18em] ${inverse ? "text-mint-400" : "text-accent"}`}>{eyebrow}</p>
+      <h2 className={`mt-3 text-[28px] sm:text-4xl font-extrabold tracking-tight leading-[1.15] ${inverse ? "text-white" : "text-fg"}`}>{title}</h2>
+      {text && <p className={`mt-4 text-[15px] sm:text-base leading-relaxed ${inverse ? "text-neutral-400" : "text-muted"}`}>{text}</p>}
+    </div>
+  );
+}
+
+/** A product preview built from the app's own components (illustrative values). */
+function HeroVisual() {
+  return (
+    <div className="relative mx-auto w-full max-w-[420px] lg:max-w-none">
+      <div aria-hidden className="absolute -inset-6 sm:-inset-10 rounded-[40px] bg-[radial-gradient(60%_60%_at_50%_40%,rgb(0_245_184/0.25),transparent_70%)]" />
+      <div className="relative">
+        <CardPreview last4="4321" network="VISA" name="Asha Rao" issuer="HDFC Bank" brand="#0F3D7A" className="mx-auto lg:ml-auto lg:mr-0 rotate-[-4deg]" />
+        <div className="absolute -bottom-14 left-0 sm:-left-4 w-[78%] max-w-[300px] rounded-[var(--radius-card)] bg-surface border border-line shadow-[var(--shadow-pop)] p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-muted">Personal Loan EMI</p>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-warning-soft text-warning-fg">Due in 4 days</span>
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-fg tabular">₹12,850</p>
+          <div className="mt-3 flex items-center gap-2 text-xs text-muted">
+            <CreditCard className="w-3.5 h-3.5" aria-hidden /> HDFC card •••• 4321
+          </div>
+          <div className="mt-3 h-9 rounded-xl bg-mint-600 text-on-primary text-sm font-semibold flex items-center justify-center">Pay EMI</div>
+        </div>
+        <div className="absolute -top-6 right-2 sm:-right-2 rounded-2xl bg-surface border border-line shadow-[var(--shadow-card)] px-3.5 py-2.5 flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-full bg-accent-soft flex items-center justify-center">
+            <Check className="w-4 h-4 text-accent" aria-hidden />
+          </span>
+          <span>
+            <span className="block text-xs font-bold text-fg">Payment confirmed</span>
+            <span className="block text-[11px] text-muted">Verified with Cashfree</span>
+          </span>
+        </div>
+      </div>
+      <p className="sr-only">Illustration: a linked credit card and an upcoming EMI ready to pay.</p>
+    </div>
+  );
+}
+
+function Faq({ q, a }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-b border-line">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        className="w-full flex items-center justify-between gap-4 py-5 text-left text-[15px] sm:text-base font-semibold text-fg">
+        {q}
+        <ChevronDown className={`w-5 h-5 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && <p className="pb-5 -mt-1 text-[15px] leading-relaxed text-muted">{a}</p>}
+    </div>
+  );
+}
+
+export function LandingPage() {
+  const [menu, setMenu] = useState(false);
+  const year = new Date().getFullYear();
+
+  return (
+    <div className="min-h-dvh bg-page text-fg">
+      {/* ── Header ─────────────────────────────────────────────────────── */}
+      <header className="sticky top-0 z-40 bg-page/85 backdrop-blur-md border-b border-line/70">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <Link to="/" aria-label="LendEase home"><Logo size="sm" /></Link>
+          <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
+            {NAV.map(([label, href]) => (
+              <a key={href} href={href} className="px-3 py-2 rounded-lg text-sm font-medium text-muted hover:text-fg hover:bg-surface-2 transition-colors">{label}</a>
+            ))}
+          </nav>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <ThemeToggle />
+            <Link to="/welcome?mode=signin" className="hidden sm:inline-flex h-10 px-4 items-center rounded-xl text-sm font-semibold text-fg hover:bg-surface-2">Sign in</Link>
+            <span className="hidden sm:block"><CtaLink to="/welcome?mode=register" className="!h-10 !px-4">Get started</CtaLink></span>
+            <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label="Menu"
+              className="md:hidden w-10 h-10 rounded-xl flex items-center justify-center text-fg hover:bg-surface-2">
+              {menu ? <X className="w-5 h-5" aria-hidden /> : <Menu className="w-5 h-5" aria-hidden />}
+            </button>
+          </div>
+        </div>
+        {menu && (
+          <nav aria-label="Mobile" className="md:hidden border-t border-line bg-page px-4 py-3 space-y-1">
+            {NAV.map(([label, href]) => (
+              <a key={href} href={href} onClick={() => setMenu(false)} className="block px-3 py-2.5 rounded-lg text-[15px] font-medium text-fg hover:bg-surface-2">{label}</a>
+            ))}
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <CtaLink to="/welcome?mode=signin" variant="secondary">Sign in</CtaLink>
+              <CtaLink to="/welcome?mode=register">Get started</CtaLink>
+            </div>
+          </nav>
+        )}
+      </header>
+
+      <main>
+        {/* ── Hero ───────────────────────────────────────────────────────── */}
+        <section className="relative overflow-hidden brand-glow">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-28 sm:pb-32 grid lg:grid-cols-[1.05fr_1fr] gap-16 lg:gap-10 items-center">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted">
+                <ShieldCheck className="w-3.5 h-3.5 text-accent" aria-hidden /> Bank-grade security, built in
+              </span>
+              <h1 className="mt-5 text-[40px] leading-[1.06] sm:text-[56px] font-extrabold tracking-tight text-fg">
+                Pay your EMIs with the <span className="text-accent">credit card</span> you already have.
+              </h1>
+              <p className="mt-5 text-base sm:text-lg leading-relaxed text-muted max-w-xl">
+                LendEase brings your credit cards and loan EMIs together. Link a card with a quick OTP, pay EMIs in a
+                few taps and keep every receipt — all behind your MPIN or fingerprint.
+              </p>
+              <div className="mt-8 flex flex-col xs:flex-row gap-3">
+                <CtaLink to="/welcome?mode=register">Create your free account <ArrowRight className="w-4 h-4" aria-hidden /></CtaLink>
+                <CtaLink to="/welcome?mode=signin" variant="secondary">I already have an account</CtaLink>
+              </div>
+              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+                {["No card number or CVV stored", "32 banks supported", "MPIN + biometric lock"].map((t) => (
+                  <li key={t} className="flex items-center gap-2"><Check className="w-4 h-4 text-accent" aria-hidden />{t}</li>
+                ))}
+              </ul>
+            </div>
+            <HeroVisual />
+          </div>
+        </section>
+
+        {/* ── Banks ──────────────────────────────────────────────────────── */}
+        <section aria-labelledby="banks-title" className="border-y border-line bg-surface">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+            <p id="banks-title" className="text-center text-sm font-semibold text-muted">Link credit cards from 32 Indian banks and card issuers</p>
+            <ul className="mt-6 flex flex-wrap justify-center gap-3 sm:gap-4">
+              {BANKS.map(([file, name]) => (
+                <li key={file} title={name}
+                  className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border border-line flex items-center justify-center shadow-[var(--shadow-card)]">
+                  <img src={`/banks/${file}.png`} alt={name} loading="lazy" className="w-[70%] h-[70%] object-contain" />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* ── Features ───────────────────────────────────────────────────── */}
+        <section id="features" className="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28">
+          <SectionHeading eyebrow="Features" title="Everything for your cards and EMIs, in one secure app"
+            text="Designed around how you actually repay: link once, pay on time, keep proof of every payment." />
+          <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {FEATURES.map((f) => (
+              <article key={f.title} className="rounded-[var(--radius-card)] bg-surface border border-line p-6 shadow-[var(--shadow-card)] hover:border-line-strong transition-colors">
+                <span className="w-11 h-11 rounded-xl bg-accent-soft flex items-center justify-center">
+                  <f.icon className="w-5 h-5 text-accent" aria-hidden />
+                </span>
+                <h3 className="mt-5 text-lg font-bold text-fg">{f.title}</h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-muted">{f.text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* ── How it works ───────────────────────────────────────────────── */}
+        <section id="how-it-works" className="scroll-mt-20 bg-surface border-y border-line">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28">
+            <SectionHeading eyebrow="How it works" title="Up and running in four steps"
+              text="The whole setup takes a few minutes, and you only verify your email once." />
+            <ol className="mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {STEPS.map((s, i) => (
+                <li key={s.title} className="relative rounded-[var(--radius-card)] border border-line bg-page p-6">
+                  <span className="font-mono text-xs font-semibold text-accent">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="mt-4 w-11 h-11 rounded-xl bg-ink-950 flex items-center justify-center">
+                    <s.icon className="w-5 h-5 text-mint-400" aria-hidden />
+                  </span>
+                  <h3 className="mt-5 text-base font-bold text-fg">{s.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{s.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* ── Security ───────────────────────────────────────────────────── */}
+        <section id="security" className="scroll-mt-20 relative overflow-hidden bg-ink-950 text-white">
+          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(55%_50%_at_0%_0%,rgb(0_245_184/0.18),transparent_70%),radial-gradient(45%_45%_at_100%_100%,rgb(0_145_112/0.22),transparent_70%)]" />
+          <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28 grid lg:grid-cols-[0.9fr_1.1fr] gap-12 items-start">
+            <div>
+              <SectionHeading inverse center={false} eyebrow="Security" title="Your money moves. Your data doesn't."
+                text="Security is not a setting in LendEase — it is how every part of the app is built." />
+              <div className="mt-8 flex gap-3">
+                {[[LockKeyhole, "MPIN lock"], [Fingerprint, "Biometrics"], [KeyRound, "Hashed secrets"]].map(([Icon, label]) => (
+                  <span key={label} className="flex-1 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-center">
+                    <Icon className="w-5 h-5 mx-auto text-mint-400" aria-hidden />
+                    <span className="mt-2 block text-xs font-semibold text-neutral-300">{label}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+            <ul className="grid sm:grid-cols-2 gap-4">
+              {SECURITY.map((t) => (
+                <li key={t} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 flex gap-3">
+                  <span className="mt-0.5 w-6 h-6 rounded-full bg-mint-600/20 flex items-center justify-center shrink-0">
+                    <Check className="w-3.5 h-3.5 text-mint-400" aria-hidden />
+                  </span>
+                  <span className="text-sm leading-relaxed text-neutral-300">{t}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* ── FAQ ────────────────────────────────────────────────────────── */}
+        <section id="faq" className="scroll-mt-20 max-w-3xl mx-auto px-4 sm:px-6 py-20 sm:py-28">
+          <SectionHeading eyebrow="FAQ" title="Questions, answered" />
+          <div className="mt-10 border-t border-line">
+            {FAQS.map(([q, a]) => <Faq key={q} q={q} a={a} />)}
+          </div>
+        </section>
+
+        {/* ── Final CTA ──────────────────────────────────────────────────── */}
+        <section className="px-4 sm:px-6 pb-20 sm:pb-28">
+          <div className="relative overflow-hidden max-w-6xl mx-auto rounded-[28px] bg-ink-950 px-6 sm:px-12 py-14 sm:py-16 text-center">
+            <div aria-hidden className="absolute inset-0 bg-[radial-gradient(50%_70%_at_50%_0%,rgb(0_245_184/0.25),transparent_70%)]" />
+            <div className="relative">
+              <h2 className="text-[28px] sm:text-4xl font-extrabold tracking-tight text-white">Make your next EMI the easiest one yet.</h2>
+              <p className="mt-4 text-neutral-400 max-w-xl mx-auto">Create your account, verify your email once and link your first card in minutes.</p>
+              <div className="mt-8 flex flex-col xs:flex-row gap-3 justify-center">
+                <CtaLink to="/welcome?mode=register">Get started — it's free <ArrowRight className="w-4 h-4" aria-hidden /></CtaLink>
+                <CtaLink to="/welcome?mode=signin" variant="dark">Sign in</CtaLink>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* ── Footer ──────────────────────────────────────────────────────── */}
+      <footer className="border-t border-line bg-surface">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col md:flex-row gap-6 md:items-center md:justify-between">
+          <div>
+            <Logo size="sm" />
+            <p className="mt-3 text-sm text-muted max-w-sm">Link your credit cards, pay your loan EMIs and keep every receipt — securely.</p>
+          </div>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            {NAV.map(([label, href]) => <a key={href} href={href} className="text-muted hover:text-fg">{label}</a>)}
+            <Link to="/welcome?mode=signin" className="text-muted hover:text-fg">Sign in</Link>
+          </nav>
+        </div>
+        <div className="border-t border-line">
+          <nav aria-label="Legal" className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {[["Privacy Policy", "/privacy"], ["Terms of Service", "/terms"], ["Refunds & Cancellations", "/refunds"],
+              ["Contact us", "/contact"], ["Delete account", "/delete-account"]].map(([label, to]) => (
+              <Link key={to} to={to} className="text-muted hover:text-fg">{label}</Link>
+            ))}
+          </nav>
+        </div>
+        <div className="border-t border-line">
+          <p className="max-w-6xl mx-auto px-4 sm:px-6 py-5 text-xs text-subtle">
+            © {year} LendEase. LendEase is not a bank or a lender. Card payments are processed by Cashfree Payments.
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}

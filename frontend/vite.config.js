@@ -3,7 +3,7 @@ import path from "path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 
-// The dev server proxies /v1 to Flask so the browser sees ONE origin: the
+// The dev server proxies /v1 to the FastAPI backend so the browser sees ONE origin: the
 // httpOnly refresh cookie (SameSite=Strict) then works without CORS credentials.
 export default defineConfig({
   plugins: [react(), tailwindcss()],

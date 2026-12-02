@@ -9,7 +9,7 @@ from portal.models.loan_payments import LoanPayments, PaymentStatus
 
 
 def paid_in_app_since_snapshot(loan):
-    """Sum of payments confirmed by Razorpay after the lender's figures were taken.
+    """Sum of payments confirmed by Cashfree after the lender's figures were taken.
     The lender's balance does not reflect these yet."""
     q = db.session.query(func.coalesce(func.sum(LoanPayments.amount), 0)).filter(
         LoanPayments.loan_id == loan.loan_id, LoanPayments.status == PaymentStatus.SUCCESS)

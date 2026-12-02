@@ -26,14 +26,12 @@ class BaseConfig:
 
     # ── Database ───────────────────────────────────────────────────────────
     SQLALCHEMY_DATABASE_URI = os.getenv('DATABASE_URL', '')
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ECHO = False
     SQLALCHEMY_ENGINE_OPTIONS = {'pool_pre_ping': True, 'pool_recycle': 1800}
 
     # ── JWT (short-lived access token; refresh token is an opaque httpOnly cookie) ──
     JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', '')
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=int(os.getenv('JWT_ACCESS_TOKEN_EXPIRES_MINUTES', 15)))
-    JWT_TOKEN_LOCATION = ['headers']
     JWT_ALGORITHM = 'HS256'
 
     # ── Sessions / app lock ────────────────────────────────────────────────
@@ -71,13 +69,35 @@ class BaseConfig:
     MAIL_FROM = os.getenv('SMTP_FROM_EMAIL') or os.getenv('MAIL_FROM', '')
     SMTP_FROM_NAME = os.getenv('SMTP_FROM_NAME', '') or APP_NAME
 
-    # ── Login: email + password, then a one-time code sent to the registered email ──
-    LOGIN_OTP_LENGTH = 5
-    LOGIN_OTP_TTL_SECONDS = int(os.getenv('LOGIN_OTP_TTL_SECONDS', 300))
-    LOGIN_OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv('LOGIN_OTP_RESEND_COOLDOWN_SECONDS', 60))
-    LOGIN_OTP_MAX_ATTEMPTS = 5                  # wrong codes before the code is invalidated
-    LOGIN_OTP_MAX_SENDS = 5                     # codes per login attempt (first send + resends)
-    LOGIN_OTP_MAX_PER_HOUR = int(os.getenv('LOGIN_OTP_MAX_PER_HOUR', 10))   # codes per account per hour
+    # ── Forgot password: a one-time code to the registered email ─────────────
+    PASSWORD_RESET_CODE_LENGTH = 6
+    PASSWORD_RESET_TTL_SECONDS = int(os.getenv('PASSWORD_RESET_TTL_SECONDS', 600))
+    PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = int(os.getenv('PASSWORD_RESET_RESEND_COOLDOWN_SECONDS', 60))
+    PASSWORD_RESET_MAX_ATTEMPTS = 5             # wrong codes before the code is invalidated
+    PASSWORD_RESET_MAX_SENDS = 5                # codes per reset (first send + resends)
+    PASSWORD_RESET_MAX_PER_HOUR = int(os.getenv('PASSWORD_RESET_MAX_PER_HOUR', 5))   # per account
+
+    # ── Staff accounts (Admin / Support) ──────────────────────────────────
+    # Created or updated in the local database from these values on every start. Leave a
+    # role's email or password empty to skip it. Passwords are hashed, never stored as given.
+    ADMIN_EMAIL = os.getenv('ADMIN_EMAIL', '').strip()
+    ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', '')
+    ADMIN_NAME = os.getenv('ADMIN_NAME', '').strip() or 'Administrator'
+    SUPPORT_EMAIL = os.getenv('SUPPORT_EMAIL', '').strip()
+    SUPPORT_PASSWORD = os.getenv('SUPPORT_PASSWORD', '')
+    SUPPORT_NAME = os.getenv('SUPPORT_NAME', '').strip() or 'Customer Support'
+    STAFF_SESSION_HOURS = int(os.getenv('STAFF_SESSION_HOURS', 12))       # absolute staff session lifetime
+    STAFF_IDLE_MINUTES = int(os.getenv('STAFF_IDLE_MINUTES', 30))         # staff sessions end when idle
+
+    # ── Sign-up: a one-time code to the registered email verifies a new account ──
+    # Login itself is email + password only. (The older LOGIN_OTP_* variable names still work.)
+    SIGNUP_OTP_LENGTH = 5
+    SIGNUP_OTP_TTL_SECONDS = int(os.getenv('SIGNUP_OTP_TTL_SECONDS') or os.getenv('LOGIN_OTP_TTL_SECONDS') or 300)
+    SIGNUP_OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv('SIGNUP_OTP_RESEND_COOLDOWN_SECONDS')
+                                             or os.getenv('LOGIN_OTP_RESEND_COOLDOWN_SECONDS') or 60)
+    SIGNUP_OTP_MAX_ATTEMPTS = 5                 # wrong codes before the code is invalidated
+    SIGNUP_OTP_MAX_SENDS = 5                    # codes per verification (first send + resends)
+    SIGNUP_OTP_MAX_PER_HOUR = int(os.getenv('SIGNUP_OTP_MAX_PER_HOUR') or os.getenv('LOGIN_OTP_MAX_PER_HOUR') or 10)
 
     # ── Card linking (OTP to the user's verified mobile for the chosen bank) ──
     CARD_LINK_OTP_TTL_SECONDS = int(os.getenv('CARD_LINK_OTP_TTL_SECONDS', 300))
@@ -95,10 +115,13 @@ class BaseConfig:
     RATELIMIT_ENABLED = True
     RATELIMIT_STORAGE_URI = os.getenv('RATELIMIT_STORAGE_URI', 'memory://')
     RATELIMIT_DEFAULT = os.getenv('RATELIMIT_DEFAULT', '300 per minute')
-    RATELIMIT_HEADERS_ENABLED = True
 
     # ── CORS ──────────────────────────────────────────────────────────────
     CORS_ORIGINS = [o.strip() for o in os.getenv('CORS_ORIGINS', 'http://localhost:3000').split(',') if o.strip()]
+
+    # Interactive API docs (/v1/doc, /v1/openapi.json): on by default except in PROD, where they
+    # would publish every endpoint (incl. Admin / Support). API_DOCS_ENABLED=true turns them on.
+    API_DOCS_ENABLED = _bool('API_DOCS_ENABLED', os.getenv('APP_ENV', 'DEV').upper() != 'PROD')
 
     # ── Loan data provider (lender integration) ───────────────────────────
     # Empty = not configured (no lender is integrated yet). See portal/providers/loan_data/README.md.
@@ -106,11 +129,21 @@ class BaseConfig:
     LOAN_LINK_TTL_MINUTES = int(os.getenv('LOAN_LINK_TTL_MINUTES', 10))
     LOAN_LINK_MAX_ATTEMPTS = 5
 
-    # ── Payments (Razorpay) ───────────────────────────────────────────────
-    RAZORPAY_KEY_ID = os.getenv('RAZORPAY_KEY_ID', '')
-    RAZORPAY_KEY_SECRET = os.getenv('RAZORPAY_KEY_SECRET', '')
-    RAZORPAY_WEBHOOK_SECRET = os.getenv('RAZORPAY_WEBHOOK_SECRET', '')
-    RAZORPAY_API_BASE = 'https://api.razorpay.com/v1'
+    # ── Payments (Cashfree Payment Gateway) ───────────────────────────────
+    # App ID / Secret key: Cashfree Merchant Dashboard → Payment Gateway → Developers → API Keys.
+    # The secret also verifies webhook signatures. Sandbox and production keys are different.
+    CASHFREE_APP_ID = os.getenv('CASHFREE_APP_ID', '').strip()
+    CASHFREE_SECRET_KEY = os.getenv('CASHFREE_SECRET_KEY', '').strip()
+    CASHFREE_ENV = (os.getenv('CASHFREE_ENV', 'sandbox').strip().lower() or 'sandbox')   # sandbox | production
+    CASHFREE_API_VERSION = os.getenv('CASHFREE_API_VERSION', '2025-01-01').strip() or '2025-01-01'
+    # Where Cashfree sends the browser after checkout when it cannot stay in the pop-up (in-app browsers).
+    # Empty = {FRONTEND_URL}/dashboard/payment-return. The order id is appended as ?order_id=…
+    CASHFREE_RETURN_URL = os.getenv('CASHFREE_RETURN_URL', '').strip()
+    # Server-to-server webhook URL sent with each order (must be public https in production), e.g.
+    # https://api.yourdomain.com/v1/payments/webhook. Empty = use the URL set in the Cashfree dashboard.
+    CASHFREE_NOTIFY_URL = os.getenv('CASHFREE_NOTIFY_URL', '').strip()
+    # Payment methods offered in Cashfree checkout: EMIs are paid with the user's linked credit card.
+    CASHFREE_PAYMENT_METHODS = os.getenv('CASHFREE_PAYMENT_METHODS', 'cc').strip()
     # Crediting the collected EMI to the lender needs a settlement partner (e.g. BBPS
     # loan-repayment biller). Until one is configured, live-mode payments are refused.
     LOAN_SETTLEMENT_PROVIDER = os.getenv('LOAN_SETTLEMENT_PROVIDER', '').strip().lower()
@@ -123,7 +156,7 @@ class DevelopmentConfig(BaseConfig):
     APP_ENV = 'DEV'
     DEBUG = True
     SQLALCHEMY_DATABASE_URI = os.getenv(
-        'DATABASE_URL', 'mysql+pymysql://root:password@localhost:3306/Fintech'
+        'DATABASE_URL', 'mysql+pymysql://root:password@localhost:3306/Money'
     )
 
 
@@ -139,11 +172,18 @@ class TestingConfig(BaseConfig):
     SMS_PROVIDER = 'console'
     EMAIL_PROVIDER = 'console'
     LOAN_DATA_PROVIDER = ''
-    RAZORPAY_KEY_ID = 'rzp_test_dummy'
-    RAZORPAY_KEY_SECRET = 'test_secret'
-    RAZORPAY_WEBHOOK_SECRET = 'test_webhook_secret'
+    CASHFREE_APP_ID = 'TEST_APP_ID'
+    CASHFREE_SECRET_KEY = 'test_cashfree_secret'
+    CASHFREE_ENV = 'sandbox'
+    CASHFREE_NOTIFY_URL = ''
+    CASHFREE_RETURN_URL = ''
     PAYMENT_CONVENIENCE_FEE_INR = '0.00'
     DATA_ENCRYPTION_KEY = 'mW1eJ7cRk6yQx2Yp0w5S3qQyQ9pM8aV1hB4nD6fG2jA='
+    # Fixed staff credentials for tests (never the developer's .env values).
+    ADMIN_EMAIL = 'admin@test.local'
+    ADMIN_PASSWORD = 'AdminPass123'
+    SUPPORT_EMAIL = 'support@test.local'
+    SUPPORT_PASSWORD = 'SupportPass123'
 
 
 class ProductionConfig(BaseConfig):
@@ -164,9 +204,14 @@ def get_config(name=None):
     return CONFIGS.get((name or os.getenv('APP_ENV', 'DEV')).upper(), DevelopmentConfig)
 
 
-def validate_config(app):
+def load_config(name=None):
+    """The selected config class as a plain dict (the app's runtime settings)."""
+    cls = get_config(name)
+    return {k: getattr(cls, k) for k in dir(cls) if k.isupper()}
+
+
+def validate_config(c):
     """Fail fast on missing or unsafe secrets instead of running insecurely."""
-    c = app.config
     problems = []
     if not c.get('SECRET_KEY'):
         problems.append('APP_SECRET_KEY')
@@ -186,5 +231,18 @@ def validate_config(app):
             problems.append('EMAIL_PROVIDER (console is not allowed in PROD)')
         if any(o == '*' for o in c['CORS_ORIGINS']):
             problems.append('CORS_ORIGINS (wildcard not allowed in PROD)')
+        # Secure cookies, WebAuthn and Cashfree return URLs only work on the real https origin.
+        def _public_https(url):
+            return url.startswith('https://') and 'localhost' not in url and '127.0.0.1' not in url
+        if not _public_https(c.get('FRONTEND_URL') or ''):
+            problems.append('FRONTEND_URL (must be the public https:// address in PROD)')
+        if not c['CORS_ORIGINS'] or not all(_public_https(o) for o in c['CORS_ORIGINS']):
+            problems.append('CORS_ORIGINS (public https:// origins only in PROD)')
+        if not _public_https(c.get('WEBAUTHN_ORIGIN') or '') or c.get('WEBAUTHN_RP_ID') in ('', 'localhost'):
+            problems.append('WEBAUTHN_ORIGIN / WEBAUTHN_RP_ID (your public https domain in PROD)')
+        if c.get('CASHFREE_NOTIFY_URL') and not c['CASHFREE_NOTIFY_URL'].startswith('https://'):
+            problems.append('CASHFREE_NOTIFY_URL (must be https in PROD)')
+    if c.get('CASHFREE_ENV') not in ('sandbox', 'production'):
+        problems.append('CASHFREE_ENV (must be sandbox or production)')
     if problems:
         raise RuntimeError('Missing/unsafe configuration: ' + ', '.join(problems))

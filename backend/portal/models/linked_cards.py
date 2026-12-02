@@ -1,4 +1,7 @@
-from portal import db
+import sqlalchemy as sa
+from sqlalchemy.orm import relationship
+
+from portal.database import Base
 from .base import CrudMixin, utcnow, new_public_id
 
 
@@ -7,29 +10,29 @@ class LinkedCardStatus:
     REMOVED = 'REMOVED'
 
 
-class LinkedCards(CrudMixin, db.Model):
+class LinkedCards(CrudMixin, Base):
     """A credit card the user linked after the OTP check. Only display-safe
     identifiers (e.g. last 4 digits) are stored — never a full card number or CVV.
-    gateway_token_id is Razorpay's token for the card, created when the user saves it
-    in Razorpay Checkout on a first payment; later payments use it (bank OTP only)."""
+    gateway_token_id / gateway_token_saved_at are legacy (Razorpay saved cards) and unused since
+    the switch to Cashfree; kept to avoid dropping data."""
     __tablename__ = 'linked_cards'
 
-    card_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    public_id = db.Column(db.String(32), unique=True, nullable=False, default=new_public_id)
-    user_id = db.Column(db.Integer, db.ForeignKey('users.user_id'), nullable=False, index=True)
-    provider_id = db.Column(db.Integer, db.ForeignKey('card_providers.provider_id'), nullable=False, index=True)
+    card_id = sa.Column(sa.Integer, primary_key=True, autoincrement=True)
+    public_id = sa.Column(sa.String(32), unique=True, nullable=False, default=new_public_id)
+    user_id = sa.Column(sa.Integer, sa.ForeignKey('users.user_id'), nullable=False, index=True)
+    provider_id = sa.Column(sa.Integer, sa.ForeignKey('card_providers.provider_id'), nullable=False, index=True)
 
-    last4 = db.Column(db.String(4), nullable=False)
-    identifiers = db.Column(db.JSON, nullable=True)                   # other declared identifiers (non-sensitive)
-    verification_method = db.Column(db.String(20), nullable=False)
+    last4 = sa.Column(sa.String(4), nullable=False)
+    identifiers = sa.Column(sa.JSON, nullable=True)                   # other declared identifiers (non-sensitive)
+    verification_method = sa.Column(sa.String(20), nullable=False)
 
-    status = db.Column(db.String(20), nullable=False, default=LinkedCardStatus.LINKED, index=True)
-    is_primary = db.Column(db.Boolean, nullable=False, default=False)
-    gateway_token_id = db.Column(db.String(64), nullable=True)
-    gateway_token_saved_at = db.Column(db.DateTime, nullable=True)
-    verified_at = db.Column(db.DateTime, nullable=False, default=utcnow)
-    created_on = db.Column(db.DateTime, nullable=False, default=utcnow)
-    updated_on = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+    status = sa.Column(sa.String(20), nullable=False, default=LinkedCardStatus.LINKED, index=True)
+    is_primary = sa.Column(sa.Boolean, nullable=False, default=False)
+    gateway_token_id = sa.Column(sa.String(64), nullable=True)
+    gateway_token_saved_at = sa.Column(sa.DateTime, nullable=True)
+    verified_at = sa.Column(sa.DateTime, nullable=False, default=utcnow)
+    created_on = sa.Column(sa.DateTime, nullable=False, default=utcnow)
+    updated_on = sa.Column(sa.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
-    user = db.relationship('Users', back_populates='cards')
-    provider = db.relationship('CardProviders')
+    user = relationship('Users', back_populates='cards')
+    provider = relationship('CardProviders')

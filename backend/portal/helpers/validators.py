@@ -8,7 +8,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 MOBILE_IN_RE = re.compile(r'^[6-9]\d{9}$')
 OTP_RE = re.compile(r'^\d{6}$')
-LOGIN_OTP_RE = re.compile(r'^\d{5}$')
+SIGNUP_OTP_RE = re.compile(r'^\d{5}$')
 MPIN_RE = re.compile(r'^\d{4}$')
 NAME_RE = re.compile(r"^[A-Za-z][A-Za-z .'-]{1,99}$")
 EMAIL_RE = re.compile(r'^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$')
@@ -63,9 +63,9 @@ def validate_otp(v):
     return (v, None) if OTP_RE.match(v) else (None, 'Enter the 6-digit OTP.')
 
 
-def validate_login_otp(v):
+def validate_signup_otp(v):
     v = str(v or '').strip()
-    return (v, None) if LOGIN_OTP_RE.match(v) else (None, 'Enter the 5-digit code.')
+    return (v, None) if SIGNUP_OTP_RE.match(v) else (None, 'Enter the 5-digit code.')
 
 
 PASSWORD_MIN, PASSWORD_MAX = 8, 128

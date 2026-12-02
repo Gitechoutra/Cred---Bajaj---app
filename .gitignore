@@ -23,4 +23,3 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
-migrations/

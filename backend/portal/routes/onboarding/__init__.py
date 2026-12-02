@@ -1,12 +1,9 @@
 import logging
 
-from portal.api import api
+from fastapi import APIRouter
 
-ns = api.namespace(
-    'onboarding',
-    description="Server-derived onboarding progress (account → loan → security → card)"
-)
+router = APIRouter(prefix='/onboarding', tags=['onboarding'])
 
 logger = logging.getLogger('lendease.onboarding')
 
-from .routes import *  # noqa: E402,F401,F403
+from . import routes  # noqa: E402,F401  (registers the path operations on router)

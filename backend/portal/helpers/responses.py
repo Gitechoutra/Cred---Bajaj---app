@@ -1,16 +1,22 @@
-"""Consistent JSON envelope: {bool, status, response}
-— with the real HTTP status code set on the Response as well.
+"""Consistent JSON envelope: {bool, status, response} — with the real HTTP status code
+set on the response as well.
 
-Return a single Response object (not a tuple): flask-restx would try to
-JSON-serialise a (Response, code) tuple."""
+Endpoints return ok(...) / fail(...) directly. Dependencies (auth, rate limits) that must
+stop a request raise ApiError(fail(...)); the handler in portal/__init__.py returns it."""
 
-from flask import jsonify
+from fastapi.responses import JSONResponse
+
+
+class ApiError(Exception):
+    """Carries a ready-made error response out of a dependency or helper."""
+
+    def __init__(self, response: JSONResponse):
+        super().__init__(response.status_code)
+        self.response = response
 
 
 def _respond(success, body, status):
-    resp = jsonify(bool=success, status=status, response=body)
-    resp.status_code = status
-    return resp
+    return JSONResponse({'bool': success, 'status': status, 'response': body}, status_code=status)
 
 
 def ok(data=None, status=200):

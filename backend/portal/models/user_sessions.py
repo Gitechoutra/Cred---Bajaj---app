@@ -1,4 +1,7 @@
-from portal import db
+import sqlalchemy as sa
+from sqlalchemy.orm import relationship
+
+from portal.database import Base
 from .base import CrudMixin, utcnow, new_public_id
 
 
@@ -8,31 +11,31 @@ class SessionStatus:
     EXPIRED = 'EXPIRED'
 
 
-class UserSessions(CrudMixin, db.Model):
+class UserSessions(CrudMixin, Base):
     """One row per signed-in device. The refresh token itself is never stored —
     only its SHA-256, so a database leak cannot be replayed as a login."""
     __tablename__ = 'user_sessions'
 
-    session_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    public_id = db.Column(db.String(32), unique=True, nullable=False, default=new_public_id)
-    user_id = db.Column(db.Integer, db.ForeignKey('users.user_id'), nullable=False, index=True)
+    session_id = sa.Column(sa.Integer, primary_key=True, autoincrement=True)
+    public_id = sa.Column(sa.String(32), unique=True, nullable=False, default=new_public_id)
+    user_id = sa.Column(sa.Integer, sa.ForeignKey('users.user_id'), nullable=False, index=True)
 
-    refresh_token_hash = db.Column(db.String(64), unique=True, nullable=False)
+    refresh_token_hash = sa.Column(sa.String(64), unique=True, nullable=False)
     # Previous token after rotation — presenting it again signals theft.
-    previous_refresh_hash = db.Column(db.String(64), nullable=True, index=True)
+    previous_refresh_hash = sa.Column(sa.String(64), nullable=True, index=True)
 
-    status = db.Column(db.String(20), nullable=False, default=SessionStatus.ACTIVE)
-    revoked_reason = db.Column(db.String(50), nullable=True)
+    status = sa.Column(sa.String(20), nullable=False, default=SessionStatus.ACTIVE)
+    revoked_reason = sa.Column(sa.String(50), nullable=True)
 
-    last_active_at = db.Column(db.DateTime, nullable=False, default=utcnow)
-    expires_at = db.Column(db.DateTime, nullable=False)
+    last_active_at = sa.Column(sa.DateTime, nullable=False, default=utcnow)
+    expires_at = sa.Column(sa.DateTime, nullable=False)
 
     # Pending WebAuthn challenge for this device (single-use, short-lived).
-    webauthn_challenge = db.Column(db.String(128), nullable=True)
-    webauthn_challenge_expires = db.Column(db.DateTime, nullable=True)
+    webauthn_challenge = sa.Column(sa.String(128), nullable=True)
+    webauthn_challenge_expires = sa.Column(sa.DateTime, nullable=True)
 
-    ip_address = db.Column(db.String(64), nullable=True)
-    user_agent = db.Column(db.String(255), nullable=True)
-    created_on = db.Column(db.DateTime, nullable=False, default=utcnow)
+    ip_address = sa.Column(sa.String(64), nullable=True)
+    user_agent = sa.Column(sa.String(255), nullable=True)
+    created_on = sa.Column(sa.DateTime, nullable=False, default=utcnow)
 
-    user = db.relationship('Users', back_populates='sessions')
+    user = relationship('Users', back_populates='sessions')

@@ -1,5 +1,5 @@
 """Test fixtures. Uses APP_ENV=TEST (SQLite in memory). SMS / email senders, the
-lender adapter and the Razorpay HTTP calls are replaced with in-process fakes —
+lender adapter and the Cashfree HTTP calls are replaced with in-process fakes —
 no network is touched and nothing here ships with the app."""
 
 import os
@@ -13,28 +13,42 @@ import pytest
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 os.environ['APP_ENV'] = 'TEST'
 
-from portal import InitApp, db  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from portal import create_app, db  # noqa: E402
+from portal.settings import config  # noqa: E402
 
 H = {'X-Requested-With': 'lendease'}
 
 
+class AppHarness:
+    """The FastAPI app under test: .config is the live settings dict, .test_client() a new
+    client with its own cookie jar (one per simulated device)."""
+
+    def __init__(self, asgi_app):
+        self.asgi_app = asgi_app
+        self.config = config
+
+    def test_client(self):
+        return TestClient(self.asgi_app)
+
+
 @pytest.fixture(scope='session')
 def app():
-    return InitApp().app('TEST')
+    return AppHarness(create_app('TEST'))
 
 
 @pytest.fixture(autouse=True)
 def _db(app):
-    with app.app_context():
-        db.drop_all()
-        db.create_all()
-        from portal.seeders import run_all_seeders
-        run_all_seeders()
-        yield
-        db.session.remove()
-        from portal.providers.loan_data import registry
-        registry._override = None
-        app.config['LOAN_DATA_PROVIDER'] = ''
+    db.drop_all()
+    db.create_all()
+    from portal.seeders import run_all_seeders
+    run_all_seeders()
+    yield
+    db.session.remove()
+    from portal.providers.loan_data import registry
+    registry._override = None
+    app.config['LOAN_DATA_PROVIDER'] = ''
 
 
 PASSWORD = 'Secret123'
@@ -43,9 +57,9 @@ PASSWORD = 'Secret123'
 @pytest.fixture
 def sent_otps(monkeypatch):
     """Captures every code instead of sending it: box[mobile] for SMS (card / loan linking),
-    box['email:' + address] for email verification codes, box['login:' + address] for login
-    codes (and box['login_sends'] lists every login email). SMTP is never contacted."""
-    box = {'login_sends': []}
+    box['email:' + address] for email verification codes, box['signup:' + address] for sign-up
+    codes (and box['signup_sends'] lists every sign-up email). SMTP is never contacted."""
+    box = {'signup_sends': []}
 
     def fake_sms(mobile, otp):
         box[mobile] = otp
@@ -55,18 +69,23 @@ def sent_otps(monkeypatch):
         box['email:' + to_email] = code
         return {'success': True, 'provider': 'test'}
 
-    def fake_login_email(to_email, code, full_name=None):
+    def fake_signup_email(to_email, code, full_name=None):
         if box.get('smtp_down'):
-            return False
-        box['login:' + to_email] = code
-        box['login_sends'].append(to_email)
-        return True
+            return {'success': False, 'provider': 'smtp'}
+        box['signup:' + to_email] = code
+        box['signup_sends'].append(to_email)
+        return {'success': True, 'provider': 'smtp'}
 
     monkeypatch.setattr('portal.routes.cards.routes.send_otp_sms', fake_sms)
     monkeypatch.setattr('portal.routes.loans.routes.send_otp_sms', fake_sms)
     monkeypatch.setattr('portal.routes.authentication.routes.send_verification_email', fake_email)
-    monkeypatch.setattr('portal.routes.authentication.routes.send_login_code_email', fake_login_email)
-    monkeypatch.setattr('portal.routes.authentication.routes.login_email_configured', lambda: True)
+    monkeypatch.setattr('portal.routes.authentication.routes.send_signup_code_email', fake_signup_email)
+
+    def fake_reset_email(to_email, code, full_name=None):
+        box['reset:' + to_email] = code
+        box.setdefault('reset_sends', []).append(to_email)
+        return {'success': True, 'provider': 'smtp'}
+    monkeypatch.setattr('portal.routes.authentication.account_routes.send_password_reset_email', fake_reset_email)
     return box
 
 
@@ -79,24 +98,27 @@ def sign_up(c, mobile='9876543210', name='Asha Rao', email='asha@example.com', p
                                                         'password': password, 'confirm_password': password})
 
 
-def login(c, sent_otps, email='asha@example.com', password=PASSWORD):
-    """Email + password → emailed code → session. Returns the /login/verify response body."""
+def verify_signup(c, challenge_id, otp):
+    return c.post('/v1/authentication/register/verify', json={'challenge_id': challenge_id, 'otp': otp})
+
+
+def login(c, sent_otps=None, email='asha@example.com', password=PASSWORD):
+    """Email + password → session (a verified account needs no code). Returns the /login response body."""
     r = c.post('/v1/authentication/login', json={'email': email, 'password': password})
-    assert r.status_code == 200, r.json
-    challenge = r.json['response']['challenge_id']
-    r = c.post('/v1/authentication/login/verify', json={'challenge_id': challenge, 'otp': sent_otps['login:' + email]})
-    assert r.status_code == 200, r.json
-    return r.json['response']
+    assert r.status_code == 200, r.json()
+    return r.json()['response']
 
 
 def register(app, sent_otps, mobile='9876543210', name='Asha Rao', email='asha@example.com', verify_email=True):
-    """Register + sign in (password + emailed code, which verifies the email). With
+    """Register + verify the emailed sign-up code (which signs the user in). With
     verify_email=False the address is marked unverified again, as after an email change.
     Returns (client, access_token)."""
     c = app.test_client()
     r = sign_up(c, mobile=mobile, name=name, email=email)
-    assert r.status_code == 201, r.json
-    token = login(c, sent_otps, email=email)['access_token']
+    assert r.status_code == 201, r.json()
+    r = verify_signup(c, r.json()['response']['challenge_id'], sent_otps['signup:' + email])
+    assert r.status_code == 200, r.json()
+    token = r.json()['response']['access_token']
     if not verify_email:
         from portal.models.users import Users
         Users.query.filter_by(email=email).update({'email_verified_at': None})
@@ -120,26 +142,26 @@ def use_otp_lender():
 def link_otp_loan(c, token, sent_otps, mobile='9876543210', loan_no='LAN4482019', customer_id='CUST55120'):
     r = c.post('/v1/loans/link/start', json={'provider_code': 'OTP_LENDER', 'identifiers': {
         'loan_account_number': loan_no, 'customer_id': customer_id}}, headers=auth(token))
-    assert r.status_code == 201, r.json
-    r = c.post('/v1/loans/link/verify', json={'attempt_id': r.json['response']['attempt_id'],
+    assert r.status_code == 201, r.json()
+    r = c.post('/v1/loans/link/verify', json={'attempt_id': r.json()['response']['attempt_id'],
                                               'code': sent_otps['+91' + mobile[-10:]]}, headers=auth(token))
-    assert r.status_code == 201, r.json
-    return r.json['response']['loan']
+    assert r.status_code == 201, r.json()
+    return r.json()['response']['loan']
 
 
 def link_card(c, token, sent_otps, mobile='9876543210', provider='HDFC', last4='4321'):
     r = c.post('/v1/cards/link/start', json={'provider_code': provider, 'identifiers': {'last4': last4}},
                headers=auth(token))
-    assert r.status_code == 201, r.json
-    r = c.post('/v1/cards/link/verify', json={'attempt_id': r.json['response']['attempt_id'],
+    assert r.status_code == 201, r.json()
+    r = c.post('/v1/cards/link/verify', json={'attempt_id': r.json()['response']['attempt_id'],
                                               'otp': sent_otps['+91' + mobile[-10:]]}, headers=auth(token))
-    assert r.status_code == 201, r.json
-    return r.json['response']['card']
+    assert r.status_code == 201, r.json()
+    return r.json()['response']['card']
 
 
 def set_mpin(c, token, mpin='4826'):
     r = c.post('/v1/security/mpin', json={'new_mpin': mpin, 'confirm_mpin': mpin}, headers=auth(token))
-    assert r.status_code == 201, r.json
+    assert r.status_code == 201, r.json()
 
 
 def onboarded(app, sent_otps, mobile='9876543210', email='asha@example.com'):
@@ -194,11 +216,11 @@ def use_fake_lender(app):
 
 def link_loan(c, token):
     r = c.post('/v1/loans/link/start', json={'provider_code': 'FAKE', 'identifier': 'LN12345678'}, headers=auth(token))
-    assert r.status_code == 201, r.json
-    r = c.post('/v1/loans/link/verify', json={'attempt_id': r.json['response']['attempt_id'], 'code': '246810'},
+    assert r.status_code == 201, r.json()
+    r = c.post('/v1/loans/link/verify', json={'attempt_id': r.json()['response']['attempt_id'], 'code': '246810'},
                headers=auth(token))
-    assert r.status_code == 201, r.json
-    return r.json['response']['loan']
+    assert r.status_code == 201, r.json()
+    return r.json()['response']['loan']
 
 
 def idem():

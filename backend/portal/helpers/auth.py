@@ -1,5 +1,5 @@
 """
-Session handling and the `auth_required` guard used by every protected route.
+Session handling and the auth dependencies used by every protected route.
 
 Model
 -----
@@ -10,30 +10,39 @@ Model
   rotated token revokes the session (theft detection).
 * App lock: a session idle for SESSION_IDLE_LOCK_MINUTES is LOCKED server-side —
   API calls and silent refresh are refused until the user unlocks with MPIN or biometric.
+
+Routes declare what they need as a dependency:
+
+    def handler(auth: Auth = Depends(auth_required)): ...           # signed in, not locked
+    def handler(auth: Auth = Depends(step_required('account'))): ... # + onboarding steps done
 """
 
 import hashlib
 import secrets
+from dataclasses import dataclass
 from datetime import timedelta
-from functools import wraps
 
-from flask import current_app, g, request
-from flask_jwt_extended import create_access_token, get_jwt, get_jwt_identity, verify_jwt_in_request
+from fastapi import Request
 
 from portal import db
+from portal.context import client_ip, user_agent
 from portal.models.base import utcnow
-from portal.models.users import Users, UserStatus
+from portal.models.users import UserRole, Users, UserStatus
 from portal.models.user_sessions import UserSessions, SessionStatus
-from .responses import fail
+from portal.settings import app_logger, config
+from .jwt import TokenError, create_access_token, decode_access_token
+from .responses import ApiError, fail
 
 CSRF_HEADER = 'X-Requested-With'
 CSRF_VALUE = 'lendease'
 _ACTIVITY_WRITE_INTERVAL = timedelta(seconds=60)
 
 
-def client_ip():
-    # Trust X-Forwarded-For only behind a proxy you control (configure ProxyFix in PROD).
-    return (request.remote_addr or '')[:64]
+@dataclass
+class Auth:
+    """The signed-in user and this device's session, resolved by auth_required."""
+    user: Users
+    session: UserSessions
 
 
 def hash_token(raw):
@@ -41,7 +50,7 @@ def hash_token(raw):
 
 
 def idle_limit():
-    return timedelta(minutes=current_app.config['SESSION_IDLE_LOCK_MINUTES'])
+    return timedelta(minutes=config['SESSION_IDLE_LOCK_MINUTES'])
 
 
 def is_locked(session):
@@ -61,9 +70,9 @@ def create_session(user):
         refresh_token_hash=hash_token(raw),
         status=SessionStatus.ACTIVE,
         last_active_at=utcnow(),
-        expires_at=utcnow() + timedelta(days=current_app.config['SESSION_ABSOLUTE_DAYS']),
+        expires_at=utcnow() + timedelta(days=config['SESSION_ABSOLUTE_DAYS']),
         ip_address=client_ip(),
-        user_agent=(request.headers.get('User-Agent') or '')[:255],
+        user_agent=user_agent() or '',
     )
     db.session.add(s)
     db.session.flush()
@@ -87,31 +96,40 @@ def revoke_all_sessions(user_id, reason):
         revoke_session(s, reason)
 
 
-def issue_access_token(user, session):
-    return create_access_token(identity=str(user.user_id), additional_claims={'sid': session.public_id})
+USER_SCOPE = 'user'
 
 
-def set_refresh_cookie(resp, raw):
-    cfg = current_app.config
+def issue_access_token(user, session, scope=USER_SCOPE):
+    """`scope` names the API family the token is for: 'user', 'admin' or 'support'."""
+    return create_access_token(identity=str(user.user_id),
+                               additional_claims={'sid': session.public_id, 'scope': scope})
+
+
+def forbidden():
+    return fail('You do not have access to this area.', 403, code='FORBIDDEN')
+
+
+def set_refresh_cookie(resp, raw, name=None, path='/v1/authentication', max_age=None):
+    """The customer app's refresh cookie by default; staff portals pass their own name / path."""
     resp.set_cookie(
-        cfg['REFRESH_COOKIE_NAME'], raw,
-        max_age=cfg['SESSION_ABSOLUTE_DAYS'] * 86400,
-        httponly=True, secure=cfg['REFRESH_COOKIE_SECURE'], samesite='Strict',
-        path='/v1/authentication',
+        name or config['REFRESH_COOKIE_NAME'], raw,
+        max_age=max_age if max_age is not None else config['SESSION_ABSOLUTE_DAYS'] * 86400,
+        httponly=True, secure=config['REFRESH_COOKIE_SECURE'], samesite='strict',
+        path=path,
     )
     return resp
 
 
-def clear_refresh_cookie(resp):
-    resp.delete_cookie(current_app.config['REFRESH_COOKIE_NAME'], path='/v1/authentication')
+def clear_refresh_cookie(resp, name=None, path='/v1/authentication'):
+    resp.delete_cookie(name or config['REFRESH_COOKIE_NAME'], path=path)
     return resp
 
 
-def session_from_cookie():
+def session_from_cookie(request: Request):
     """Resolve the session from the refresh cookie. Returns (session, error_response)."""
     if request.headers.get(CSRF_HEADER) != CSRF_VALUE:
         return None, fail('Missing request header.', 403, code='CSRF_CHECK_FAILED')
-    raw = request.cookies.get(current_app.config['REFRESH_COOKIE_NAME'])
+    raw = request.cookies.get(config['REFRESH_COOKIE_NAME'])
     if not raw:
         return None, fail('No active session on this device.', 401, code='NO_SESSION')
 
@@ -122,58 +140,100 @@ def session_from_cookie():
         if reused and reused.status == SessionStatus.ACTIVE:
             revoke_session(reused, 'REFRESH_TOKEN_REUSE')
             db.session.commit()
-            current_app.logger.warning(f'[auth] refresh token reuse — session {reused.session_id} revoked')
+            app_logger.warning(f'[auth] refresh token reuse — session {reused.session_id} revoked')
         return None, fail('Session ended. Please sign in again.', 401, code='SESSION_ENDED')
 
     if not is_usable(session):
         return None, fail('Session ended. Please sign in again.', 401, code='SESSION_ENDED')
+    if session.user.role != UserRole.USER:          # staff sessions never work in the customer app
+        return None, fail('No active session on this device.', 401, code='NO_SESSION')
     if session.user.status != UserStatus.ACTIVE:
         return None, fail('Account is not active.', 403, code='ACCOUNT_INACTIVE')
     return session, None
 
 
-def auth_required(fn):
-    """JWT + live session check + idle lock. Sets g.user and g.session."""
-    @wraps(fn)
-    def wrapper(*args, **kwargs):
-        verify_jwt_in_request()
-        sid = get_jwt().get('sid')
-        session = UserSessions.query.filter_by(public_id=sid).first() if sid else None
-        if not is_usable(session) or str(session.user_id) != get_jwt_identity():
-            return fail('Session ended. Please sign in again.', 401, code='SESSION_ENDED')
-        if is_locked(session):
-            return fail('App locked. Unlock with your MPIN.', 401, code='APP_LOCKED')
-        user = session.user
-        if user.status != UserStatus.ACTIVE:
-            return fail('Account is not active.', 403, code='ACCOUNT_INACTIVE')
-
-        now = utcnow()
-        if now - session.last_active_at > _ACTIVITY_WRITE_INTERVAL:
-            session.last_active_at = now
-            db.session.commit()
-
-        g.user, g.session = user, session
-        return fn(*args, **kwargs)
-    return wrapper
+def _bearer_token(request: Request):
+    header = request.headers.get('Authorization') or ''
+    scheme, _, token = header.partition(' ')
+    if scheme != 'Bearer' or not token.strip():
+        raise ApiError(fail('Please sign in to continue.', 401, code='AUTH_REQUIRED'))
+    return token.strip()
 
 
-def current_user() -> Users:
-    return g.user
+def _verified_session(request: Request):
+    """Access token → (claims, live session). Raises ApiError otherwise."""
+    try:
+        claims = decode_access_token(_bearer_token(request))
+    except TokenError as e:
+        raise ApiError(fail(e.message, 401, code=e.code))
+    sid = claims.get('sid')
+    session = UserSessions.query.filter_by(public_id=sid).first() if sid else None
+    if not is_usable(session) or str(session.user_id) != claims.get('sub'):
+        raise ApiError(fail('Session ended. Please sign in again.', 401, code='SESSION_ENDED'))
+    return claims, session
+
+
+def auth_required(request: Request) -> Auth:
+    """Dependency for the customer app: JWT + live session check + idle lock. Customers (role USER)
+    only — staff tokens and accounts are refused."""
+    claims, session = _verified_session(request)
+    user = session.user
+    if claims.get('scope', USER_SCOPE) != USER_SCOPE or user.role != UserRole.USER:
+        raise ApiError(forbidden())
+    if is_locked(session):
+        raise ApiError(fail('App locked. Unlock with your MPIN.', 401, code='APP_LOCKED'))
+    if user.status != UserStatus.ACTIVE:
+        raise ApiError(fail('Account is not active.', 403, code='ACCOUNT_INACTIVE'))
+
+    now = utcnow()
+    if now - session.last_active_at > _ACTIVITY_WRITE_INTERVAL:
+        session.last_active_at = now
+        db.session.commit()
+    return Auth(user=user, session=session)
 
 
 def step_required(*steps):
-    """auth_required + the named onboarding steps must already be complete.
-    The order of the journey is enforced here, on the server — the SPA's
-    progress indicator is only a reflection of it."""
-    def deco(fn):
-        @wraps(fn)
-        @auth_required
-        def wrapper(*args, **kwargs):
-            from portal.helpers.onboarding import missing_steps
-            missing = missing_steps(g.user, steps)
-            if missing:
-                return fail('Finish the earlier setup steps first.', 403, code='ONBOARDING_INCOMPLETE',
-                            missing_steps=missing)
-            return fn(*args, **kwargs)
-        return wrapper
-    return deco
+    """Dependency factory: auth_required + the named onboarding steps must already be complete.
+    The order of the journey is enforced here, on the server — the SPA's progress indicator
+    is only a reflection of it."""
+    def dependency(request: Request) -> Auth:
+        from portal.helpers.onboarding import missing_steps
+        auth = auth_required(request)
+        missing = missing_steps(auth.user, steps)
+        if missing:
+            raise ApiError(fail('Finish the earlier setup steps first.', 403, code='ONBOARDING_INCOMPLETE',
+                                missing_steps=missing))
+        return auth
+    return dependency
+
+
+# ── Staff portals (Admin / Support) ─────────────────────────────────────────
+
+def staff_idle_limit():
+    return timedelta(minutes=config['STAFF_IDLE_MINUTES'])
+
+
+def staff_required(role):
+    """Dependency factory for a staff portal's APIs: a token issued by that portal's own sign-in
+    (scope = role in lower case) for a live session of an ACTIVE account with exactly that role.
+    Admin and Support cannot use each other's APIs, and customers cannot use either.
+    A staff session idle for STAFF_IDLE_MINUTES ends (staff have no MPIN app lock)."""
+    scope = role.lower()
+
+    def dependency(request: Request) -> Auth:
+        claims, session = _verified_session(request)
+        user = session.user
+        if claims.get('scope') != scope or user.role != role:
+            raise ApiError(forbidden())
+        if user.status != UserStatus.ACTIVE:
+            raise ApiError(fail('Account is not active.', 403, code='ACCOUNT_INACTIVE'))
+        now = utcnow()
+        if now - session.last_active_at > staff_idle_limit():
+            revoke_session(session, 'STAFF_IDLE')
+            db.session.commit()
+            raise ApiError(fail('Session ended. Please sign in again.', 401, code='SESSION_ENDED'))
+        if now - session.last_active_at > _ACTIVITY_WRITE_INTERVAL:
+            session.last_active_at = now
+            db.session.commit()
+        return Auth(user=user, session=session)
+    return dependency

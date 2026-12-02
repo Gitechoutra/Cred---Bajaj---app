@@ -133,7 +133,7 @@ export function EmiDetailPage() {
         <Card className="p-4 sm:p-6 mt-6">
           <h2 className="text-lg font-bold text-fg mb-4">EMI payments</h2>
           <PaymentList loanId={loan.loan_id} version={version} emptyTitle="No EMI payments yet"
-            emptyText="EMIs you pay here appear once Razorpay confirms them." />
+            emptyText="EMIs you pay here appear once Cashfree confirms them." />
         </Card>
       )}
     </>

@@ -5,7 +5,7 @@ import re
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
-from flask import current_app
+from portal.settings import config
 
 from portal.models.base import utcnow
 
@@ -30,7 +30,7 @@ def configured_adapter_name():
     """The adapter enabled by LOAN_DATA_PROVIDER, or None."""
     if _override is not None:
         return _override.name
-    name = current_app.config.get('LOAN_DATA_PROVIDER') or ''
+    name = config.get('LOAN_DATA_PROVIDER') or ''
     return name if get_adapter(name) is not None else None
 
 
@@ -38,7 +38,7 @@ def get_adapter(name):
     if _override is not None and _override.name == name:
         return _override
     _load_builtin()
-    if name != (current_app.config.get('LOAN_DATA_PROVIDER') or ''):
+    if name != (config.get('LOAN_DATA_PROVIDER') or ''):
         return None                       # only the configured adapter may serve requests
     cls = _ADAPTERS.get(name)
     if cls is None:
@@ -50,7 +50,7 @@ def get_adapter(name):
 def set_test_provider(provider):
     """Inject a fake adapter. Refuses outside TESTING so mock data can never reach users."""
     global _override
-    if provider is not None and not current_app.config.get('TESTING'):
+    if provider is not None and not config.get('TESTING'):
         raise RuntimeError('Test providers are only allowed when TESTING is enabled.')
     _override = provider
 

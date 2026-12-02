@@ -1,12 +1,9 @@
 import logging
 
-from portal.api import api
+from fastapi import APIRouter
 
-ns = api.namespace(
-    'scan',
-    description="Scanner: UPI QR codes handed to the user's UPI app"
-)
+router = APIRouter(prefix='/scan', tags=['scan'])
 
 logger = logging.getLogger('lendease.scan')
 
-from .routes import *  # noqa: E402,F401,F403
+from . import routes  # noqa: E402,F401  (registers the path operations on router)

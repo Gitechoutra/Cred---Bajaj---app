@@ -1,12 +1,10 @@
 import logging
 
-from portal.api import api
+from fastapi import APIRouter
 
-ns = api.namespace(
-    'authentication',
-    description="Mobile OTP registration/login, sessions and app unlock"
-)
+router = APIRouter(prefix='/authentication', tags=['authentication'])
 
 logger = logging.getLogger('lendease.authentication')
 
-from .routes import *  # noqa: E402,F401,F403
+from . import routes  # noqa: E402,F401  (registers the path operations on router)
+from . import account_routes  # noqa: E402,F401  (forgot password, account deletion)

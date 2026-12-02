@@ -1,12 +1,9 @@
 import logging
 
-from portal.api import api
+from fastapi import APIRouter
 
-ns = api.namespace(
-    'payments',
-    description="EMI payments through Razorpay — quote, checkout, server-side verification, history"
-)
+router = APIRouter(prefix='/payments', tags=['payments'])
 
 logger = logging.getLogger('lendease.payments')
 
-from .routes import *  # noqa: E402,F401,F403
+from . import routes  # noqa: E402,F401  (registers the path operations on router)

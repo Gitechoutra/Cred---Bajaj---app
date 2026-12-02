@@ -1,1 +1,1 @@
-Single-database configuration for Flask.
+Single-database Alembic configuration (see backend/alembic.ini and manage.py).

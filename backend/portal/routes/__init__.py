@@ -1,8 +1,8 @@
-def init_app():
-    from .authentication import routes  # noqa: F401
-    from .onboarding import routes      # noqa: F401
-    from .loans import routes           # noqa: F401
-    from .security import routes        # noqa: F401
-    from .cards import routes           # noqa: F401
-    from .payments import routes        # noqa: F401
-    from .scan import routes            # noqa: F401
+"""Every API router, mounted under /v1 by portal.create_app()."""
+
+from importlib import import_module
+
+_PACKAGES = ['authentication', 'onboarding', 'loans', 'security', 'cards', 'payments', 'scan']
+
+ROUTERS = [import_module(f'{__name__}.{name}').router for name in _PACKAGES]
+ROUTERS += import_module(f'{__name__}.staff').routers        # Admin / Support portals

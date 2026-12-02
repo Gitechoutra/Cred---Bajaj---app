@@ -111,7 +111,7 @@ export function LoanDetailPage() {
         <Card className="p-4 sm:p-6 mt-6">
           <h2 className="text-lg font-bold text-fg mb-4">Payments on this loan</h2>
           <PaymentList loanId={loan.loan_id} version={version} emptyTitle="No payments on this loan yet"
-            emptyText="Payments you make with Pay now appear here once Razorpay confirms them." />
+            emptyText="Payments you make with Pay now appear here once Cashfree confirms them." />
         </Card>
       )}
     </>

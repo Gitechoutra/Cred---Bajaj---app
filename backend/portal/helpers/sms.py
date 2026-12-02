@@ -13,7 +13,7 @@ import os
 import logging
 
 import requests
-from flask import current_app
+from portal.settings import app_logger, config
 
 logger = logging.getLogger('lendease.sms')
 
@@ -22,9 +22,9 @@ FAST2SMS_URL = 'https://www.fast2sms.com/dev/bulkV2'
 
 
 def sms_configured():
-    p = current_app.config.get('SMS_PROVIDER')
+    p = config.get('SMS_PROVIDER')
     if p == 'console':
-        return current_app.config['APP_ENV'] != 'PROD'
+        return config['APP_ENV'] != 'PROD'
     if p == 'msg91':
         return bool(os.getenv('MSG91_AUTH_KEY') and os.getenv('MSG91_OTP_TEMPLATE_ID'))
     if p == 'fast2sms':
@@ -35,14 +35,14 @@ def sms_configured():
 def send_otp_sms(e164_mobile, otp):
     """Returns {'success': bool, 'provider': str, 'message': str}. Never logs the
     OTP except in console (dev) mode."""
-    provider = current_app.config.get('SMS_PROVIDER')
+    provider = config.get('SMS_PROVIDER')
     if not sms_configured():
         return {'success': False, 'provider': provider or 'none', 'message': 'SMS provider not configured'}
 
     national = e164_mobile[-10:]
     if provider == 'console':
         # Development convenience only — clearly marked and blocked in PROD.
-        current_app.logger.warning(f'[DEV SMS] OTP for {e164_mobile}: {otp}  (console provider — not for production)')
+        app_logger.warning(f'[DEV SMS] OTP for {e164_mobile}: {otp}  (console provider — not for production)')
         return {'success': True, 'provider': 'console', 'message': 'OTP written to server console (development)'}
     if provider == 'msg91':
         return _send_via_msg91(national, otp)

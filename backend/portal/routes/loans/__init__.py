@@ -1,12 +1,9 @@
 import logging
 
-from portal.api import api
+from fastapi import APIRouter
 
-ns = api.namespace(
-    'loans',
-    description="Lender list, loan ownership verification and linked loans"
-)
+router = APIRouter(prefix='/loans', tags=['loans'])
 
 logger = logging.getLogger('lendease.loans')
 
-from .routes import *  # noqa: E402,F401,F403
+from . import routes  # noqa: E402,F401  (registers the path operations on router)

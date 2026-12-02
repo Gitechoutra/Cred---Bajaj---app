@@ -7,16 +7,16 @@ can be removed again without touching real data:
     linked_cards.identifiers         = {"demo": true}
     loan_payments.receipt_number     starts with "DEMO"
 
-    flask --app app seed-demo                       # most recently created user
-    flask --app app seed-demo --mobile +919xxxxxxxxx
-    flask --app app seed-demo --clear               # remove the demo rows only
+    python manage.py seed-demo                       # most recently created user
+    python manage.py seed-demo --mobile +919xxxxxxxxx
+    python manage.py seed-demo --clear               # remove the demo rows only
 """
 
 import secrets
 from datetime import date, timedelta
 from decimal import Decimal
 
-from flask import current_app
+from portal.settings import config
 
 from portal import db
 from portal.helpers.encryption import blind_index, encrypt
@@ -65,23 +65,23 @@ def clear_demo_data(user):
 
 
 def _payment(user, loan, card, amount, status, when, n):
-    fee = Decimal(current_app.config.get('PAYMENT_CONVENIENCE_FEE_INR') or '0').quantize(Decimal('0.01'))
+    fee = Decimal(config.get('PAYMENT_CONVENIENCE_FEE_INR') or '0').quantize(Decimal('0.01'))
     amount = Decimal(amount)
     tok = secrets.token_hex(6).upper()
     p = LoanPayments(
         user_id=user.user_id, loan_id=loan.loan_id, linked_card_id=card.card_id if card else None,
         payment_type=PaymentType.EMI, amount=amount, fee=fee, total=amount + fee, currency='INR',
-        provider='RAZORPAY', provider_mode='test', provider_order_id=f'order_DEMO{tok}',
+        provider='CASHFREE', provider_mode='test', provider_order_id=f'DEMO{when:%y%m%d}{tok}{n}',
         payment_method='card', status=status, idempotency_key=f'demo-{tok}',
         receipt_number=f'DEMO{when:%y%m%d}{tok}{n}', created_at=when, updated_at=when,
     )
     if status == PaymentStatus.SUCCESS:
-        p.provider_payment_id = f'pay_DEMO{tok}'
+        p.provider_payment_id = f'DEMO{tok}'
         p.verified_via = 'API_FETCH'
         p.settlement_status = SettlementStatus.NOT_CONFIGURED
         p.completed_at = when + timedelta(seconds=40)
     elif status == PaymentStatus.FAILED:
-        p.provider_payment_id = f'pay_DEMO{tok}'
+        p.provider_payment_id = f'DEMO{tok}'
         p.verified_via = 'API_FETCH'
         p.failure_reason = 'Payment declined by the card issuer.'
         p.completed_at = when + timedelta(seconds=25)
@@ -89,7 +89,7 @@ def _payment(user, loan, card, amount, status, when, n):
 
 
 def seed_demo_data(mobile=None):
-    if current_app.config['APP_ENV'] != 'DEV':
+    if config['APP_ENV'] != 'DEV':
         raise RuntimeError('Demo data can only be seeded with APP_ENV=DEV.')
     user = (Users.query.filter_by(mobile_number=mobile).first() if mobile
             else Users.query.order_by(Users.created_on.desc()).first())

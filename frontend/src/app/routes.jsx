@@ -1,50 +1,84 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter, Navigate, Outlet } from "react-router";
+import { StaffAuthProvider } from "./staff/StaffAuth";
 import { useAuth } from "./context/AuthContext";
 import { RouteError } from "./components/ErrorBoundary";
-import { AuthPage } from "./pages/AuthPage";
-import { OnboardingPage } from "./pages/onboarding/OnboardingPage";
-import { AppShell } from "./pages/app/AppShell";
-import { HomePage } from "./pages/app/HomePage";
-import { SearchPage } from "./pages/app/SearchPage";
-import { CardsPage } from "./pages/app/CardsPage";
-import { BillsPage } from "./pages/app/BillsPage";
-import { EmiDetailPage, EmisPage } from "./pages/app/EmisPage";
-import { LoanDetailPage, LoansPage } from "./pages/app/LoansPage";
-import { HistoryPage } from "./pages/app/HistoryPage";
-import { SettingsPage } from "./pages/app/SettingsPage";
+import { LandingPage } from "./pages/LandingPage";
+import { LogoMark } from "./components/Logo";
 
-/** "/" sends each user to where the server says they are in the journey. */
+/** Code-splitting: each area is downloaded only when it is first opened, so visitors to the
+ *  landing page do not download the dashboard or the staff portals. */
+const page = (load, name) => () => load().then((m) => ({ Component: m[name] }));
+const app = (name, file) => page(() => import(`./pages/app/${file}.jsx`), name);
+
+/** Shown while a page's code downloads on first load (react-router's hydrate fallback). */
+function PageLoader() {
+  return (
+    <div className="min-h-dvh flex items-center justify-center bg-page" role="status" aria-label="Loading">
+      <LogoMark className="w-12 h-12 animate-pulse" />
+    </div>
+  );
+}
+const loading = { hydrateFallbackElement: <PageLoader /> };
+
+/** "/" is the landing page for visitors; signed-in users go to where the server says they are
+ *  in the journey. */
 function Home() {
   const { status, user } = useAuth();
-  if (status === "signed_out") return <Navigate to="/welcome" replace />;
+  if (status === "signed_out") return <LandingPage />;
   if (!user) return null;                         // locked — AppLock overlays
   const ob = user.onboarding;
   return <Navigate to={ob.complete ? "/dashboard" : `/onboarding/${ob.next_step}`} replace />;
 }
 
+/** A staff portal (Admin or Support): its own session, sign-in page and dashboard. */
+function staffPortal(portal, dashboard) {
+  return {
+    path: `/${portal}`,
+    element: <StaffAuthProvider portal={portal}><Outlet /></StaffAuthProvider>,
+    errorElement: <RouteError />,
+    ...loading,
+    children: [
+      { path: "login", lazy: page(() => import("./staff/StaffLoginPage"), "StaffLoginPage") },
+      {
+        lazy: page(() => import("./staff/StaffShared"), "StaffLayout"),
+        children: [{ index: true, lazy: dashboard }],
+      },
+      { path: "*", element: <Navigate to={`/${portal}`} replace /> },
+    ],
+  };
+}
+
 export const router = createBrowserRouter([
+  staffPortal("admin", page(() => import("./staff/AdminDashboard"), "AdminDashboard")),
+  staffPortal("support", page(() => import("./staff/SupportDashboard"), "SupportDashboard")),
   { path: "/", Component: Home, errorElement: <RouteError /> },
-  { path: "/welcome", Component: AuthPage, errorElement: <RouteError /> },
+  { path: "/welcome", lazy: page(() => import("./pages/AuthPage"), "AuthPage"), errorElement: <RouteError />, ...loading },
+  { path: "/forgot-password", lazy: page(() => import("./pages/ForgotPasswordPage"), "ForgotPasswordPage"), errorElement: <RouteError />, ...loading },
+  // Public legal pages (required by Cashfree, Google Play and the DPDP Act)
+  ...[["/privacy", "PrivacyPage"], ["/terms", "TermsPage"], ["/refunds", "RefundsPage"], ["/contact", "ContactPage"],
+    ["/delete-account", "DeleteAccountInfoPage"]].map(([path, name]) => (
+    { path, lazy: page(() => import("./legal/LegalPages"), name), errorElement: <RouteError />, ...loading })),
   { path: "/onboarding", element: <Navigate to="/" replace /> },
-  { path: "/onboarding/:step", Component: OnboardingPage, errorElement: <RouteError /> },
+  { path: "/onboarding/:step", lazy: page(() => import("./pages/onboarding/OnboardingPage"), "OnboardingPage"), errorElement: <RouteError />, ...loading },
   {
     path: "/dashboard",
-    Component: AppShell,
+    lazy: app("AppShell", "AppShell"),
     errorElement: <RouteError />,
+    ...loading,
     children: [
-      { index: true, Component: HomePage },
-      { path: "search", Component: SearchPage },
+      { index: true, lazy: app("HomePage", "HomePage") },
+      { path: "search", lazy: app("SearchPage", "SearchPage") },
       { path: "payments", element: <Navigate to="/dashboard" replace /> },
-      { path: "cards", Component: CardsPage },
-      // The QR decoder is heavy: load the Scanner only when it is opened.
-      { path: "scanner", lazy: () => import("./pages/app/ScannerPage").then((m) => ({ Component: m.ScannerPage })) },
-      { path: "bills", Component: BillsPage },
-      { path: "emis", Component: EmisPage },
-      { path: "emis/:loanId", Component: EmiDetailPage },
-      { path: "loans", Component: LoansPage },
-      { path: "loans/:loanId", Component: LoanDetailPage },
-      { path: "history", Component: HistoryPage },
-      { path: "settings", Component: SettingsPage },
+      { path: "payment-return", lazy: app("PaymentReturnPage", "PaymentReturnPage") },   // Cashfree return_url
+      { path: "cards", lazy: app("CardsPage", "CardsPage") },
+      { path: "scanner", lazy: app("ScannerPage", "ScannerPage") },                       // heavy QR decoder
+      { path: "bills", lazy: app("BillsPage", "BillsPage") },
+      { path: "emis", lazy: app("EmisPage", "EmisPage") },
+      { path: "emis/:loanId", lazy: app("EmiDetailPage", "EmisPage") },
+      { path: "loans", lazy: app("LoansPage", "LoansPage") },
+      { path: "loans/:loanId", lazy: app("LoanDetailPage", "LoansPage") },
+      { path: "history", lazy: app("HistoryPage", "HistoryPage") },
+      { path: "settings", lazy: app("SettingsPage", "SettingsPage") },
       { path: "profile", element: <Navigate to="/dashboard/settings" replace /> },
       { path: "*", element: <Navigate to="/dashboard" replace /> },
     ],

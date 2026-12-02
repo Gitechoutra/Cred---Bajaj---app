@@ -4,20 +4,22 @@ Register (name, mobile, email, password) → sign in with email + password → 5
 registered address → choose bank → last 4 digits → OTP → credit card linked → MPIN (+ optional biometrics)
 → registration complete → dashboard → pay linked loans with the linked card.
 
-- **backend/**: Flask + flask-restx + SQLAlchemy + MySQL (`Fintech`), same layout as the CardVault backend.
+- **backend/**: FastAPI + SQLAlchemy 2.0 + Alembic + MySQL (`Money`). Routers live in `portal/routes/*`, auth and
+  rate limits are FastAPI dependencies (`portal/helpers/auth.py`, `portal/ratelimit.py`).
 - **frontend/**: React 18 + Vite + Tailwind CSS 4 + react-router 7.
 
 ## Run locally
 
 ```bash
-# backend (http://127.0.0.1:5050, Swagger at /v1/doc/)
+# backend (http://127.0.0.1:5050, Swagger UI at /v1/doc, OpenAPI at /v1/openapi.json)
 cd backend
 python -m venv venv && venv\Scripts\activate
 pip install -r requirements.txt
 copy .env.example .env            # then fill in the secrets (see comments in the file)
-flask --app app.py db upgrade     # creates / updates the tables in the Fintech database
-python app.py                     # also loads the card-provider master data
-flask --app app.py set-password --email you@example.com   # accounts created before password login
+python manage.py db upgrade       # creates / updates the tables in the Money database (+ master data)
+python main.py                    # uvicorn with auto-reload in DEV (or: uvicorn main:app --port 5050)
+python manage.py set-password --email you@example.com   # accounts created before password login
+python manage.py seed-demo        # DEV only: demo cards / loans / payments for the latest user
 
 # frontend (http://localhost:3000, proxies /v1 to the backend)
 cd frontend
@@ -45,28 +47,61 @@ Once the account is verified, the user picks a provider and enters the last 4 di
 *"Verified with an OTP to your registered mobile number"*. This is not a confirmation from the bank —
 that needs a bank / Account Aggregator integration. The full card number and CVV are never asked for.
 
-## Sign-in: password + emailed code
+## Sign-up and sign-in
 
-1. `POST /v1/authentication/register` saves the account (password stored as a salted scrypt hash); no session.
-2. `POST /v1/authentication/login` checks email + password. A wrong email and a wrong password get the same
-   answer. When correct, a random 5-digit code is emailed (SMTP) to the account's **registered** address and a
-   `challenge_id` for this attempt is returned — never the code.
-3. `POST /v1/authentication/login/verify` with `challenge_id` + code starts the session (same refresh cookie and
-   access token as before) and marks the email verified. `POST /v1/authentication/login/resend` sends a new code.
+1. `POST /v1/authentication/register` saves the account (password stored as a salted scrypt hash) and emails a
+   random 5-digit code to the registered address; it returns a `challenge_id` — never the code. No session yet.
+2. `POST /v1/authentication/register/verify` with `challenge_id` + code verifies the email and starts the session
+   (httpOnly refresh cookie + access token). `POST /v1/authentication/register/resend` sends a new code.
+3. Later, `POST /v1/authentication/login` with email + password starts the session directly — no code. A wrong
+   email and a wrong password get the same answer. An account that never verified its email gets a new code
+   instead (`403 EMAIL_NOT_VERIFIED` with a `challenge_id`) and finishes on `/register/verify`.
 
-Codes: valid 5 minutes, single use, 5 wrong tries per code, 60 s between resends, at most 5 codes per sign-in and
-10 per account per hour; a new sign-in or resend voids the previous code. Only an HMAC of the code (keyed with
-the server secret and the attempt) is stored; codes never appear in API responses or logs. All four endpoints
-are rate-limited per IP, and login / resend / verify also per email or attempt. The MPIN and biometrics are
-still the app lock when the app is reopened or idle.
+Codes: valid 5 minutes, single use, 5 wrong tries per code, 60 s between resends, at most 5 codes per
+verification and 10 per account per hour. Only an HMAC of the code (keyed with the server secret and the
+verification) is stored. The MPIN and biometrics are the app lock when the app is reopened or idle.
+
+## Forgot password, account deletion, legal pages
+
+* **Forgot password** (`/forgot-password`, linked from Sign in): `POST /v1/authentication/password/forgot { email }`
+  emails a 6-digit code (same answer whether or not the email has an account), `/password/resend`, and
+  `/password/reset { reset_id, otp, password, confirm_password }`. Codes: 10 minutes, single use, 5 wrong tries,
+  60 s between resends, 5 per account per hour. A reset signs the account out everywhere and emails a notice.
+* **Delete account** (Settings → Account → Delete my account, `POST /v1/authentication/account/delete
+  { password, confirm: "DELETE" }`): erases name, email, mobile, password, MPIN, biometrics, cards, loan links and
+  scan history; payment records are kept (without contact details) as the law requires. Refused while a payment
+  is in progress. Public instructions (for Google Play): `/delete-account`.
+* **Legal pages**: `/privacy`, `/terms`, `/refunds`, `/contact`, `/delete-account`. Fill in the business details in
+  `frontend/src/app/legal/company.js` — until then the pages show a "draft" notice — and have them reviewed by a lawyer.
+
+## Roles: User, Admin, Support
+
+| Role | Signs in at | API | Can do |
+|---|---|---|---|
+| User (customer) | `/welcome` | `/v1/authentication/*` and the app APIs | Registers in the app; everything in the dashboard |
+| Admin | `/admin/login` → `/admin` | `/v1/admin/auth/*`, `/v1/admin/*` | Overview, customer search and detail, suspend / reactivate customers, audit log |
+| Support | `/support/login` → `/support` | `/v1/support/auth/*`, `/v1/support/*` | Read-only: overview of what needs attention, customer search and detail |
+
+* **Accounts from `.env`.** `ADMIN_EMAIL` / `ADMIN_PASSWORD` and `SUPPORT_EMAIL` / `SUPPORT_PASSWORD` (see
+  `backend/.env.example`). On every start — and on `python manage.py db upgrade` or `python manage.py seed` — each
+  account is created if missing, or updated when its email, password or name changes in `.env` (a password change
+  signs that account out everywhere). There is never more than one account per role, and the sync never takes
+  over a customer's account. A role with an empty or placeholder (`CHANGE_ME`) password is skipped and logged.
+* **Passwords** are stored only as salted scrypt hashes; `.env` is git-ignored and must never be committed.
+* **Separate flows.** Each portal has its own sign-in endpoint, refresh cookie (`le_admin_refresh`,
+  `le_support_refresh`) and token scope. Staff cannot sign in to the customer app, and each portal rejects the
+  other's account — all with the same "Incorrect email or password."
+* **Access control** is enforced by the server on every request (`staff_required` / `auth_required` in
+  `backend/portal/helpers/auth.py`): customer APIs refuse staff tokens, Admin APIs accept only Admin, and Support
+  APIs only Support (`403 FORBIDDEN` otherwise). Staff sessions last at most `STAFF_SESSION_HOURS` and end after
+  `STAFF_IDLE_MINUTES` of inactivity.
 
 ## OTP / email delivery
 
 | Channel | Development (`console`) | Production |
 |---|---|---|
 | SMS (card linking) | Code shown on screen + backend log | `SMS_PROVIDER=msg91` or `fast2sms` with keys |
-| Email verification codes, alerts | Code shown on screen + backend log | `EMAIL_PROVIDER=smtp` with `SMTP_*` |
-| Login codes | Not available — never printed | `EMAIL_PROVIDER=smtp` with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME` |
+| Sign-up and email verification codes, alerts | Code shown on screen + backend log | `EMAIL_PROVIDER=smtp` with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME` |
 
 Gmail: `smtp.gmail.com`, port 587 (STARTTLS) and an app password. The app refuses to start with `APP_ENV=PROD`
 while either provider is `console`.
@@ -81,12 +116,45 @@ and a `verification_method`: `MOBILE_OTP` (the app sends its own OTP to the user
 shares no figures, so balance, EMI and due date show "—") or `LENDER_API` with an adapter. Identifiers are
 stored encrypted.
 
-## EMI payments with the linked card
+## EMI payments (Cashfree)
 
-"Make a payment" on the dashboard uses Razorpay Checkout restricted to the **card** method, for the linked card the
-user picks (primary card by default). Payments need `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` in `backend/.env`;
-until then the dashboard says payments are not available. Razorpay asks the user to enter that card's details —
-the app never stores them.
+"Make a payment" pays an EMI or part-payment with the linked credit card the user picks, through
+**Cashfree Payment Gateway** (sandbox or production).
+
+1. `POST /v1/payments/quote` → fee and total. `POST /v1/payments/session` creates a Cashfree order (our order id =
+   the receipt number, e.g. `LE2612021530…`) and returns its `payment_session_id`.
+2. The browser opens Cashfree's secure pop-up with the JS SDK (`https://sdk.cashfree.com/js/v3/cashfree.js`,
+   `checkout({ paymentSessionId, redirectTarget: "_modal" })`). Card details are entered there, never in LendEase.
+3. When the pop-up closes, `POST /v1/payments/verify { order_id }` makes the **server** fetch the order's payments
+   from Cashfree and only then updates the status. Closing without paying cancels (`/payments/{id}/cancel`) unless
+   Cashfree saw a real attempt. If checkout has to leave the page (some in-app browsers), Cashfree returns the
+   user to `/dashboard/payment-return?order_id=…`, which does the same server-side check.
+4. `POST /v1/payments/webhook` receives Cashfree's signed webhooks (`x-webhook-signature` =
+   Base64(HMAC-SHA256(`x-webhook-timestamp` + raw body, secret key))); unsigned or mis-signed calls get 401.
+
+Safeguards: the order id, amount and currency of every Cashfree payment are checked against our record; one
+idempotency key per payment (sent to Cashfree as `x-idempotency-key`); one unresolved payment per loan; the
+Cashfree secret never reaches the browser. Production mode is refused until `LOAN_SETTLEMENT_PROVIDER` is set,
+because collected EMIs must be remitted to the lender.
+
+Configuration (`backend/.env`): `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV` (`sandbox` |
+`production`), optional `CASHFREE_NOTIFY_URL` (public https webhook URL), `CASHFREE_RETURN_URL`,
+`CASHFREE_PAYMENT_METHODS` (default `cc` = credit cards), `CASHFREE_API_VERSION` (default `2025-01-01`). Until the
+keys are set, the dashboard says payments are not available.
+
+## Docker
+
+```bash
+cp .env.example .env                  # Compose settings: MySQL passwords, port, public URL
+cp backend/.env.example backend/.env  # app secrets (fill in — see the comments in the file)
+docker compose up --build             # → http://localhost:8080 , API docs at /v1/doc
+```
+
+Three containers: `db` (MySQL 8, data in the `db_data` volume, not published), `backend` (FastAPI; waits for the
+database, runs `python manage.py db upgrade` — schema, master data, Admin/Support accounts — then Uvicorn) and
+`frontend` (Vite build served by nginx, which proxies `/v1` to the backend, so the app and API share one origin).
+For a real domain set `PUBLIC_URL` / `PUBLIC_HOST` in `.env`, terminate HTTPS in front of port 8080, and set
+`REFRESH_COOKIE_SECURE=true` in `backend/.env`. Cashfree's webhook URL is then `https://<domain>/v1/payments/webhook`.
 
 ## Dashboard (`/dashboard`)
 

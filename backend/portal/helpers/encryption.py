@@ -5,11 +5,11 @@ provider access tokens. The key comes from DATA_ENCRYPTION_KEY — generate one 
 """
 
 from cryptography.fernet import Fernet, InvalidToken
-from flask import current_app
+from portal.settings import config
 
 
 def _fernet():
-    key = current_app.config.get('DATA_ENCRYPTION_KEY')
+    key = config.get('DATA_ENCRYPTION_KEY')
     if not key:
         raise RuntimeError('DATA_ENCRYPTION_KEY is not configured.')
     return Fernet(key.encode() if isinstance(key, str) else key)
@@ -26,7 +26,7 @@ def blind_index(value):
     can be matched for duplicates without being stored or searchable in clear."""
     import hashlib
     import hmac
-    key = current_app.config.get('DATA_ENCRYPTION_KEY') or ''
+    key = config.get('DATA_ENCRYPTION_KEY') or ''
     if not key:
         raise RuntimeError('DATA_ENCRYPTION_KEY is not configured.')
     return hmac.new(('blind-index:' + key).encode('utf-8'), str(value).encode('utf-8'), hashlib.sha256).hexdigest()

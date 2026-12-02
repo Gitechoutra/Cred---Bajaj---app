@@ -1,11 +1,14 @@
-from portal import db
+import sqlalchemy as sa
+from sqlalchemy.orm import relationship
+
+from portal.database import Base
 from .base import CrudMixin, utcnow, new_public_id
 
 
 class PaymentStatus:
     CREATED = 'CREATED'        # order created, user has not paid yet
     PENDING = 'PENDING'        # payment authorised / awaiting capture or confirmation
-    SUCCESS = 'SUCCESS'        # captured — confirmed server-to-server with Razorpay
+    SUCCESS = 'SUCCESS'        # captured — confirmed server-to-server with Cashfree
     FAILED = 'FAILED'
     CANCELLED = 'CANCELLED'    # order abandoned with no payment attempt
 
@@ -29,43 +32,43 @@ class SettlementStatus:
     FAILED = 'FAILED'
 
 
-class LoanPayments(CrudMixin, db.Model):
+class LoanPayments(CrudMixin, Base):
     __tablename__ = 'loan_payments'
     __table_args__ = (
-        db.UniqueConstraint('user_id', 'idempotency_key', name='uq_loan_payment_idempotency'),
-        db.CheckConstraint('amount > 0', name='ck_loan_payment_amount_pos'),
+        sa.UniqueConstraint('user_id', 'idempotency_key', name='uq_loan_payment_idempotency'),
+        sa.CheckConstraint('amount > 0', name='ck_loan_payment_amount_pos'),
     )
 
-    payment_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    public_id = db.Column(db.String(32), unique=True, nullable=False, default=new_public_id)
-    user_id = db.Column(db.Integer, db.ForeignKey('users.user_id'), nullable=False, index=True)
-    loan_id = db.Column(db.Integer, db.ForeignKey('loan_accounts.loan_id'), nullable=False, index=True)
-    linked_card_id = db.Column(db.Integer, db.ForeignKey('linked_cards.card_id'), nullable=True, index=True)
+    payment_id = sa.Column(sa.Integer, primary_key=True, autoincrement=True)
+    public_id = sa.Column(sa.String(32), unique=True, nullable=False, default=new_public_id)
+    user_id = sa.Column(sa.Integer, sa.ForeignKey('users.user_id'), nullable=False, index=True)
+    loan_id = sa.Column(sa.Integer, sa.ForeignKey('loan_accounts.loan_id'), nullable=False, index=True)
+    linked_card_id = sa.Column(sa.Integer, sa.ForeignKey('linked_cards.card_id'), nullable=True, index=True)
 
-    payment_type = db.Column(db.String(20), nullable=False, default=PaymentType.EMI)
-    amount = db.Column(db.Numeric(14, 2), nullable=False)             # credited towards the loan
-    fee = db.Column(db.Numeric(14, 2), nullable=False, default=0)     # convenience fee
-    total = db.Column(db.Numeric(14, 2), nullable=False)              # amount + fee = charged
-    currency = db.Column(db.String(3), nullable=False, default='INR')
+    payment_type = sa.Column(sa.String(20), nullable=False, default=PaymentType.EMI)
+    amount = sa.Column(sa.Numeric(14, 2), nullable=False)             # credited towards the loan
+    fee = sa.Column(sa.Numeric(14, 2), nullable=False, default=0)     # convenience fee
+    total = sa.Column(sa.Numeric(14, 2), nullable=False)              # amount + fee = charged
+    currency = sa.Column(sa.String(3), nullable=False, default='INR')
 
-    provider = db.Column(db.String(30), nullable=False, default='RAZORPAY')
-    provider_mode = db.Column(db.String(10), nullable=False, default='test')   # test | live
-    provider_order_id = db.Column(db.String(64), unique=True, nullable=False)
-    provider_payment_id = db.Column(db.String(64), unique=True, nullable=True)
-    payment_method = db.Column(db.String(30), nullable=True)
+    provider = sa.Column(sa.String(30), nullable=False, default='CASHFREE')
+    provider_mode = sa.Column(sa.String(10), nullable=False, default='test')   # test | live
+    provider_order_id = sa.Column(sa.String(64), unique=True, nullable=False)
+    provider_payment_id = sa.Column(sa.String(64), unique=True, nullable=True)
+    payment_method = sa.Column(sa.String(30), nullable=True)
 
-    status = db.Column(db.String(20), nullable=False, default=PaymentStatus.CREATED, index=True)
-    settlement_status = db.Column(db.String(20), nullable=False, default=SettlementStatus.NOT_STARTED)
-    verified_via = db.Column(db.String(30), nullable=True)            # API_FETCH | WEBHOOK | RECONCILE
-    failure_reason = db.Column(db.String(255), nullable=True)
+    status = sa.Column(sa.String(20), nullable=False, default=PaymentStatus.CREATED, index=True)
+    settlement_status = sa.Column(sa.String(20), nullable=False, default=SettlementStatus.NOT_STARTED)
+    verified_via = sa.Column(sa.String(30), nullable=True)            # API_FETCH | WEBHOOK | RECONCILE
+    failure_reason = sa.Column(sa.String(255), nullable=True)
 
-    idempotency_key = db.Column(db.String(64), nullable=False)
-    receipt_number = db.Column(db.String(40), unique=True, nullable=False)
+    idempotency_key = sa.Column(sa.String(64), nullable=False)
+    receipt_number = sa.Column(sa.String(40), unique=True, nullable=False)
 
-    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
-    completed_at = db.Column(db.DateTime, nullable=True)
-    last_reconciled_at = db.Column(db.DateTime, nullable=True)
+    created_at = sa.Column(sa.DateTime, nullable=False, default=utcnow)
+    updated_at = sa.Column(sa.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+    completed_at = sa.Column(sa.DateTime, nullable=True)
+    last_reconciled_at = sa.Column(sa.DateTime, nullable=True)
 
-    loan = db.relationship('LoanAccounts')
-    card = db.relationship('LinkedCards')
+    loan = relationship('LoanAccounts')
+    card = relationship('LinkedCards')

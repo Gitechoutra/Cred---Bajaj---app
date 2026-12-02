@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { ArrowLeft, CreditCard, Eye, EyeOff, Fingerprint, LayoutDashboard, MailCheck, ShieldCheck, UserRound } from "lucide-react";
 import { publicPost, useAuth } from "../context/AuthContext";
 import { Logo } from "../components/Logo";
@@ -11,7 +11,7 @@ const CODE_LENGTH = 5;
 
 const JOURNEY = [
   { icon: UserRound, title: "Create your account", text: "Your details, email and a password." },
-  { icon: MailCheck, title: "Sign in securely", text: "Password, then a 5-digit code sent to your email." },
+  { icon: MailCheck, title: "Verify your email", text: "A 5-digit code, once, when you sign up. Then just your password." },
   { icon: CreditCard, title: "Link your credit card", text: "Choose your bank and confirm with an OTP." },
   { icon: Fingerprint, title: "Secure the app", text: "4-digit MPIN, plus fingerprint or Face ID." },
   { icon: LayoutDashboard, title: "Pay your EMIs", text: "With your linked credit card." },
@@ -34,11 +34,13 @@ function PasswordInput({ fieldProps, error, value, onChange, autoComplete, place
   );
 }
 
-/** Registration (details + password) and sign-in (email + password → 5-digit code sent to the
- *  registered email). The code is never shown or kept anywhere in the app. */
+/** Registration (details + password → 5-digit code sent to the registered email, which verifies it
+ *  and signs the user in) and sign-in (email + password only). An account that never finished
+ *  verifying its email is sent to the code screen when it signs in. */
 export function AuthPage() {
   const { status, setSession, notice, clearNotice } = useAuth();
-  const [mode, setMode] = useState("register");       // register | signin
+  const [params] = useSearchParams();                 // ?mode=signin|register (links from the landing page)
+  const [mode, setMode] = useState(params.get("mode") === "signin" ? "signin" : "register");
   const [step, setStep] = useState("details");        // details | otp
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
@@ -65,9 +67,23 @@ export function AuthPage() {
   const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); setErrors((x) => ({ ...x, [k]: "" })); };
 
   const backToSignIn = (b) => {
+    setMode("signin");
     setStep("details"); setChallenge(null); setOtp(""); setErrors({}); setCodeNote(null);
-    setForm((f) => ({ ...f, password: "" })); startCooldown(0);
+    setForm((f) => ({ ...EMPTY, email: f.email })); startCooldown(0);
     if (b) setBanner(b);
+  };
+
+  /** Show the code screen for a sign-up verification (from /register, or /login on an unverified account). */
+  const toCodeScreen = (data, note = null) => {
+    setChallenge(data); setOtp(""); setErrors({}); setCodeNote(note);
+    setStep("otp"); startCooldown(data.resend_after ?? 60);
+  };
+
+  /** The password was right but the email didn't go out: stay on the code screen and allow a resend now. */
+  const sendFailed = (r) => {
+    setChallenge({ challenge_id: r.data.challenge_id }); setOtp(""); setErrors({});
+    setCodeNote({ tone: "error", text: r.message });
+    setStep("otp"); startCooldown(0);
   };
 
   const register = async () => {
@@ -89,15 +105,10 @@ export function AuthPage() {
       password: form.password, confirm_password: form.confirm_password,
     });
     setBusy(false);
-    if (!r.ok) {
-      if (Object.keys(r.errors).length) setErrors(r.errors);
-      else setBanner({ tone: "error", text: r.message });
-      return;
-    }
-    setMode("signin");
-    setForm({ ...EMPTY, email: r.data.email || form.email.trim() });
-    setErrors({});
-    setBanner({ tone: "success", text: "Account created. Sign in with your email and password." });
+    if (r.ok) { toCodeScreen(r.data); return; }
+    if (r.code === "EMAIL_SEND_FAILED" && r.data.challenge_id) { sendFailed(r); return; }
+    if (Object.keys(r.errors).length) setErrors(r.errors);
+    else setBanner({ tone: "error", text: r.message });
   };
 
   const signIn = async () => {
@@ -110,18 +121,12 @@ export function AuthPage() {
     setBusy(true); setBanner(null); clearNotice();
     const r = await publicPost("/authentication/login", { email: form.email.trim(), password: form.password });
     setBusy(false);
-    if (r.ok) {
-      setChallenge(r.data); setOtp(""); setErrors({}); setCodeNote(null);
-      setStep("otp"); startCooldown(r.data.resend_after ?? 60);
+    if (r.ok) { setSession(r.data); return; }               // verified account: email + password is enough
+    if (r.code === "EMAIL_NOT_VERIFIED" && r.data.challenge_id) {
+      toCodeScreen(r.data, { tone: "warn", text: r.message });
       return;
     }
-    if (r.code === "EMAIL_SEND_FAILED" && r.data.challenge_id) {
-      // Password was right but the email didn't go out: stay on the code screen and allow a resend now.
-      setChallenge({ challenge_id: r.data.challenge_id }); setOtp(""); setErrors({});
-      setCodeNote({ tone: "error", text: r.message });
-      setStep("otp"); startCooldown(0);
-      return;
-    }
+    if (r.code === "EMAIL_SEND_FAILED" && r.data.challenge_id) { sendFailed(r); return; }
     if (r.code === "VALIDATION_ERROR") setErrors(r.errors);
     else setBanner({ tone: "error", text: r.message });
   };
@@ -137,11 +142,11 @@ export function AuthPage() {
     const err = validateLoginOtp(code);
     if (err) { setErrors({ otp: err }); return; }
     setBusy(true); setCodeNote(null);
-    const r = await publicPost("/authentication/login/verify", { challenge_id: challenge.challenge_id, otp: code });
+    const r = await publicPost("/authentication/register/verify", { challenge_id: challenge.challenge_id, otp: code });
     setBusy(false);
     if (r.ok) { setSession(r.data); return; }
     setOtp("");
-    if (r.code === "LOGIN_RESTART") { backToSignIn({ tone: "warn", text: r.message }); return; }
+    if (r.code === "VERIFICATION_RESTART") { backToSignIn({ tone: "warn", text: r.message }); return; }
     if (r.code === "OTP_EXPIRED" || r.code === "OTP_ATTEMPTS_EXCEEDED" || r.code === "OTP_NOT_SENT") {
       setErrors({}); setCodeNote({ tone: "warn", text: r.message });
       return;
@@ -152,7 +157,7 @@ export function AuthPage() {
   const resend = async () => {
     if (busy || !challenge || cooldown > 0) return;
     setBusy(true); setErrors({}); setCodeNote(null);
-    const r = await publicPost("/authentication/login/resend", { challenge_id: challenge.challenge_id });
+    const r = await publicPost("/authentication/register/resend", { challenge_id: challenge.challenge_id });
     setBusy(false);
     setOtp("");
     if (r.ok) {
@@ -161,7 +166,7 @@ export function AuthPage() {
       startCooldown(r.data.resend_after ?? 60);
       return;
     }
-    if (r.code === "LOGIN_RESTART") { backToSignIn({ tone: "warn", text: r.message }); return; }
+    if (r.code === "VERIFICATION_RESTART") { backToSignIn({ tone: "warn", text: r.message }); return; }
     if (r.code === "OTP_COOLDOWN") startCooldown(r.data.retry_after || 60);
     if (r.code === "EMAIL_SEND_FAILED") startCooldown(0);
     setCodeNote({ tone: "error", text: r.message });
@@ -174,7 +179,7 @@ export function AuthPage() {
       {/* Brand panel — journey preview instead of illustrations */}
       <aside className="hidden lg:flex relative overflow-hidden bg-ink-950 text-white p-12 xl:p-16 flex-col justify-between">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(60%_50%_at_10%_0%,rgb(0_245_184/0.22),transparent_70%),radial-gradient(50%_40%_at_100%_100%,rgb(0_145_112/0.25),transparent_70%)]" />
-        <div className="relative"><Logo inverse /></div>
+        <div className="relative"><Link to="/" aria-label="LendEase home"><Logo inverse /></Link></div>
         <div className="relative max-w-md">
           <h2 className="text-4xl xl:text-[44px] font-extrabold leading-[1.1] tracking-tight">
             Your credit cards,<br /><span className="text-mint-500">linked and secured.</span>
@@ -208,7 +213,7 @@ export function AuthPage() {
       {/* Form */}
       <main className="flex flex-col px-4 sm:px-8 py-8 sm:py-12 lg:justify-center brand-glow lg:bg-none">
         <div className="w-full max-w-[440px] mx-auto">
-          <Logo className="lg:hidden mb-10" />
+          <Link to="/" aria-label="LendEase home" className="lg:hidden inline-block mb-10"><Logo /></Link>
 
           {step === "details" ? (
             <>
@@ -216,8 +221,8 @@ export function AuthPage() {
                 {mode === "register" ? "Create your account" : "Welcome back"}
               </h1>
               <p className="text-muted mt-2">
-                {mode === "register" ? "Start with a few details and choose a password. Then sign in to verify your email."
-                  : "Sign in with your email and password. We'll email you a 5-digit code to confirm it's you."}
+                {mode === "register" ? "Start with a few details and choose a password. We'll email you a 5-digit code to verify your address."
+                  : "Sign in with your email and password."}
               </p>
 
               <div role="tablist" aria-label="Account" className="mt-7 grid grid-cols-2 p-1 rounded-[var(--radius-control)] bg-surface-2 border border-line">
@@ -260,6 +265,11 @@ export function AuthPage() {
                     autoComplete={mode === "register" ? "new-password" : "current-password"}
                     placeholder={mode === "register" ? "Choose a password" : "Your password"} />}
                 </Field>
+                {mode === "signin" && (
+                  <p className="-mt-2 text-right">
+                    <Link to="/forgot-password" className="text-sm font-semibold text-accent hover:underline underline-offset-4">Forgot password?</Link>
+                  </p>
+                )}
                 {mode === "register" && (
                   <Field label="Confirm password" error={errors.confirm_password}>
                     {(p) => <PasswordInput fieldProps={p} error={errors.confirm_password} value={form.confirm_password}
@@ -272,30 +282,41 @@ export function AuthPage() {
               </form>
               <p className="text-xs text-subtle mt-6 leading-relaxed">
                 {mode === "register" ? "Already registered? Use the Sign in tab."
-                  : "Each sign-in needs your password and a one-time code sent to your registered email address."}
+                  : "Your email is verified once, when you create your account. After that, your password is all you need."}
+              </p>
+              <p className="text-xs text-subtle mt-3">
+                {mode === "register" ? "By creating an account you agree to our " : "See our "}
+                <Link to="/terms" className="underline underline-offset-2 hover:text-fg">Terms of Service</Link> and{" "}
+                <Link to="/privacy" className="underline underline-offset-2 hover:text-fg">Privacy Policy</Link>.
               </p>
             </>
           ) : (
             <>
               <button type="button" onClick={() => backToSignIn(null)}
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg -ml-1 px-1 py-1 rounded-lg">
-                <ArrowLeft className="w-4 h-4" aria-hidden /> Use a different account
+                <ArrowLeft className="w-4 h-4" aria-hidden /> Back to sign in
               </button>
-              <h1 className="text-[28px] sm:text-3xl font-extrabold tracking-tight text-fg mt-5">Check your email</h1>
+              <h1 className="text-[28px] sm:text-3xl font-extrabold tracking-tight text-fg mt-5">Verify your email</h1>
               <p className="text-muted mt-2">
                 A 5-digit verification code has been sent to your registered email address
                 {challenge?.email ? <> <span className="font-semibold text-fg">{challenge.email}</span></> : null}.
-                It's valid for 5 minutes.
+                It's valid for 5 minutes. You only need to do this once.
               </p>
 
               {codeNote && <div className="mt-5"><Banner tone={codeNote.tone}>{codeNote.text}</Banner></div>}
+              {challenge?.dev_console_otp && (
+                <div className="mt-5"><Banner tone="info">
+                  Development mode (no email provider):{" "}
+                  {challenge.dev_otp ? <>your code is <span className="font-mono font-bold text-fg">{challenge.dev_otp}</span>.</> : "check the backend log for the code."}
+                </Banner></div>
+              )}
 
               <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="mt-7">
                 <OtpInput value={otp} length={CODE_LENGTH} onChange={(v) => { setOtp(v); setErrors({}); }} onComplete={verify}
                   disabled={busy} error={errors.otp} autoFocus label="5-digit verification code" />
                 <p className="min-h-6 mt-2 text-[13px] text-danger-fg" role="alert">{errors.otp}</p>
                 <Button type="submit" size="lg" className="w-full mt-3" loading={busy} disabled={otp.length !== CODE_LENGTH}>
-                  Verify and sign in
+                  Verify and continue
                 </Button>
               </form>
               <p className="text-sm text-muted mt-5 text-center" aria-live="polite">

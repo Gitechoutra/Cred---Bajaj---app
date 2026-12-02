@@ -7,7 +7,7 @@ import { BiometricSetup } from "../../components/BiometricSetup";
 import { MpinCreator } from "../../components/MpinCreator";
 import { fmtDate, fmtDateTime, timeAgo } from "../../utils/format";
 import { validateEmail, validateName } from "../../utils/validation";
-import { Badge, Banner, Button, Card, ConfirmDialog, Field, Row, Skeleton, inputCls, useToast } from "../../components/ui";
+import { Badge, Banner, Button, Card, ConfirmDialog, Field, ModalShell, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { PageHeader } from "./AppShell";
 
 const SECTIONS = [
@@ -311,7 +311,7 @@ function AccountSection() {
   const { theme, setTheme } = useTheme();
   const [confirm, setConfirm] = useState(false);
   return (
-    <Section id="account" title="Account" text="Appearance and sign-out.">
+    <Section id="account" title="Account" text="Appearance, sign-out and closing your account.">
       <p className="text-sm font-semibold text-fg mb-2">Theme</p>
       <div className="grid grid-cols-3 gap-2 max-w-sm" role="group" aria-label="Theme">
         {[["system", Monitor, "System"], ["light", Sun, "Light"], ["dark", Moon, "Dark"]].map(([k, Icon, l]) => (
@@ -325,9 +325,69 @@ function AccountSection() {
       <div className="h-px bg-line my-6" />
       <Button variant="secondary" onClick={() => setConfirm(true)}><LogOut className="w-4 h-4" aria-hidden />Sign out of this device</Button>
       {confirm && (
-        <ConfirmDialog title="Sign out?" confirmLabel="Sign out" message="You'll need your password and a code sent to your email to sign in again."
+        <ConfirmDialog title="Sign out?" confirmLabel="Sign out" message="You'll need your email and password to sign in again."
           onConfirm={logout} onClose={() => setConfirm(false)} />
       )}
+      <div className="h-px bg-line my-6" />
+      <DeleteAccount />
     </Section>
+  );
+}
+
+/** Close the account: erases personal data on the server; payment records are kept as the law requires. */
+function DeleteAccount() {
+  const { api, logout } = useAuth();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const close = () => { if (!busy) { setOpen(false); setPassword(""); setConfirm(""); setErrors({}); setError(""); } };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const errs = {};
+    if (!password) errs.password = "Enter your password.";
+    if (confirm.trim() !== "DELETE") errs.confirm = "Type DELETE to confirm.";
+    setErrors(errs); setError("");
+    if (Object.keys(errs).length) return;
+    setBusy(true);
+    const r = await api("/authentication/account/delete", { method: "POST", body: { password, confirm: confirm.trim() } });
+    setBusy(false);
+    if (r.ok) { toast("success", "Your account has been deleted."); await logout(); return; }
+    if (Object.keys(r.errors || {}).length) setErrors(r.errors); else setError(r.message);
+  };
+
+  return (
+    <div>
+      <p className="text-sm font-semibold text-fg">Delete account</p>
+      <p className="text-sm text-muted mt-1 max-w-xl">
+        Permanently closes your account and erases your name, email, mobile number, password, MPIN, biometrics,
+        linked cards and scan history. Records of past payments are kept only for as long as the law requires.
+      </p>
+      <Button variant="danger" className="mt-3" onClick={() => setOpen(true)}><Trash2 className="w-4 h-4" aria-hidden />Delete my account</Button>
+      {open && (
+        <ModalShell title="Delete your account?" subtitle="This cannot be undone." onClose={close} busy={busy}>
+          <form onSubmit={submit} noValidate className="space-y-4">
+            {error && <Banner tone="error">{error}</Banner>}
+            <Field label="Password" error={errors.password}>
+              {(p) => <input {...p} type="password" className={inputCls(errors.password)} value={password} autoComplete="current-password"
+                onChange={(e) => { setPassword(e.target.value); setErrors((x) => ({ ...x, password: "" })); }} />}
+            </Field>
+            <Field label="Type DELETE to confirm" error={errors.confirm}>
+              {(p) => <input {...p} className={inputCls(errors.confirm)} value={confirm} autoComplete="off"
+                onChange={(e) => { setConfirm(e.target.value); setErrors((x) => ({ ...x, confirm: "" })); }} />}
+            </Field>
+            <div className="flex gap-2 pt-1">
+              <Button variant="secondary" className="flex-1" onClick={close} disabled={busy}>Cancel</Button>
+              <Button type="submit" variant="danger" className="flex-1" loading={busy}>Delete account</Button>
+            </div>
+          </form>
+        </ModalShell>
+      )}
+    </div>
   );
 }

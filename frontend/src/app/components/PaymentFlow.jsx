@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, Loader2, ReceiptText, ShieldCheck, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Loader2, ReceiptText, XCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { PAYMENT_STATUS, SETTLEMENT_LABEL, fmtDate, fmtDateTime, fmtINR, titleCase } from "../utils/format";
-import { loadRazorpay } from "../utils/razorpay";
+import { loadCashfree, preloadCashfree } from "../utils/cashfree";
 import { cleanAmount, newIdempotencyKey, validatePaymentAmount } from "../utils/validation";
 import { BankLogo } from "./BankLogo";
 import { Badge, Banner, Button, Field, Row, inputCls } from "./ui";
 
 /**
- * amount → review (server quote: fee + total) → pay → status. A linked card already saved
- * with Razorpay pays with its token (bank OTP only); otherwise Razorpay Checkout opens
- * once to enter and save it.
- * The status shown at the end is always the server's, which it gets from Razorpay
- * server-to-server — never from the checkout callback alone.
+ * amount → review (server quote: fee + total) → pay → status. Paying opens Cashfree's secure
+ * checkout pop-up (credit cards), where the card is entered — never in LendEase.
+ * The status shown at the end is always the server's, which it gets from Cashfree
+ * server-to-server — never from the checkout pop-up alone.
  */
 export function PaymentFlow({ loan, payment, onFinished }) {
   const { api, user } = useAuth();
@@ -65,7 +64,7 @@ export function PaymentFlow({ loan, payment, onFinished }) {
     setBusy(false);
     if (!r.ok) { setErr(r.errors?.amount || r.message); return; }
     setQuote(r.data);
-    loadRazorpay(card.saved_for_payments ? "custom" : "checkout");
+    preloadCashfree();
     idemKey.current = newIdempotencyKey();       // one key per confirmation → retries reuse it
     setStep("review");
   };
@@ -88,14 +87,15 @@ export function PaymentFlow({ loan, payment, onFinished }) {
     const co = session.checkout;
     const pid = session.payment.payment_id;
 
-    const onPaid = async (resp) => {
+    // The server decides the outcome: it asks Cashfree for the order's payments.
+    const confirm = async () => {
       setStep("status");
-      const v = await api("/payments/verify", { method: "POST", body: resp });
+      const v = await api("/payments/verify", { method: "POST", body: { order_id: co.order_id } });
       if (v.ok) setTxn(v.data.payment);
       poll(pid);
     };
-    // Cancels only if Razorpay saw no attempt; otherwise shows the real (server) status.
-    const onClosed = async (message = "Payment cancelled. No money was taken.") => {
+    // Cancels only if Cashfree saw no real attempt; otherwise shows the real (server) status.
+    const closed = async (message = "Payment cancelled. No money was taken.") => {
       setBusy(false);
       const c = await api(`/payments/${pid}/cancel`, { method: "POST" });
       if (c.ok && c.data.payment.status === "CANCELLED") { setNotice(message); setTxn(null); return; }
@@ -103,45 +103,24 @@ export function PaymentFlow({ loan, payment, onFinished }) {
       poll(pid);
     };
 
-    // Saved card: pay with its Razorpay token — the bank's OTP page is the only step.
-    if (co.token && co.prefill?.email) {
-      const Custom = await loadRazorpay("custom");
-      try {
-        if (!Custom) throw new Error("unavailable");
-        const rz = new Custom({ key: co.key });
-        rz.on("payment.success", onPaid);
-        rz.on("payment.error", () => onClosed("The payment was not completed. No money was taken."));
-        rz.createPayment({
-          amount: co.amount, currency: co.currency, order_id: co.order_id, description: co.description,
-          email: co.prefill.email, contact: co.prefill.contact,
-          method: "card", customer_id: co.customer_id, token: co.token,
-        });
-        return;
-      } catch {
-        /* fall through to Standard Checkout, which also lists the saved card */
-      }
-    }
+    // Same request key again on an order that can no longer be paid: just show its status.
+    if (!co.payment_session_id) { setBusy(false); setStep("status"); poll(pid); return; }
 
-    // First payment with this card (or fallback): Razorpay's window, where the card is
-    // entered once and the user can consent to save it for OTP-only payments next time.
-    const Checkout = await loadRazorpay("checkout");
-    if (!Checkout) {
-      setBusy(false);
-      await api(`/payments/${pid}/cancel`, { method: "POST" });
-      setNotice("Couldn't load the secure payment window. Check your connection and try again.");
+    const cashfree = await loadCashfree(co.environment);
+    if (!cashfree) {
+      await closed("Couldn't load the secure payment window. Check your connection and try again.");
       return;
     }
-    const { token: _token, ...options } = co;
-    const rzp = new Checkout({
-      ...options,
-      prefill: co.prefill || {},                   // only the contact Razorpay needs for saved cards
-      notes: {},
-      theme: { color: "#00C594" },
-      handler: onPaid,
-      modal: { confirm_close: true, ondismiss: () => onClosed() },
-    });
-    rzp.on("payment.failed", () => { /* the final status comes from the server, not this event */ });
-    rzp.open();
+    let result;
+    try {
+      // Cashfree's secure pop-up: the card is entered there, never in LendEase.
+      result = await cashfree.checkout({ paymentSessionId: co.payment_session_id, redirectTarget: "_modal" });
+    } catch {
+      result = { error: true };
+    }
+    if (result?.redirect) return;                      // leaving for Cashfree's page; return URL resumes
+    if (result?.paymentDetails) { await confirm(); return; }
+    await closed();                                    // closed or failed: the server reconciles
   };
 
   if (step === "status") {
@@ -196,9 +175,8 @@ export function PaymentFlow({ loan, payment, onFinished }) {
                     <BankLogo provider={c.provider} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-fg">{c.provider.short_name} <span className="tabular text-muted font-normal">{c.masked_number}</span></span>
-                      <span className="block text-xs text-muted">{c.saved_for_payments ? "Saved · pay with bank OTP only" : "First payment: enter card once, then OTP only"}</span>
+                      <span className="block text-xs text-muted">Pay in Cashfree's secure window</span>
                     </span>
-                    {c.saved_for_payments && <Badge tone="success" icon={ShieldCheck}>OTP only</Badge>}
                   </label>
                 ))}
               </div>
@@ -221,13 +199,12 @@ export function PaymentFlow({ loan, payment, onFinished }) {
             </div>
             <Row k="Card" v={card ? `${card.provider.short_name} ${card.masked_number}` : "—"} />
             <Row k="Payer" v={<span className="tabular">{user?.mobile_number}</span>} />
-            <Row k="Via" v={`Razorpay${payment.mode === "test" ? " (test mode)" : ""}`} />
+            <Row k="Via" v={`Cashfree${payment.mode === "test" ? " (sandbox)" : ""}`} />
           </div>
           <p className="text-xs text-muted leading-relaxed">
-            {card?.saved_for_payments
-              ? `Your ${card.provider.short_name} card ${card.masked_number} is saved with Razorpay. Next you'll only confirm the OTP from your bank.`
-              : `First payment with your ${card ? `${card.provider.short_name} card ${card.masked_number}` : "card"}: enter it once in Razorpay's secure window and tick “Save card”. After that you'll only need your bank's OTP.`}
-            {" "}The payment is confirmed only after we verify it with Razorpay.
+            Next, Cashfree's secure window opens: enter your {card ? `${card.provider.short_name} card ${card.masked_number}` : "card"} there
+            and confirm the OTP from your bank. LendEase never sees your card number or CVV. The payment is confirmed only
+            after we verify it with Cashfree.
           </p>
           <div className="flex gap-2">
             <Button variant="secondary" className="flex-1" onClick={() => setStep("amount")} disabled={busy}>Edit</Button>
@@ -251,7 +228,7 @@ export function PaymentReceipt({ txn }) {
         <p className="text-3xl font-extrabold text-fg mt-3 tabular">{fmtINR(txn.total)}</p>
         <Badge tone={st.tone} className="mt-2">{st.label}</Badge>
         <p className="text-sm text-muted mt-3 max-w-xs">
-          {txn.status === "SUCCESS" ? "Confirmed with Razorpay. Your dashboard has been updated."
+          {txn.status === "SUCCESS" ? "Confirmed with Cashfree. Your dashboard has been updated."
             : txn.status === "FAILED" ? (txn.failure_reason || "The payment didn't go through. If money left your account, your bank will refund it.")
             : txn.status === "CANCELLED" ? "This payment was cancelled before any money was taken."
             : "Waiting for confirmation from the payment provider. This updates automatically — please don't pay again."}
@@ -265,12 +242,12 @@ export function PaymentReceipt({ txn }) {
         <Row k="Amount" v={<span className="tabular">{fmtINR(txn.amount)}</span>} />
         <Row k="Fee" v={<span className="tabular">{fmtINR(txn.fee)}</span>} />
         {txn.card_label && <Row k="Card" v={txn.card_label} />}
-        {txn.payment_method && <Row k="Method" v={txn.payment_method.toUpperCase()} />}
-        {txn.provider_payment_id && <Row k="Razorpay ID" v={<span className="font-mono text-xs">{txn.provider_payment_id}</span>} />}
+        {txn.payment_method && <Row k="Method" v={titleCase(txn.payment_method)} />}
+        {txn.provider_payment_id && <Row k="Cashfree payment ID" v={<span className="font-mono text-xs">{txn.provider_payment_id}</span>} />}
         <Row k="Created" v={fmtDateTime(txn.created_at)} />
         {txn.completed_at && <Row k="Completed" v={fmtDateTime(txn.completed_at)} />}
         {txn.status === "SUCCESS" && <Row k="Lender credit" v={SETTLEMENT_LABEL[txn.settlement_status]} />}
-        {txn.provider_mode === "test" && <p className="text-xs text-warning-fg pt-1">Test mode — no real money moved.</p>}
+        {txn.provider_mode === "test" && <p className="text-xs text-warning-fg pt-1">Sandbox (test mode) — no real money moved.</p>}
       </div>
     </div>
   );

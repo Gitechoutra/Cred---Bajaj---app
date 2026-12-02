@@ -13,7 +13,7 @@ import { Segmented } from "./Segmented";
  * Bills: EMI dues built from the lender's figures, plus payments.
  *   Pending  — overdue / due today, and payments still being confirmed
  *   Upcoming — EMIs due later (and loans whose lender does not share a due date)
- *   Paid     — payments confirmed by Razorpay
+ *   Paid     — payments confirmed by Cashfree
  */
 export function BillsPage() {
   const { api } = useAuth();
@@ -49,7 +49,7 @@ export function BillsPage() {
         <Card className="p-4 sm:p-6">
           {tab === "paid" ? (
             <PaymentList status="SUCCESS" version={version} emptyTitle="No paid bills yet"
-              emptyText="EMIs you pay here appear once Razorpay confirms them." />
+              emptyText="EMIs you pay here appear once Cashfree confirms them." />
           ) : !dues || open === null ? (
             <div className="space-y-2.5">{[0, 1].map((i) => <Skeleton key={i} className="h-16" />)}</div>
           ) : tab === "pending" ? (

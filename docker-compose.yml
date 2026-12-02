@@ -1,0 +1,67 @@
+# LendEase — full stack: MySQL + FastAPI backend + nginx-served frontend.
+#
+#   1. cp .env.example .env                    (Compose settings: DB passwords, port)
+#   2. cp backend/.env.example backend/.env    (app secrets, Cashfree keys, SMTP, Admin/Support)
+#   3. docker compose up --build
+#   → http://localhost:8080   (API docs: http://localhost:8080/v1/doc)
+#
+# The backend container applies migrations and syncs master data + Admin/Support accounts on start.
+# Values below override backend/.env where the container setup needs something different
+# (database host, public origin).
+
+name: lendease
+
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-Money}
+      MYSQL_USER: ${MYSQL_USER:-lendease}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    # Not published to the host: only the backend reaches it. Uncomment to inspect locally:
+    # ports: ["3307:3306"]
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - path: ./backend/.env
+        required: true
+    environment:
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-lendease}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE:-Money}
+      AUTO_CREATE_TABLES: "false"
+      FRONTEND_URL: ${PUBLIC_URL:-http://localhost:8080}
+      CORS_ORIGINS: ${PUBLIC_URL:-http://localhost:8080}
+      WEBAUTHN_ORIGIN: ${PUBLIC_URL:-http://localhost:8080}
+      WEBAUTHN_RP_ID: ${PUBLIC_HOST:-localhost}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - backend_logs:/app/logs
+    # Reached through the frontend's nginx at /v1. Uncomment to call the API directly:
+    # ports: ["5050:5050"]
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db_data:
+  backend_logs:

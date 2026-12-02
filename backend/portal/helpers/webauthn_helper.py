@@ -5,7 +5,7 @@ verifies a signature from a key that never leaves it."""
 import json
 from datetime import timedelta
 
-from flask import current_app
+from portal.settings import config
 from webauthn import (
     generate_authentication_options, generate_registration_options, options_to_json,
     verify_authentication_response, verify_registration_response,
@@ -22,7 +22,7 @@ CHALLENGE_TTL = timedelta(minutes=3)
 
 
 def _rp():
-    c = current_app.config
+    c = config
     return c['WEBAUTHN_RP_ID'], c['WEBAUTHN_RP_NAME'], c['WEBAUTHN_ORIGIN']
 
 

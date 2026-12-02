@@ -1,7 +1,7 @@
 """Email alerts controlled by the user's notification preferences (Settings → Notifications).
 Sent only to a verified email address; failures are logged and never break the request."""
 
-from flask import current_app
+from portal.settings import app_logger, config
 
 from portal.helpers.email import send_email
 from portal.helpers.validators import money
@@ -11,9 +11,9 @@ def _deliver(user, subject, body):
     if not (user and user.email and user.email_verified_at):
         return False
     try:
-        return send_email(user.email, f"{current_app.config['APP_NAME']}: {subject}", body)
+        return send_email(user.email, f"{config['APP_NAME']}: {subject}", body)
     except Exception:
-        current_app.logger.warning('[notify] email alert failed')
+        app_logger.warning('[notify] email alert failed')
         return False
 
 

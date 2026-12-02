@@ -10,14 +10,14 @@ def _start(c, token, **ids):
 
 def test_no_lender_listed_by_default(app, sent_otps):
     c, token = register(app, sent_otps)
-    body = c.get('/v1/loans/providers', headers=auth(token)).json['response']
+    body = c.get('/v1/loans/providers', headers=auth(token)).json()['response']
     assert body['providers'] == []
 
 
 def test_otp_lender_comes_from_master_data(app, sent_otps):
     use_otp_lender()
     c, token = register(app, sent_otps)
-    body = c.get('/v1/loans/providers', headers=auth(token)).json['response']
+    body = c.get('/v1/loans/providers', headers=auth(token)).json()['response']
     assert body['configured'] is True
     lender = body['providers'][0]
     assert lender['code'] == 'OTP_LENDER' and lender['verification_method'] == 'MOBILE_OTP'
@@ -28,9 +28,9 @@ def test_otp_lender_requires_loan_number_and_customer_id(app, sent_otps):
     use_otp_lender()
     c, token = register(app, sent_otps)
     r = _start(c, token, loan_account_number='LAN4482019')
-    assert r.status_code == 400 and 'customer_id' in r.json['response']['errors']
+    assert r.status_code == 400 and 'customer_id' in r.json()['response']['errors']
     r = _start(c, token, loan_account_number='12', customer_id='CUST55120')
-    assert 'loan_account_number' in r.json['response']['errors']
+    assert 'loan_account_number' in r.json()['response']['errors']
 
 
 def test_otp_lender_link_with_otp(app, sent_otps):
@@ -46,15 +46,15 @@ def test_otp_lender_link_with_otp(app, sent_otps):
 def test_otp_lender_wrong_otp_and_lockout(app, sent_otps):
     use_otp_lender()
     c, token = register(app, sent_otps)
-    attempt = _start(c, token, loan_account_number='LAN4482019', customer_id='CUST55120').json['response']['attempt_id']
+    attempt = _start(c, token, loan_account_number='LAN4482019', customer_id='CUST55120').json()['response']['attempt_id']
     real = sent_otps['+919876543210']
     wrong = '000000' if real != '000000' else '111111'
     for _ in range(4):
         r = c.post('/v1/loans/link/verify', json={'attempt_id': attempt, 'code': wrong}, headers=auth(token))
-        assert r.json['response']['code'] == 'LENDER_OTP_INVALID'
+        assert r.json()['response']['code'] == 'LENDER_OTP_INVALID'
     r = c.post('/v1/loans/link/verify', json={'attempt_id': attempt, 'code': wrong}, headers=auth(token))
-    assert r.json['response']['code'] == 'LINK_ATTEMPTS_EXCEEDED'
-    assert c.get('/v1/loans', headers=auth(token)).json['response']['loans'] == []
+    assert r.json()['response']['code'] == 'LINK_ATTEMPTS_EXCEEDED'
+    assert c.get('/v1/loans', headers=auth(token)).json()['response']['loans'] == []
 
 
 def test_loan_and_customer_id_not_stored_in_clear(app, sent_otps):
@@ -73,7 +73,7 @@ def test_otp_loan_linked_elsewhere(app, sent_otps):
     link_otp_loan(c1, t1, sent_otps)
     c2, t2 = register(app, sent_otps, mobile='9123456780', email='b@example.com')
     r = _start(c2, t2, loan_account_number='LAN4482019', customer_id='CUST99999')
-    assert r.json['response']['code'] == 'LINKED_ELSEWHERE'
+    assert r.json()['response']['code'] == 'LINKED_ELSEWHERE'
 
 
 def test_refresh_not_available_for_otp_verified_loan(app, sent_otps):
@@ -81,7 +81,7 @@ def test_refresh_not_available_for_otp_verified_loan(app, sent_otps):
     c, token = register(app, sent_otps)
     loan = link_otp_loan(c, token, sent_otps)
     r = c.post(f"/v1/loans/{loan['loan_id']}/refresh", headers=auth(token))
-    assert r.status_code == 409 and r.json['response']['code'] == 'REFRESH_NOT_AVAILABLE'
+    assert r.status_code == 409 and r.json()['response']['code'] == 'REFRESH_NOT_AVAILABLE'
 
 
 def test_lender_api_path_still_works(app, sent_otps):

@@ -1,55 +1,73 @@
-from portal import db
+import sqlalchemy as sa
+from sqlalchemy.orm import relationship
+
+from portal.database import Base
 from .base import CrudMixin, utcnow, new_public_id
 
 
 class UserStatus:
     ACTIVE = 'ACTIVE'
     SUSPENDED = 'SUSPENDED'
+    DELETED = 'DELETED'        # closed by the customer: personal data erased, cannot sign in again
 
-    CHOICES = [ACTIVE, SUSPENDED]
+    CHOICES = [ACTIVE, SUSPENDED]      # what an Admin may set; DELETED is final
 
 
-class Users(CrudMixin, db.Model):
+class UserRole:
+    """USER = a customer (registers in the app). ADMIN / SUPPORT = staff accounts, created and
+    kept in sync from .env at startup (portal/seeders/seed_staff_accounts.py) — at most one each."""
+    USER = 'USER'
+    ADMIN = 'ADMIN'
+    SUPPORT = 'SUPPORT'
+
+    STAFF = [ADMIN, SUPPORT]
+    CHOICES = [USER, ADMIN, SUPPORT]
+
+
+class Users(CrudMixin, Base):
     __tablename__ = 'users'
 
-    user_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    public_id = db.Column(db.String(32), unique=True, nullable=False, default=new_public_id)
+    user_id = sa.Column(sa.Integer, primary_key=True, autoincrement=True)
+    public_id = sa.Column(sa.String(32), unique=True, nullable=False, default=new_public_id)
+    role = sa.Column(sa.String(20), nullable=False, default=UserRole.USER, server_default=UserRole.USER, index=True)
 
-    # E.164, e.g. +919876543210 — verified by SMS OTP at registration/login.
-    mobile_number = db.Column(db.String(16), unique=True, nullable=False, index=True)
-    full_name = db.Column(db.String(100), nullable=True)
-    email = db.Column(db.String(254), unique=True, nullable=True)
-    email_verified_at = db.Column(db.DateTime, nullable=True)          # set by the email OTP check
-    status = db.Column(db.String(20), nullable=False, default=UserStatus.ACTIVE)
+    # E.164, e.g. +919876543210 — verified by SMS OTP at registration/login. Required for
+    # customers (enforced at registration); staff accounts have none.
+    mobile_number = sa.Column(sa.String(16), unique=True, nullable=True, index=True)
+    full_name = sa.Column(sa.String(100), nullable=True)
+    email = sa.Column(sa.String(254), unique=True, nullable=True)
+    email_verified_at = sa.Column(sa.DateTime, nullable=True)          # set by the email OTP check
+    status = sa.Column(sa.String(20), nullable=False, default=UserStatus.ACTIVE)
 
     # Login password — only a salted scrypt hash is stored. NULL for accounts created before
-    # password login (set with `flask set-password`).
-    password_hash = db.Column(db.String(255), nullable=True)
-    password_set_at = db.Column(db.DateTime, nullable=True)
+    # password login (set with `python manage.py set-password`).
+    password_hash = sa.Column(sa.String(255), nullable=True)
+    password_set_at = sa.Column(sa.DateTime, nullable=True)
 
     # MPIN — only a peppered scrypt hash is stored (see helpers/mpin.py).
-    mpin_hash = db.Column(db.String(255), nullable=True)
-    mpin_set_at = db.Column(db.DateTime, nullable=True)
-    mpin_failed_attempts = db.Column(db.Integer, nullable=False, default=0)
+    mpin_hash = sa.Column(sa.String(255), nullable=True)
+    mpin_set_at = sa.Column(sa.DateTime, nullable=True)
+    mpin_failed_attempts = sa.Column(sa.Integer, nullable=False, default=0)
 
     # Onboarding fact that is not derivable from other tables.
-    onboarded_at = db.Column(db.DateTime, nullable=True)
+    onboarded_at = sa.Column(sa.DateTime, nullable=True)
 
     # Notification preferences (emails to the verified address).
-    payment_alerts = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
-    login_alerts = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    payment_alerts = sa.Column(sa.Boolean, nullable=False, default=True, server_default=sa.true())
+    login_alerts = sa.Column(sa.Boolean, nullable=False, default=True, server_default=sa.true())
 
-    # Razorpay customer that holds the user's saved (tokenised) cards — an opaque id, no card data.
-    razorpay_customer_id = db.Column(db.String(40), nullable=True)
+    # Legacy (Razorpay saved cards) — unused since the switch to Cashfree; kept to avoid dropping data.
+    razorpay_customer_id = sa.Column(sa.String(40), nullable=True)
 
-    last_login = db.Column(db.DateTime, nullable=True)
-    created_on = db.Column(db.DateTime, nullable=False, default=utcnow)
-    updated_on = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+    last_login = sa.Column(sa.DateTime, nullable=True)
+    deleted_at = sa.Column(sa.DateTime, nullable=True)              # set when the customer closes the account
+    created_on = sa.Column(sa.DateTime, nullable=False, default=utcnow)
+    updated_on = sa.Column(sa.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
-    sessions = db.relationship('UserSessions', back_populates='user', lazy='dynamic')
-    webauthn_credentials = db.relationship('WebAuthnCredentials', back_populates='user', lazy='dynamic')
-    loans = db.relationship('LoanAccounts', back_populates='user', lazy='dynamic')
-    cards = db.relationship('LinkedCards', back_populates='user', lazy='dynamic')
+    sessions = relationship('UserSessions', back_populates='user', lazy='dynamic')
+    webauthn_credentials = relationship('WebAuthnCredentials', back_populates='user', lazy='dynamic')
+    loans = relationship('LoanAccounts', back_populates='user', lazy='dynamic')
+    cards = relationship('LinkedCards', back_populates='user', lazy='dynamic')
 
     @property
     def masked_mobile(self):

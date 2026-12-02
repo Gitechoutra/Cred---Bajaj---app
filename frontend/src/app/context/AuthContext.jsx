@@ -4,7 +4,7 @@
  * Session state machine + the authenticated `api()` helper every screen uses.
  *
  *   loading → signed_out | locked | ready
- *   signed_out → (password + emailed code verified) → ready
+ *   signed_out → (email + password; new accounts verify their email once with a code) → ready
  *   locked → (MPIN / biometric) → ready            (app reopened with a session on this device)
  *   ready → (idle / app hidden / server APP_LOCKED) → locked
  *

@@ -1,100 +1,151 @@
-import os
+"""
+LendEase backend — FastAPI application factory.
+
+    from portal import create_app
+    app = create_app()          # main.py does this; run with `python main.py` or uvicorn main:app
+"""
+
 import logging
+import os
+from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
 
-from dotenv import load_dotenv
-from flask import Flask, jsonify
-from flask_cors import CORS
-from flask_sqlalchemy import SQLAlchemy
+from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-APP = None
+from . import database as db  # noqa: F401  (`from portal import db` → db.session, db.create_all, ...)
 
-db = SQLAlchemy()
+API_PREFIX = '/v1'
+DESCRIPTION = ('Backend API for LendEase — registration, loan linking, app security, cards and EMI payments. '
+               'Every response is an envelope: {"bool": true|false, "status": <http code>, "response": {...}}.')
+
+TAGS = [
+    {'name': 'authentication', 'description': 'Registration, email + password login with an emailed code, '
+                                              'sessions and app unlock'},
+    {'name': 'onboarding', 'description': 'Onboarding progress (account → card → security)'},
+    {'name': 'loans', 'description': 'Loan linking with lender-confirmed ownership'},
+    {'name': 'security', 'description': 'MPIN, biometric (WebAuthn) enrolment and device sessions'},
+    {'name': 'cards', 'description': 'Credit-card linking (OTP to the verified mobile)'},
+    {'name': 'payments', 'description': 'EMI payments through Cashfree Payment Gateway'},
+    {'name': 'scan', 'description': 'Scanned UPI QR hand-offs'},
+]
 
 
-def _init_logger(app):
+def _init_logger(cfg):
     log_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'logs')
     os.makedirs(log_dir, exist_ok=True)
 
     logger = logging.getLogger('lendease')
-    logger.setLevel(logging.DEBUG if app.debug else logging.INFO)
+    logger.setLevel(logging.DEBUG if cfg['DEBUG'] else logging.INFO)
     if not logger.handlers:
         fmt = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
-        fh = RotatingFileHandler(os.path.join(log_dir, 'app.log'), maxBytes=10 * 1024 * 1024, backupCount=5)
+        fh = RotatingFileHandler(os.path.join(log_dir, 'app.log'), maxBytes=10 * 1024 * 1024, backupCount=5,
+                                 encoding='utf-8')
         fh.setFormatter(fmt)
         ch = logging.StreamHandler()
         ch.setFormatter(fmt)
         logger.addHandler(fh)
         logger.addHandler(ch)
-    app.logger = logger
+    return logger
 
 
-def _init_security_headers(app):
-    @app.after_request
-    def _headers(resp):
-        resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
-        resp.headers.setdefault('X-Frame-Options', 'DENY')
-        resp.headers.setdefault('Referrer-Policy', 'no-referrer')
-        resp.headers.setdefault('Cache-Control', 'no-store')
-        if app.config['APP_ENV'] == 'PROD':
-            resp.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
-        return resp
+def bootstrap_database(cfg, logger):
+    """Schema is owned by Alembic (`python manage.py db upgrade`). AUTO_CREATE_TABLES=true is a
+    development shortcut that creates missing tables only — it never alters or drops anything.
+    Then the master data (card / loan providers) is synced from the seeders."""
+    from sqlalchemy import inspect
 
-
-def _init_error_handlers(app):
-    # Never leak stack traces, SQL or secrets to the client.
-    @app.errorhandler(429)
-    def _rate_limited(e):
-        return jsonify(bool=False, status=429, response={
-            'message': 'Too many requests. Please slow down and try again shortly.',
-            'code': 'RATE_LIMITED'}), 429
-
-    @app.errorhandler(500)
-    def _server_error(e):
-        app.logger.exception('Unhandled server error')
-        return jsonify(bool=False, status=500, response={
-            'message': 'Something went wrong. Please try again.', 'code': 'SERVER_ERROR'}), 500
-
-
-class InitApp:
-    def app(self, config_name=None):
-        global APP
-        if APP is not None:
-            return APP
-
-        load_dotenv(override=os.environ.get('APP_ENV', '').upper() not in ('PROD', 'TEST'))
-        from config.config import get_config, validate_config
-
-        app = Flask(__name__)
-        app.config.from_object(get_config(config_name))
-        app.debug = app.config['DEBUG']
-        validate_config(app)
-        _init_logger(app)
-
-        db.init_app(app)
-
-        from .extensions import limiter, migrate
-        migrations_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'migrations')
-        migrate.init_app(app, db, directory=migrations_dir)
-        limiter.init_app(app)
-
-        CORS(app, resources={r'/v1/*': {'origins': app.config['CORS_ORIGINS']}},
-             supports_credentials=True)
-
+    try:
+        if os.getenv('AUTO_CREATE_TABLES', 'false').lower() == 'true' and cfg['APP_ENV'] != 'PROD':
+            db.create_all()
+        if not inspect(db.engine).has_table('card_providers'):
+            logger.warning('Tables not found — run:  python manage.py db upgrade')
+            return
+        from portal.seeders import run_all_seeders
         try:
-            from . import api, routes, models
-            from portal.helpers.jwt import Token
-
-            models.init_app(app)
-            routes.init_app()
-            api.init_app(app)
-            Token(app)
-            _init_security_headers(app)
-            _init_error_handlers(app)
+            run_all_seeders()
+            logger.info('All seeders executed successfully.')
         except Exception as e:
-            app.logger.error('An error occurred while initializing app components: %s', e)
-            raise
+            db.session.rollback()
+            logger.error(f'Seeder execution failed: {e}')
+    except Exception as e:      # DB down / not created yet — the API still starts
+        logger.warning(f'Database bootstrap skipped: {e.__class__.__name__}. '
+                       'Is MySQL running and does the database exist?')
+    finally:
+        db.session.remove()
 
-        app.logger.info(f"{app.config['APP_NAME']} initialised — environment: {app.config['APP_ENV']}")
-        APP = app
-        return app
+
+def _register_error_handlers(app, logger):
+    from portal.helpers.responses import ApiError, fail
+
+    @app.exception_handler(ApiError)
+    async def _api_error(request, exc: ApiError):
+        return exc.response
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_error(request, exc: StarletteHTTPException):
+        if exc.status_code == 404:
+            return fail('Not found.', 404, code='NOT_FOUND')
+        if exc.status_code == 405:
+            return fail('Method not allowed.', 405, code='METHOD_NOT_ALLOWED')
+        if exc.status_code == 429:
+            return fail('Too many requests. Please slow down and try again shortly.', 429, code='RATE_LIMITED')
+        return fail(str(exc.detail) if exc.detail else 'Request failed.', exc.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(request, exc: RequestValidationError):
+        # Bodies are validated by the routes' own validators; this only catches a body that is
+        # not a JSON object or a malformed path parameter.
+        if any(e.get('loc', [None])[0] == 'path' for e in exc.errors()):
+            return fail('Not found.', 404, code='NOT_FOUND')
+        return fail('The request body must be a JSON object.', 400, code='VALIDATION_ERROR')
+
+    @app.exception_handler(Exception)
+    async def _server_error(request, exc: Exception):
+        # Never leak stack traces, SQL or secrets to the client.
+        logger.error('Unhandled server error', exc_info=exc)
+        return fail('Something went wrong. Please try again.', 500, code='SERVER_ERROR')
+
+
+def create_app(config_name=None) -> FastAPI:
+    from portal.settings import config, reload_config, validate_config
+
+    if config_name:
+        reload_config(config_name)
+    validate_config(config)
+    logger = _init_logger(config)
+    db.init_engine(config)
+
+    import portal.models  # noqa: F401  (register tables)
+    from portal.context import RequestContextMiddleware
+    from portal.ratelimit import default_rate_limit
+    from portal.routes import ROUTERS
+
+    @asynccontextmanager
+    async def lifespan(app):
+        if not config.get('TESTING'):
+            bootstrap_database(config, logger)
+        yield
+        if db.engine is not None:
+            db.engine.dispose()
+
+    docs = bool(config.get('API_DOCS_ENABLED'))
+    app = FastAPI(
+        title=f"{config['APP_NAME']} API", version='1.0', description=DESCRIPTION, openapi_tags=TAGS,
+        docs_url=f'{API_PREFIX}/doc' if docs else None, redoc_url=None,
+        swagger_ui_oauth2_redirect_url=f'{API_PREFIX}/doc/oauth2-redirect' if docs else None,
+        openapi_url=f'{API_PREFIX}/openapi.json' if docs else None,
+        debug=False, lifespan=lifespan, dependencies=[default_rate_limit()],
+    )
+    for router in ROUTERS:
+        app.include_router(router, prefix=API_PREFIX)
+
+    _register_error_handlers(app, logger)
+    app.add_middleware(CORSMiddleware, allow_origins=config['CORS_ORIGINS'], allow_credentials=True,
+                       allow_methods=['*'], allow_headers=['*'])
+    app.add_middleware(RequestContextMiddleware)        # outermost: DB session scope + security headers
+
+    logger.info(f"{config['APP_NAME']} initialised — environment: {config['APP_ENV']}")
+    return app

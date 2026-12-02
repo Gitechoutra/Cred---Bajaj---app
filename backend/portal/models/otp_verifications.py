@@ -1,4 +1,6 @@
-from portal import db
+import sqlalchemy as sa
+
+from portal.database import Base
 from .base import CrudMixin, utcnow
 
 
@@ -16,18 +18,18 @@ class OTPStatus:
     SUPERSEDED = 'SUPERSEDED'
 
 
-class OTPVerifications(CrudMixin, db.Model):
+class OTPVerifications(CrudMixin, Base):
     """OTPs are random per request, hashed at rest and single-use."""
     __tablename__ = 'otp_verifications'
 
-    otp_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    mobile_number = db.Column(db.String(16), nullable=False, index=True)
-    otp_hash = db.Column(db.String(255), nullable=False)
-    purpose = db.Column(db.String(30), nullable=False, default=OTPPurpose.LOGIN)
-    status = db.Column(db.String(20), nullable=False, default=OTPStatus.PENDING)
-    attempts = db.Column(db.Integer, nullable=False, default=0)
-    max_attempts = db.Column(db.Integer, nullable=False, default=5)
-    expires_at = db.Column(db.DateTime, nullable=False)
-    verified_at = db.Column(db.DateTime, nullable=True)
-    ip_address = db.Column(db.String(64), nullable=True)
-    created_on = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+    otp_id = sa.Column(sa.Integer, primary_key=True, autoincrement=True)
+    mobile_number = sa.Column(sa.String(16), nullable=False, index=True)
+    otp_hash = sa.Column(sa.String(255), nullable=False)
+    purpose = sa.Column(sa.String(30), nullable=False, default=OTPPurpose.LOGIN)
+    status = sa.Column(sa.String(20), nullable=False, default=OTPStatus.PENDING)
+    attempts = sa.Column(sa.Integer, nullable=False, default=0)
+    max_attempts = sa.Column(sa.Integer, nullable=False, default=5)
+    expires_at = sa.Column(sa.DateTime, nullable=False)
+    verified_at = sa.Column(sa.DateTime, nullable=True)
+    ip_address = sa.Column(sa.String(64), nullable=True)
+    created_on = sa.Column(sa.DateTime, nullable=False, default=utcnow, index=True)

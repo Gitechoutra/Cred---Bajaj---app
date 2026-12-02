@@ -12,12 +12,12 @@ MPIN_MAX_ATTEMPTS (see routes/authentication) and request rate limits.
 import hashlib
 import hmac
 
-from flask import current_app
+from portal.settings import config
 from werkzeug.security import check_password_hash, generate_password_hash
 
 
 def _keyed(mpin):
-    pepper = current_app.config['MPIN_PEPPER'].encode('utf-8')
+    pepper = config['MPIN_PEPPER'].encode('utf-8')
     return hmac.new(pepper, str(mpin).encode('utf-8'), hashlib.sha256).hexdigest()
 
 
