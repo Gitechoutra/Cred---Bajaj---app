@@ -61,7 +61,7 @@ export function AppLock() {
         <PinPad value={pin} onChange={(v) => { setPin(v); setError(""); }} onComplete={submit}
           disabled={busy} error={shake} onBiometric={bioOk ? bio : undefined} />
         <p className="min-h-10 mt-5 text-sm text-danger-fg text-center max-w-xs" role="alert">{error}</p>
-        <Button variant="link" onClick={logout}>Not you? Sign in with OTP</Button>
+        <Button variant="link" onClick={logout}>Not you? Sign in again</Button>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ Scanner (QR history), History (status filter) and email alerts."""
 
 import pytest
 
-from tests.conftest import H, auth, link_card, onboarded, register
+from tests.conftest import H, auth, link_card, login, onboarded, register
 
 
 @pytest.fixture
@@ -26,15 +26,9 @@ def test_notification_preferences(app, sent_otps):
 
 def test_login_alert_respects_preference(app, sent_otps, mails):
     c, token = onboarded(app, sent_otps)
-    from portal import db
-    from portal.models.otp_verifications import OTPVerifications
 
     def sign_in():
-        OTPVerifications.query.delete(); db.session.commit()
-        c2 = app.test_client()
-        c2.post('/v1/authentication/otp/send', json={'mobile_number': '9876543210'})
-        c2.post('/v1/authentication/otp/verify', json={'mobile_number': '9876543210',
-                                                       'otp_code': sent_otps['+919876543210']})
+        login(app.test_client(), sent_otps)
     sign_in()
     assert mails and mails[-1][0] == 'asha@example.com' and 'sign-in' in mails[-1][1]
     c.patch('/v1/authentication/preferences', json={'login_alerts': False}, headers=auth(token))
@@ -45,12 +39,8 @@ def test_login_alert_respects_preference(app, sent_otps, mails):
 
 def test_sessions_list_and_revoke_others(app, sent_otps):
     c, token = onboarded(app, sent_otps)
-    from portal import db
-    from portal.models.otp_verifications import OTPVerifications
-    OTPVerifications.query.delete(); db.session.commit()
     other = app.test_client()
-    other.post('/v1/authentication/otp/send', json={'mobile_number': '9876543210'})
-    other.post('/v1/authentication/otp/verify', json={'mobile_number': '9876543210', 'otp_code': sent_otps['+919876543210']})
+    login(other, sent_otps)
     sessions = c.get('/v1/security/settings', headers=auth(token)).json['response']['sessions']
     assert len(sessions) == 2 and sum(s['current'] for s in sessions) == 1
     r = c.post('/v1/security/sessions/revoke-others', headers=auth(token))

@@ -10,7 +10,7 @@ class LoanVerificationMethod:
 
 
 class LoanProviders(CrudMixin, db.Model):
-    """Master data: lenders whose loans users can link (e.g. Bajaj Finance).
+    """Master data: lenders whose loans users can link.
 
     A LENDER_API provider is offered only when the adapter named in `adapter` is
     configured (providers/loan_data/registry.py). A MOBILE_OTP provider is offered

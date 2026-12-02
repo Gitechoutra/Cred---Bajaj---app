@@ -2,13 +2,12 @@ import { Check, X } from "lucide-react";
 
 export const JOURNEY = [
   { key: "account", label: "Account" },
-  { key: "loan", label: "Loan" },
   { key: "card", label: "Card" },
   { key: "security", label: "Security" },
   { key: "dashboard", label: "Dashboard" },
 ];
 
-/** 01 Account → 02 Loan → 03 Card → 04 Security → 05 Dashboard.
+/** 01 Account → 02 Card → 03 Security → 04 Dashboard.
  *  `steps` comes from the server ({account: "DONE", card: "CURRENT", …});
  *  `viewing` is the step on screen (may be an earlier, completed one). */
 export function ProgressSteps({ steps = {}, viewing, complete }) {

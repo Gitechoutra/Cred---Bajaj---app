@@ -12,8 +12,8 @@ import { PageHeader } from "./AppShell";
 
 /** App destinations and actions you can search for. */
 const ACTIONS = [
-  { label: "EMIs", keywords: "pay emi emis due bajaj payment", to: "/dashboard/emis", icon: Landmark },
-  { label: "Loans", keywords: "loans loan bajaj outstanding details", to: "/dashboard/loans", icon: Landmark },
+  { label: "EMIs", keywords: "pay emi emis due payment", to: "/dashboard/emis", icon: Landmark },
+  { label: "Loans", keywords: "loans loan outstanding details", to: "/dashboard/loans", icon: Landmark },
   { label: "Scan & pay", keywords: "scan qr upi scanner pay", to: "/dashboard/scanner", icon: ScanLine },
   { label: "Bills", keywords: "bills due pending upcoming paid emi", to: "/dashboard/bills", icon: ReceiptText },
   { label: "Linked cards", keywords: "cards credit card primary remove", to: "/dashboard/cards", icon: CreditCard },

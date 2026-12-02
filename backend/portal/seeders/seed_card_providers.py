@@ -14,8 +14,6 @@ from portal.models.card_providers import CardProviders, ProviderStatus, Provider
 
 LAST4 = {'key': 'last4', 'label': 'Last 4 digits of your card', 'pattern': r'\d{4}',
          'hint': 'Printed on the front of your card. Never share your full card number or CVV.'}
-BAJAJ_LAST4 = {'key': 'last4', 'label': 'Last 4 digits of your Insta EMI Card', 'pattern': r'\d{4}',
-               'hint': 'Shown on your Insta EMI Card and in the Bajaj Finserv app.'}
 
 #   code         name                              short           logo            colour     popular sort
 BANKS = [
@@ -55,19 +53,12 @@ BANKS = [
 
 
 def _rows():
-    rows = [dict(code=code, name=name, short_name=short, provider_type=ProviderType.BANK,
+    return [dict(code=code, name=name, short_name=short, provider_type=ProviderType.BANK,
                  logo_url=f'/banks/{logo}' if logo else None, brand_color=color,
                  offers_credit_card=True, card_product_name=None, status=ProviderStatus.ACTIVE,
                  verification_method=VerificationMethod.MOBILE_OTP, required_identifiers=[LAST4],
                  is_popular=popular, sort_order=sort)
             for code, name, short, logo, color, popular, sort in BANKS]
-    rows.append(dict(
-        code='BAJAJ', name='Bajaj Finance', short_name='Bajaj Finserv', provider_type=ProviderType.NBFC,
-        logo_url=None, brand_color='#0072BC', offers_credit_card=True,
-        card_product_name='Bajaj Finserv Insta EMI Card', status=ProviderStatus.ACTIVE,
-        verification_method=VerificationMethod.MOBILE_OTP, required_identifiers=[BAJAJ_LAST4],
-        is_popular=True, sort_order=9))
-    return rows
 
 
 def seed_card_providers():

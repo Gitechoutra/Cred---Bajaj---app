@@ -1,21 +1,11 @@
-from tests.conftest import auth, link_bajaj, link_card, register as _register
-
-
-def register(app, sent_otps, **kw):
-    """Cards come after the Bajaj loan step, so tests start from a user with a verified loan."""
-    c, token = _register(app, sent_otps, **kw)
-    link_bajaj(c, token, sent_otps, mobile=kw.get('mobile', '9876543210'),
-               loan_no='BFL' + kw.get('mobile', '9876543210')[-7:])
-    return c, token
+from tests.conftest import auth, link_card, register
 
 
 def test_provider_list_comes_from_master_data(app, sent_otps):
     c, token = register(app, sent_otps)
     body = c.get('/v1/cards/providers', headers=auth(token)).json['response']
     codes = [p['code'] for p in body['providers']]
-    assert 'BAJAJ' in codes and 'HDFC' in codes and 'SBI' in codes
-    bajaj = next(p for p in body['providers'] if p['code'] == 'BAJAJ')
-    assert bajaj['provider_type'] == 'NBFC' and bajaj['card_product_name'] == 'Bajaj Finserv Insta EMI Card'
+    assert 'HDFC' in codes and 'SBI' in codes and 'BAJAJ' not in codes
     hdfc = next(p for p in body['providers'] if p['code'] == 'HDFC')
     assert hdfc['logo_url'] == '/banks/hdfc.png' and hdfc['required_identifiers'][0]['key'] == 'last4'
     assert all(p['offers_credit_card'] for p in body['providers'])
@@ -35,20 +25,21 @@ def test_master_data_changes_are_reflected(app, sent_otps):
     assert r.json['response']['code'] == 'PROVIDER_NOT_AVAILABLE'
 
 
-def test_link_bajaj_card_with_otp(app, sent_otps):
+def test_link_card_with_otp(app, sent_otps):
     c, token = register(app, sent_otps)
-    card = link_card(c, token, sent_otps, provider='BAJAJ', last4='9876')
-    assert card['provider']['name'] == 'Bajaj Finance' and card['masked_number'] == '•••• 9876'
+    card = link_card(c, token, sent_otps, provider='HDFC', last4='9876')
+    assert card['provider']['name'] == 'HDFC Bank' and card['masked_number'] == '•••• 9876'
     assert card['is_primary'] is True and card['verification_method'] == 'MOBILE_OTP'
     assert c.get('/v1/cards', headers=auth(token)).json['response']['cards'][0]['card_id'] == card['card_id']
     status = c.get('/v1/onboarding/status', headers=auth(token)).json['response']
     assert status['steps']['card'] == 'DONE' and status['next_step'] == 'security'
 
 
-def test_card_requires_bajaj_step(app, sent_otps):
-    c, token = _register(app, sent_otps)
-    r = c.post('/v1/cards/link/start', json={'provider_code': 'HDFC', 'identifiers': {'last4': '4321'}}, headers=auth(token))
-    assert r.status_code == 403 and r.json['response']['missing_steps'] == ['loan']
+def test_bajaj_card_cannot_be_linked(app, sent_otps):
+    c, token = register(app, sent_otps)
+    r = c.post('/v1/cards/link/start', json={'provider_code': 'BAJAJ', 'identifiers': {'last4': '9876'}},
+               headers=auth(token))
+    assert r.status_code == 400 and 'provider_code' in r.json['response']['errors']
 
 
 def test_identifier_validation_and_no_full_card_numbers(app, sent_otps):

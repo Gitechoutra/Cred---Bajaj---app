@@ -8,6 +8,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 MOBILE_IN_RE = re.compile(r'^[6-9]\d{9}$')
 OTP_RE = re.compile(r'^\d{6}$')
+LOGIN_OTP_RE = re.compile(r'^\d{5}$')
 MPIN_RE = re.compile(r'^\d{4}$')
 NAME_RE = re.compile(r"^[A-Za-z][A-Za-z .'-]{1,99}$")
 EMAIL_RE = re.compile(r'^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$')
@@ -60,6 +61,29 @@ def normalize_mobile(raw):
 def validate_otp(v):
     v = str(v or '').strip()
     return (v, None) if OTP_RE.match(v) else (None, 'Enter the 6-digit OTP.')
+
+
+def validate_login_otp(v):
+    v = str(v or '').strip()
+    return (v, None) if LOGIN_OTP_RE.match(v) else (None, 'Enter the 5-digit code.')
+
+
+PASSWORD_MIN, PASSWORD_MAX = 8, 128
+
+
+def validate_password(v):
+    """A new password: 8–128 characters with at least one letter and one digit.
+    Never trimmed or altered — what the user typed is what is hashed."""
+    v = v if isinstance(v, str) else ''
+    if not v:
+        return None, 'Password is required.'
+    if len(v) < PASSWORD_MIN:
+        return None, f'Use at least {PASSWORD_MIN} characters.'
+    if len(v) > PASSWORD_MAX:
+        return None, f'Use at most {PASSWORD_MAX} characters.'
+    if not re.search(r'[A-Za-z]', v) or not re.search(r'\d', v):
+        return None, 'Use at least one letter and one number.'
+    return v, None
 
 
 def validate_mpin(v):

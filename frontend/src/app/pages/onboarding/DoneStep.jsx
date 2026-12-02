@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { ArrowRight, Check, CreditCard, Fingerprint, Landmark, UserRound } from "lucide-react";
+import { ArrowRight, Check, CreditCard, Fingerprint, UserRound } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { Button, Card } from "../../components/ui";
 
@@ -8,8 +8,7 @@ export function DoneStep({ onboarding, go }) {
   const { user } = useAuth();
   const s = onboarding.steps;
   const items = [
-    { icon: UserRound, label: "Mobile number and email verified", ok: s.account === "DONE" },
-    { icon: Landmark, label: "Bajaj Finance loan verified", ok: s.loan === "DONE" },
+    { icon: UserRound, label: "Account created and email verified", ok: s.account === "DONE" },
     { icon: CreditCard, label: "Credit card linked", ok: s.card === "DONE" },
     { icon: Fingerprint, label: user.biometric_enabled ? "MPIN and biometrics set up" : "MPIN set up", ok: s.security === "DONE" },
   ];

@@ -223,14 +223,15 @@ def test_payment_rejects_unknown_card(app, sent_otps, rzp):
     assert r.status_code == 400 and 'card_id' in r.json['response']['errors']
 
 
-def test_bajaj_loan_payment_without_lender_figures(app, sent_otps, rzp):
-    """A Bajaj loan verified by OTP has no lender figures: any amount within the configured limits is allowed."""
-    from tests.conftest import onboarded
+def test_otp_loan_payment_without_lender_figures(app, sent_otps, rzp):
+    """A loan verified by OTP has no lender figures: any amount within the configured limits is allowed."""
+    from tests.conftest import link_otp_loan, onboarded, use_otp_lender
+    use_otp_lender()
     c, token = onboarded(app, sent_otps)
-    bajaj = c.get('/v1/loans', headers=auth(token)).json['response']['loans'][0]
-    assert bajaj['payable_balance'] is None
-    r = _session(c, token, bajaj, amount='5000.00')
-    assert r.status_code == 201 and r.json['response']['payment']['loan_label'].startswith('Bajaj Finance Loan')
+    loan = link_otp_loan(c, token, sent_otps)
+    assert loan['payable_balance'] is None
+    r = _session(c, token, loan, amount='5000.00')
+    assert r.status_code == 201 and r.json['response']['payment']['loan_label'].startswith('OTP Lender Loan')
 
 
 def test_history_status_filter_and_payment_alert(app, sent_otps, rzp, monkeypatch):

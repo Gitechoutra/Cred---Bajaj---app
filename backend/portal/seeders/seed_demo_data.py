@@ -95,9 +95,8 @@ def seed_demo_data(mobile=None):
             else Users.query.order_by(Users.created_on.desc()).first())
     if user is None:
         raise RuntimeError('No user found — sign up in the app first, then seed.')
-    provider = LoanProviders.query.filter_by(code='BAJAJ_FINANCE').first()
-    if provider is None:
-        raise RuntimeError('Loan providers are not seeded — start the app once first.')
+    # Demo loans need a lender to belong to; with none listed only cards are seeded.
+    provider = LoanProviders.query.filter_by(is_active=True).order_by(LoanProviders.sort_order).first()
 
     clear_demo_data(user)
     now = utcnow()
@@ -118,7 +117,7 @@ def seed_demo_data(mobile=None):
     pay_cards = [c for c in [primary, *cards] if c]
 
     loans = []
-    for acct, product, status, sanctioned, outstanding, emi, due_in, paid in LOANS:
+    for acct, product, status, sanctioned, outstanding, emi, due_in, paid in (LOANS if provider else []):
         loan = LoanAccounts(
             user_id=user.user_id, provider_id=provider.provider_id,
             account_ref_hash=blind_index(f'{provider.code}:{acct}'), account_ref_encrypted=encrypt(acct),

@@ -282,7 +282,7 @@ function NotificationsSection() {
       <ul className="divide-y divide-line">
         <ToggleRow label="Payment alerts" text="When an EMI payment succeeds or fails." checked={!!prefs.payment_alerts}
           busy={busy === "payment_alerts"} onChange={() => toggle("payment_alerts")} />
-        <ToggleRow label="Sign-in alerts" text="When your account is signed in to with an OTP." checked={!!prefs.login_alerts}
+        <ToggleRow label="Sign-in alerts" text="When someone signs in to your account." checked={!!prefs.login_alerts}
           busy={busy === "login_alerts"} onChange={() => toggle("login_alerts")} />
       </ul>
     </Section>
@@ -325,7 +325,7 @@ function AccountSection() {
       <div className="h-px bg-line my-6" />
       <Button variant="secondary" onClick={() => setConfirm(true)}><LogOut className="w-4 h-4" aria-hidden />Sign out of this device</Button>
       {confirm && (
-        <ConfirmDialog title="Sign out?" confirmLabel="Sign out" message="You'll need an OTP and your MPIN to sign in again."
+        <ConfirmDialog title="Sign out?" confirmLabel="Sign out" message="You'll need your password and a code sent to your email to sign in again."
           onConfirm={logout} onClose={() => setConfirm(false)} />
       )}
     </Section>

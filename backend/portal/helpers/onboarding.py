@@ -3,7 +3,6 @@ Onboarding state, derived from server-side facts only — never from anything th
 browser says about itself.
 
     account   → verified mobile (implicit: the user exists) + full name + verified email
-    loan      → a Bajaj Finance (or other lender) loan verified with OTP
     card      → at least one credit card linked after the card OTP check
     security  → MPIN set (biometrics are an optional extra on top of the MPIN)
     dashboard → all of the above
@@ -14,9 +13,8 @@ are not available on all browsers and can be removed at any time.
 
 from portal.models.base import iso, utcnow
 from portal.models.linked_cards import LinkedCards, LinkedCardStatus
-from portal.models.loan_accounts import LoanAccounts, LoanLinkStatus
 
-STEPS = ['account', 'loan', 'card', 'security']
+STEPS = ['account', 'card', 'security']
 DONE, CURRENT, PENDING = 'DONE', 'CURRENT', 'PENDING'
 
 
@@ -24,7 +22,6 @@ def _facts(user):
     has_card = LinkedCards.query.filter_by(user_id=user.user_id, status=LinkedCardStatus.LINKED).count() > 0
     return {
         'account': bool(user.full_name and user.email and user.email_verified_at),
-        'loan': LoanAccounts.query.filter_by(user_id=user.user_id, status=LoanLinkStatus.VERIFIED).count() > 0,
         # Once onboarded, removing the last card does not reopen the card step.
         'card': has_card or user.onboarded_at is not None,
         'security': bool(user.mpin_hash),

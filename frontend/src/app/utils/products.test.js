@@ -4,12 +4,12 @@ import { EMI_TYPES, LOAN_TYPES, OTHER_EMI, OTHER_LOAN, groupByProduct, productKe
 const loan = (product_name) => ({ loan_id: product_name, product_name });
 
 describe("product matching", () => {
-  it("maps loans to Bajaj loan products", () => {
+  it("maps loans to loan products", () => {
     expect(productKey(loan("Two-Wheeler Loan"), LOAN_TYPES)).toBe("two_wheeler");
     expect(productKey(loan("Home Loan"), LOAN_TYPES)).toBe("home");
     expect(productKey(loan("Mobile Phone EMI"), LOAN_TYPES)).toBe("durable");
     expect(productKey(loan("Loan Against Property"), LOAN_TYPES)).toBe("lap");
-    expect(productKey(loan("Bajaj Finance Loan"), LOAN_TYPES)).toBe("other");
+    expect(productKey(loan("Unnamed Lender Loan"), LOAN_TYPES)).toBe("other");
     expect(productKey({ product_name: null }, LOAN_TYPES)).toBe("other");
   });
 
@@ -21,7 +21,7 @@ describe("product matching", () => {
   });
 
   it("groups owned products first and adds Other only when needed", () => {
-    const g = groupByProduct([loan("Gold Loan"), loan("Gold Loan"), loan("Bajaj Finance Loan")], LOAN_TYPES, OTHER_LOAN);
+    const g = groupByProduct([loan("Gold Loan"), loan("Gold Loan"), loan("Unnamed Lender Loan")], LOAN_TYPES, OTHER_LOAN);
     expect(g[0].key).toBe("gold");
     expect(g[0].loans).toHaveLength(2);
     expect(g[1].key).toBe("other");

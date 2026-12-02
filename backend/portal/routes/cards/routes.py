@@ -104,7 +104,7 @@ class LinkStart(Resource):
     @ns.doc(description='Start linking a card: body provider_code + identifiers {last4, …}. Sends an OTP '
                         "to the user's verified mobile number.")
     @limiter.limit('5 per minute')
-    @step_required('account', 'loan')
+    @step_required('account')
     def post(self):
         try:
             user = current_user()
@@ -176,7 +176,7 @@ class LinkStart(Resource):
 class LinkVerify(Resource):
     @ns.doc(description='Submit the OTP: body attempt_id + otp. On success the card is linked.')
     @limiter.limit('10 per minute')
-    @step_required('account', 'loan')
+    @step_required('account')
     def post(self):
         try:
             user = current_user()

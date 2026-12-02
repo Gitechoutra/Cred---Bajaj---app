@@ -28,6 +28,18 @@
     {
       "key": "card_attempt_id",
       "value": ""
+    },
+    {
+      "key": "email",
+      "value": "asha@example.com"
+    },
+    {
+      "key": "password",
+      "value": "Secret123"
+    },
+    {
+      "key": "challenge_id",
+      "value": ""
     }
   ],
   "item": [
@@ -35,7 +47,7 @@
       "name": "1. Authentication",
       "item": [
         {
-          "name": "Send OTP",
+          "name": "Register",
           "request": {
             "method": "POST",
             "header": [
@@ -44,26 +56,25 @@
                 "value": "application/json"
               }
             ],
-            "description": "",
+            "description": "Create the account. No session is started; sign in next.",
             "url": {
-              "raw": "{{base_url}}/authentication/otp/send",
+              "raw": "{{base_url}}/authentication/register",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "authentication",
-                "otp",
-                "send"
+                "register"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"mobile_number\": \"{{mobile}}\"\n}"
+              "raw": "{\n  \"full_name\": \"Asha Rao\",\n  \"mobile_number\": \"{{mobile}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"confirm_password\": \"{{password}}\"\n}"
             }
           }
         },
         {
-          "name": "Verify OTP (register)",
+          "name": "Login (email + password)",
           "request": {
             "method": "POST",
             "header": [
@@ -72,21 +83,100 @@
                 "value": "application/json"
               }
             ],
-            "description": "Replace otp_code with dev_otp from Send OTP. A returning user with an MPIN gets requires_unlock=true.",
+            "description": "Correct credentials email a 5-digit code to the registered address and return challenge_id (saved to the collection).",
             "url": {
-              "raw": "{{base_url}}/authentication/otp/verify",
+              "raw": "{{base_url}}/authentication/login",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "authentication",
-                "otp",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json().response || {};",
+                  "if (r.challenge_id) pm.collectionVariables.set('challenge_id', r.challenge_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resend login code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "New code to the same registered address after the 60-second cooldown; the previous code stops working.",
+            "url": {
+              "raw": "{{base_url}}/authentication/login/resend",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "authentication",
+                "login",
+                "resend"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challenge_id\": \"{{challenge_id}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json().response || {};",
+                  "if (r.challenge_id) pm.collectionVariables.set('challenge_id', r.challenge_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify login code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Replace otp with the 5-digit code from the email. Starts the session and returns the access token.",
+            "url": {
+              "raw": "{{base_url}}/authentication/login/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "authentication",
+                "login",
                 "verify"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"mobile_number\": \"{{mobile}}\",\n  \"otp_code\": \"000000\",\n  \"full_name\": \"Asha Rao\",\n  \"email\": \"asha@example.com\"\n}"
+              "raw": "{\n  \"challenge_id\": \"{{challenge_id}}\",\n  \"otp\": \"12345\"\n}"
             }
           },
           "event": [
@@ -433,7 +523,7 @@
           }
         },
         {
-          "name": "Start Bajaj loan verification (sends OTP)",
+          "name": "Start loan verification (sends OTP)",
           "request": {
             "method": "POST",
             "header": [
@@ -446,7 +536,7 @@
                 "value": "Bearer {{access_token}}"
               }
             ],
-            "description": "OTP goes to the verified mobile; dev_otp is returned in development.",
+            "description": "Use a provider_code from Providers (no lender is listed by default). OTP goes to the verified mobile; dev_otp is returned in development.",
             "url": {
               "raw": "{{base_url}}/loans/link/start",
               "host": [
@@ -460,7 +550,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"provider_code\": \"BAJAJ_FINANCE\",\n  \"identifiers\": {\n    \"loan_account_number\": \"BFL4482019\",\n    \"customer_id\": \"CUST55120\"\n  }\n}"
+              "raw": "{\n  \"provider_code\": \"LENDER_CODE\",\n  \"identifiers\": {\n    \"loan_account_number\": \"LAN4482019\",\n    \"customer_id\": \"CUST55120\"\n  }\n}"
             }
           },
           "event": [
@@ -477,7 +567,7 @@
           ]
         },
         {
-          "name": "Verify Bajaj loan OTP",
+          "name": "Verify loan OTP",
           "request": {
             "method": "POST",
             "header": [
@@ -732,7 +822,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"provider_code\": \"BAJAJ\",\n  \"identifiers\": {\n    \"last4\": \"9876\"\n  }\n}"
+              "raw": "{\n  \"provider_code\": \"HDFC\",\n  \"identifiers\": {\n    \"last4\": \"9876\"\n  }\n}"
             }
           },
           "event": [

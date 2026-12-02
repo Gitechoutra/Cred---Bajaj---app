@@ -6,7 +6,7 @@ import { MpinCreator } from "../../components/MpinCreator";
 import { Badge, Banner, Button, Card } from "../../components/ui";
 import { StepHeader } from "./OnboardingPage";
 
-/** Step 04 — App security: MPIN (required) + biometrics (optional).
+/** Step 03 — App security: MPIN (required) + biometrics (optional).
  *  Saving the MPIN completes onboarding on the server, so the profile is only
  *  re-read on "Finish setup" — otherwise the page would move on before the user
  *  could choose biometrics. */
@@ -24,7 +24,7 @@ export function SecurityStep({ onboarding }) {
 
   return (
     <>
-      <StepHeader eyebrow="Step 04 · Security" title="Set up app security"
+      <StepHeader eyebrow="Step 03 · Security" title="Set up app security"
         text="Your MPIN locks the app on every device. Add biometrics for faster unlocking where your device supports it." />
 
       <div className="grid md:grid-cols-2 gap-5 items-start">

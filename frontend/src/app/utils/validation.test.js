@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  validateEmail, validateIdentifier, validateMobile, validateMpin, validatePaymentAmount,
+  validateEmail, validateIdentifier, validateLoginOtp, validateMobile, validateMpin, validatePassword,
+  validatePaymentAmount,
 } from "./validation";
 
 describe("validation mirrors the server rules", () => {
@@ -20,6 +21,22 @@ describe("validation mirrors the server rules", () => {
   it("email", () => {
     expect(validateEmail("a@b.co")).toBe("");
     expect(validateEmail("nope")).not.toBe("");
+  });
+
+  it("password: 8–128 characters with a letter and a number", () => {
+    expect(validatePassword("secret123")).toBe("");
+    expect(validatePassword("short1")).not.toBe("");
+    expect(validatePassword("onlyletters")).not.toBe("");
+    expect(validatePassword("12345678")).not.toBe("");
+    expect(validatePassword("a1".repeat(65))).not.toBe("");
+    expect(validatePassword("")).not.toBe("");
+  });
+
+  it("login code: exactly 5 digits", () => {
+    expect(validateLoginOtp("04821")).toBe("");
+    expect(validateLoginOtp("4821")).not.toBe("");
+    expect(validateLoginOtp("048210")).not.toBe("");
+    expect(validateLoginOtp("abcde")).not.toBe("");
   });
 
   it("loan identifier uses the provider's pattern", () => {

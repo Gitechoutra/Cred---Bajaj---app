@@ -209,7 +209,7 @@ export function EmiTile({ loan }) {
   );
 }
 
-/* ── Product grids (all Bajaj loan / EMI products) ──────────────────────── */
+/* ── Product grids (all loan / EMI products) ────────────────────────────── */
 
 const byDue = (a, b) => (a.next_due_date || "9999").localeCompare(b.next_due_date || "9999");
 
@@ -285,7 +285,7 @@ export function ProductGrid({ kind, groups, canLink }) {
               </motion.span>
               <p className="font-bold text-fg mt-4">No {sheet.name} {kind === "loan" ? "linked" : "running"}</p>
               <p className="text-sm text-muted mt-1 max-w-xs">
-                {kind === "loan" ? "If you have this loan with Bajaj Finance, link it to track it and pay EMIs here."
+                {kind === "loan" ? "If you have this loan, link it to track it and pay EMIs here."
                   : "EMIs appear here once you link the loan they belong to."}
               </p>
               {canLink && <Button className="mt-5" onClick={() => navigate("/dashboard/loans")}>Link a loan</Button>}

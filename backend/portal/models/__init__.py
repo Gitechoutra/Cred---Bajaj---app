@@ -4,6 +4,7 @@ def init_app(app):
         from .user_sessions import UserSessions, SessionStatus        # noqa: F401
         from .otp_verifications import OTPVerifications               # noqa: F401
         from .email_verifications import EmailVerifications           # noqa: F401
+        from .login_challenges import LoginChallenges                 # noqa: F401
         from .webauthn_credentials import WebAuthnCredentials         # noqa: F401
         from .audit_logs import AuditLogs                             # noqa: F401
         from .card_providers import CardProviders                     # noqa: F401

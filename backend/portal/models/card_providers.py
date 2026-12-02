@@ -4,7 +4,7 @@ from .base import CrudMixin, utcnow
 
 class ProviderType:
     BANK = 'BANK'
-    NBFC = 'NBFC'           # e.g. Bajaj Finance
+    NBFC = 'NBFC'
 
     CHOICES = [BANK, NBFC]
 
@@ -38,7 +38,7 @@ class CardProviders(CrudMixin, db.Model):
     brand_color = db.Column(db.String(7), nullable=True)              # fallback badge when no logo
 
     offers_credit_card = db.Column(db.Boolean, nullable=False, default=True)
-    card_product_name = db.Column(db.String(100), nullable=True)      # e.g. "Bajaj Finserv Insta EMI Card"
+    card_product_name = db.Column(db.String(100), nullable=True)      # card brand, when it differs from the issuer
 
     status = db.Column(db.String(20), nullable=False, default=ProviderStatus.ACTIVE, index=True)
     verification_method = db.Column(db.String(20), nullable=False, default=VerificationMethod.MOBILE_OTP)

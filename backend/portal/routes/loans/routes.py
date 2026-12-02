@@ -1,5 +1,5 @@
 """
-Loan account linking (e.g. Bajaj Finance).
+Loan account linking.
 
     GET  /providers    lenders from the loan_providers master data, with the identifiers
                        each one requires (e.g. loan account number + customer ID)

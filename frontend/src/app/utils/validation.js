@@ -14,6 +14,18 @@ export function validateMobile(v) {
 
 export const validateOtp = (v) => (/^\d{6}$/.test(String(v || "")) ? "" : "Enter the 6-digit code.");
 
+/** The 5-digit code emailed at sign-in. */
+export const validateLoginOtp = (v) => (/^\d{5}$/.test(String(v || "")) ? "" : "Enter the 5-digit code.");
+
+/** A new password: 8–128 characters with at least one letter and one number. */
+export function validatePassword(v) {
+  const s = typeof v === "string" ? v : "";
+  if (!s) return "Password is required.";
+  if (s.length < 8) return "Use at least 8 characters.";
+  if (s.length > 128) return "Use at most 128 characters.";
+  return /[A-Za-z]/.test(s) && /\d/.test(s) ? "" : "Use at least one letter and one number.";
+}
+
 export function validateName(v) {
   const s = String(v || "").trim();
   if (!s) return "Full name is required.";

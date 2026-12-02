@@ -1,31 +1,52 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router";
-import { ArrowLeft, CreditCard, Fingerprint, FlaskConical, Landmark, LayoutDashboard, ShieldCheck, Smartphone } from "lucide-react";
+import { ArrowLeft, CreditCard, Eye, EyeOff, Fingerprint, LayoutDashboard, MailCheck, ShieldCheck, UserRound } from "lucide-react";
 import { publicPost, useAuth } from "../context/AuthContext";
 import { Logo } from "../components/Logo";
 import { OtpInput } from "../components/OtpInput";
 import { Banner, Button, Field, inputCls } from "../components/ui";
-import { validateEmail, validateMobile, validateName, validateOtp } from "../utils/validation";
+import { validateEmail, validateLoginOtp, validateMobile, validateName, validatePassword } from "../utils/validation";
+
+const CODE_LENGTH = 5;
 
 const JOURNEY = [
-  { icon: Smartphone, title: "Verify mobile and email", text: "Register with one-time codes." },
-  { icon: Landmark, title: "Verify your Bajaj Finance loan", text: "Loan account number + customer ID, with an OTP." },
+  { icon: UserRound, title: "Create your account", text: "Your details, email and a password." },
+  { icon: MailCheck, title: "Sign in securely", text: "Password, then a 5-digit code sent to your email." },
   { icon: CreditCard, title: "Link your credit card", text: "Choose your bank and confirm with an OTP." },
   { icon: Fingerprint, title: "Secure the app", text: "4-digit MPIN, plus fingerprint or Face ID." },
   { icon: LayoutDashboard, title: "Pay your EMIs", text: "With your linked credit card." },
 ];
 
-/** Registration / sign-in with mobile OTP. */
+const EMPTY = { full_name: "", mobile_number: "", email: "", password: "", confirm_password: "" };
+
+/** Password field with a show / hide toggle. */
+function PasswordInput({ fieldProps, error, value, onChange, autoComplete, placeholder }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input {...fieldProps} type={show ? "text" : "password"} className={`${inputCls(error)} pr-12`} value={value}
+        onChange={onChange} autoComplete={autoComplete} placeholder={placeholder} maxLength={128} />
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"}
+        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-muted hover:text-fg">
+        {show ? <EyeOff className="w-[18px] h-[18px]" aria-hidden /> : <Eye className="w-[18px] h-[18px]" aria-hidden />}
+      </button>
+    </div>
+  );
+}
+
+/** Registration (details + password) and sign-in (email + password → 5-digit code sent to the
+ *  registered email). The code is never shown or kept anywhere in the app. */
 export function AuthPage() {
-  const { status, setSession, requireUnlock, notice, clearNotice } = useAuth();
+  const { status, setSession, notice, clearNotice } = useAuth();
   const [mode, setMode] = useState("register");       // register | signin
   const [step, setStep] = useState("details");        // details | otp
-  const [form, setForm] = useState({ full_name: "", mobile_number: "", email: "" });
+  const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState(null);
   const [busy, setBusy] = useState(false);
   const [otp, setOtp] = useState("");
-  const [sent, setSent] = useState(null);             // response of /otp/send
+  const [challenge, setChallenge] = useState(null);   // {challenge_id, email, message}
+  const [codeNote, setCodeNote] = useState(null);     // banner on the code screen
   const [cooldown, setCooldown] = useState(0);
   const timer = useRef(null);
 
@@ -37,62 +58,116 @@ export function AuthPage() {
   const startCooldown = (secs) => {
     clearInterval(timer.current);
     setCooldown(secs);
+    if (secs <= 0) return;
     timer.current = setInterval(() => setCooldown((s) => { if (s <= 1) { clearInterval(timer.current); return 0; } return s - 1; }), 1000);
   };
 
   const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); setErrors((x) => ({ ...x, [k]: "" })); };
 
-  const sendOtp = async (e) => {
-    e?.preventDefault();
-    if (busy) return;
-    const errs = {};
-    if (mode === "register") {
-      errs.full_name = validateName(form.full_name);
-      errs.email = validateEmail(form.email);
-    }
-    errs.mobile_number = validateMobile(form.mobile_number);
+  const backToSignIn = (b) => {
+    setStep("details"); setChallenge(null); setOtp(""); setErrors({}); setCodeNote(null);
+    setForm((f) => ({ ...f, password: "" })); startCooldown(0);
+    if (b) setBanner(b);
+  };
+
+  const register = async () => {
+    const errs = {
+      full_name: validateName(form.full_name),
+      mobile_number: validateMobile(form.mobile_number),
+      email: validateEmail(form.email),
+      password: validatePassword(form.password),
+      confirm_password: form.confirm_password !== form.password ? "Passwords do not match." : "",
+    };
+    if (!form.confirm_password) errs.confirm_password = "Confirm your password.";
     Object.keys(errs).forEach((k) => !errs[k] && delete errs[k]);
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
     setBusy(true); setBanner(null); clearNotice();
-    const r = await publicPost("/authentication/otp/send", { mobile_number: form.mobile_number });
+    const r = await publicPost("/authentication/register", {
+      full_name: form.full_name.trim(), mobile_number: form.mobile_number, email: form.email.trim(),
+      password: form.password, confirm_password: form.confirm_password,
+    });
     setBusy(false);
     if (!r.ok) {
-      if (r.code === "OTP_COOLDOWN" && sent) { startCooldown(r.data.retry_after || 30); setStep("otp"); return; }
-      if (r.errors?.mobile_number) setErrors({ mobile_number: r.errors.mobile_number });
+      if (Object.keys(r.errors).length) setErrors(r.errors);
       else setBanner({ tone: "error", text: r.message });
       return;
     }
-    setSent(r.data);
-    setOtp("");
-    setStep("otp");
-    startCooldown(r.data.resend_after || 30);
+    setMode("signin");
+    setForm({ ...EMPTY, email: r.data.email || form.email.trim() });
+    setErrors({});
+    setBanner({ tone: "success", text: "Account created. Sign in with your email and password." });
+  };
+
+  const signIn = async () => {
+    const errs = {};
+    if (validateEmail(form.email)) errs.email = validateEmail(form.email);
+    if (!form.password) errs.password = "Enter your password.";
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+
+    setBusy(true); setBanner(null); clearNotice();
+    const r = await publicPost("/authentication/login", { email: form.email.trim(), password: form.password });
+    setBusy(false);
+    if (r.ok) {
+      setChallenge(r.data); setOtp(""); setErrors({}); setCodeNote(null);
+      setStep("otp"); startCooldown(r.data.resend_after ?? 60);
+      return;
+    }
+    if (r.code === "EMAIL_SEND_FAILED" && r.data.challenge_id) {
+      // Password was right but the email didn't go out: stay on the code screen and allow a resend now.
+      setChallenge({ challenge_id: r.data.challenge_id }); setOtp(""); setErrors({});
+      setCodeNote({ tone: "error", text: r.message });
+      setStep("otp"); startCooldown(0);
+      return;
+    }
+    if (r.code === "VALIDATION_ERROR") setErrors(r.errors);
+    else setBanner({ tone: "error", text: r.message });
+  };
+
+  const submitDetails = (e) => {
+    e?.preventDefault();
+    if (busy) return;
+    (mode === "register" ? register : signIn)();
   };
 
   const verify = async (code = otp) => {
-    if (busy) return;
-    const err = validateOtp(code);
+    if (busy || !challenge) return;
+    const err = validateLoginOtp(code);
     if (err) { setErrors({ otp: err }); return; }
-    setBusy(true); setBanner(null);
-    const body = { mobile_number: form.mobile_number, otp_code: code };
-    if (mode === "register") Object.assign(body, { full_name: form.full_name.trim(), email: form.email.trim() });
-    const r = await publicPost("/authentication/otp/verify", body);
+    setBusy(true); setCodeNote(null);
+    const r = await publicPost("/authentication/login/verify", { challenge_id: challenge.challenge_id, otp: code });
     setBusy(false);
-    if (!r.ok) {
-      setOtp("");
-      if (r.code === "OTP_INVALID") {
-        setErrors({ otp: r.data.attempts_remaining > 0 ? `Incorrect code. ${r.data.attempts_remaining} attempt${r.data.attempts_remaining === 1 ? "" : "s"} left.` : r.message });
-      } else if (r.code === "VALIDATION_ERROR" && (r.errors.full_name || r.errors.email)) {
-        setErrors(r.errors); setStep("details");
-      } else setErrors({ otp: r.message });
+    if (r.ok) { setSession(r.data); return; }
+    setOtp("");
+    if (r.code === "LOGIN_RESTART") { backToSignIn({ tone: "warn", text: r.message }); return; }
+    if (r.code === "OTP_EXPIRED" || r.code === "OTP_ATTEMPTS_EXCEEDED" || r.code === "OTP_NOT_SENT") {
+      setErrors({}); setCodeNote({ tone: "warn", text: r.message });
       return;
     }
-    if (r.data.requires_unlock) requireUnlock(r.data.user);
-    else setSession(r.data);
+    setErrors({ otp: r.message });
   };
 
-  const switchMode = (m) => { setMode(m); setErrors({}); setBanner(null); };
+  const resend = async () => {
+    if (busy || !challenge || cooldown > 0) return;
+    setBusy(true); setErrors({}); setCodeNote(null);
+    const r = await publicPost("/authentication/login/resend", { challenge_id: challenge.challenge_id });
+    setBusy(false);
+    setOtp("");
+    if (r.ok) {
+      setChallenge(r.data);
+      setCodeNote({ tone: "success", text: "A new 5-digit code has been sent. Earlier codes no longer work." });
+      startCooldown(r.data.resend_after ?? 60);
+      return;
+    }
+    if (r.code === "LOGIN_RESTART") { backToSignIn({ tone: "warn", text: r.message }); return; }
+    if (r.code === "OTP_COOLDOWN") startCooldown(r.data.retry_after || 60);
+    if (r.code === "EMAIL_SEND_FAILED") startCooldown(0);
+    setCodeNote({ tone: "error", text: r.message });
+  };
+
+  const switchMode = (m) => { setMode(m); setErrors({}); setBanner(null); setForm((f) => ({ ...EMPTY, email: f.email })); };
 
   return (
     <div className="min-h-dvh grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] bg-page">
@@ -126,7 +201,7 @@ export function AuthPage() {
         </div>
         <p className="relative text-xs text-neutral-500 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-mint-600" aria-hidden />
-          MPINs are never stored in readable form. We never ask for your full card number or CVV.
+          Passwords and MPINs are never stored in readable form. We never ask for your full card number or CVV.
         </p>
       </aside>
 
@@ -141,8 +216,8 @@ export function AuthPage() {
                 {mode === "register" ? "Create your account" : "Welcome back"}
               </h1>
               <p className="text-muted mt-2">
-                {mode === "register" ? "Start with a few details. We'll verify your mobile number and email with one-time codes."
-                  : "Sign in with your registered mobile number."}
+                {mode === "register" ? "Start with a few details and choose a password. Then sign in to verify your email."
+                  : "Sign in with your email and password. We'll email you a 5-digit code to confirm it's you."}
               </p>
 
               <div role="tablist" aria-label="Account" className="mt-7 grid grid-cols-2 p-1 rounded-[var(--radius-control)] bg-surface-2 border border-line">
@@ -156,66 +231,77 @@ export function AuthPage() {
 
               {banner && <div className="mt-5"><Banner tone={banner.tone}>{banner.text}</Banner></div>}
 
-              <form onSubmit={sendOtp} noValidate className="mt-6 space-y-4">
+              <form onSubmit={submitDetails} noValidate className="mt-6 space-y-4">
                 {mode === "register" && (
-                  <Field label="Full name" error={errors.full_name}>
-                    {(p) => <input {...p} className={inputCls(errors.full_name)} value={form.full_name} onChange={set("full_name")}
-                      autoComplete="name" placeholder="As on your loan documents" />}
-                  </Field>
+                  <>
+                    <Field label="Full name" error={errors.full_name}>
+                      {(p) => <input {...p} className={inputCls(errors.full_name)} value={form.full_name} onChange={set("full_name")}
+                        autoComplete="name" placeholder="As on your bank records" />}
+                    </Field>
+                    <Field label="Mobile number" error={errors.mobile_number} hint="Card-linking codes are sent to this number.">
+                      {(p) => (
+                        <div className="relative">
+                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[15px] text-muted font-medium pointer-events-none">+91</span>
+                          <input {...p} className={`${inputCls(errors.mobile_number)} pl-13 tabular`} value={form.mobile_number}
+                            onChange={(e) => { set("mobile_number")({ target: { value: e.target.value.replace(/[^\d\s+-]/g, "").slice(0, 14) } }); }}
+                            inputMode="tel" autoComplete="tel-national" placeholder="98765 43210" />
+                        </div>
+                      )}
+                    </Field>
+                  </>
                 )}
-                <Field label="Mobile number" error={errors.mobile_number} hint="We'll send a 6-digit code to this number.">
-                  {(p) => (
-                    <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[15px] text-muted font-medium pointer-events-none">+91</span>
-                      <input {...p} className={`${inputCls(errors.mobile_number)} pl-13 tabular`} value={form.mobile_number}
-                        onChange={(e) => { set("mobile_number")({ target: { value: e.target.value.replace(/[^\d\s+-]/g, "").slice(0, 14) } }); }}
-                        inputMode="tel" autoComplete="tel-national" placeholder="98765 43210" />
-                    </div>
-                  )}
+                <Field label="Email address" error={errors.email}>
+                  {(p) => <input {...p} type="email" className={inputCls(errors.email)} value={form.email} onChange={set("email")}
+                    autoComplete={mode === "register" ? "email" : "username"} inputMode="email" placeholder="you@example.com" />}
+                </Field>
+                <Field label="Password" error={errors.password}
+                  hint={mode === "register" ? "At least 8 characters, with a letter and a number." : undefined}>
+                  {(p) => <PasswordInput fieldProps={p} error={errors.password} value={form.password} onChange={set("password")}
+                    autoComplete={mode === "register" ? "new-password" : "current-password"}
+                    placeholder={mode === "register" ? "Choose a password" : "Your password"} />}
                 </Field>
                 {mode === "register" && (
-                  <Field label="Email address" error={errors.email}>
-                    {(p) => <input {...p} type="email" className={inputCls(errors.email)} value={form.email} onChange={set("email")}
-                      autoComplete="email" inputMode="email" placeholder="you@example.com" />}
+                  <Field label="Confirm password" error={errors.confirm_password}>
+                    {(p) => <PasswordInput fieldProps={p} error={errors.confirm_password} value={form.confirm_password}
+                      onChange={set("confirm_password")} autoComplete="new-password" placeholder="Type it again" />}
                   </Field>
                 )}
-                <Button type="submit" size="lg" className="w-full !mt-6" loading={busy}>Continue</Button>
+                <Button type="submit" size="lg" className="w-full !mt-6" loading={busy}>
+                  {mode === "register" ? "Create account" : "Continue"}
+                </Button>
               </form>
               <p className="text-xs text-subtle mt-6 leading-relaxed">
-                By continuing you agree to receive a one-time code by SMS. Standard messaging charges may apply.
+                {mode === "register" ? "Already registered? Use the Sign in tab."
+                  : "Each sign-in needs your password and a one-time code sent to your registered email address."}
               </p>
             </>
           ) : (
             <>
-              <button type="button" onClick={() => { setStep("details"); setErrors({}); }}
+              <button type="button" onClick={() => backToSignIn(null)}
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg -ml-1 px-1 py-1 rounded-lg">
-                <ArrowLeft className="w-4 h-4" aria-hidden /> Change number
+                <ArrowLeft className="w-4 h-4" aria-hidden /> Use a different account
               </button>
-              <h1 className="text-[28px] sm:text-3xl font-extrabold tracking-tight text-fg mt-5">Enter the code</h1>
+              <h1 className="text-[28px] sm:text-3xl font-extrabold tracking-tight text-fg mt-5">Check your email</h1>
               <p className="text-muted mt-2">
-                {sent ? <>We sent a 6-digit code to <span className="font-semibold text-fg tabular">{sent.mobile_number}</span>.</> : "Enter the 6-digit code we sent you."}
+                A 5-digit verification code has been sent to your registered email address
+                {challenge?.email ? <> <span className="font-semibold text-fg">{challenge.email}</span></> : null}.
+                It's valid for 5 minutes.
               </p>
 
-              {sent?.dev_console_otp && (
-                <div className="mt-5">
-                  <Banner tone="warn" icon={FlaskConical} title="Development mode — no SMS was sent">
-                    The OTP provider is the development console. {sent.dev_otp ? <>Your code is <span className="font-mono font-bold text-fg">{sent.dev_otp}</span>.</> : "Check the backend log for the code."}
-                  </Banner>
-                </div>
-              )}
+              {codeNote && <div className="mt-5"><Banner tone={codeNote.tone}>{codeNote.text}</Banner></div>}
 
               <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="mt-7">
-                <OtpInput value={otp} onChange={(v) => { setOtp(v); setErrors({}); }} onComplete={verify}
-                  disabled={busy} error={errors.otp} autoFocus label="6-digit code" />
+                <OtpInput value={otp} length={CODE_LENGTH} onChange={(v) => { setOtp(v); setErrors({}); }} onComplete={verify}
+                  disabled={busy} error={errors.otp} autoFocus label="5-digit verification code" />
                 <p className="min-h-6 mt-2 text-[13px] text-danger-fg" role="alert">{errors.otp}</p>
-                <Button type="submit" size="lg" className="w-full mt-3" loading={busy} disabled={otp.length !== 6}>
-                  Verify and continue
+                <Button type="submit" size="lg" className="w-full mt-3" loading={busy} disabled={otp.length !== CODE_LENGTH}>
+                  Verify and sign in
                 </Button>
               </form>
               <p className="text-sm text-muted mt-5 text-center" aria-live="polite">
-                Didn't get it?{" "}
-                {cooldown > 0 ? <span className="tabular">Resend in {cooldown}s</span>
-                  : <Button variant="link" onClick={sendOtp} disabled={busy}>Resend code</Button>}
+                Didn't get it? Check your spam folder, or{" "}
+                {cooldown > 0 ? <span className="tabular">resend in {cooldown}s</span>
+                  : <Button variant="link" onClick={resend} disabled={busy}>send a new code</Button>}
               </p>
             </>
           )}

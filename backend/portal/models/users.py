@@ -22,6 +22,11 @@ class Users(CrudMixin, db.Model):
     email_verified_at = db.Column(db.DateTime, nullable=True)          # set by the email OTP check
     status = db.Column(db.String(20), nullable=False, default=UserStatus.ACTIVE)
 
+    # Login password — only a salted scrypt hash is stored. NULL for accounts created before
+    # password login (set with `flask set-password`).
+    password_hash = db.Column(db.String(255), nullable=True)
+    password_set_at = db.Column(db.DateTime, nullable=True)
+
     # MPIN — only a peppered scrypt hash is stored (see helpers/mpin.py).
     mpin_hash = db.Column(db.String(255), nullable=True)
     mpin_set_at = db.Column(db.DateTime, nullable=True)

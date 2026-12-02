@@ -6,7 +6,7 @@ import { LinkedCardTile } from "../../components/LinkedCardTile";
 import { Banner, Button, Card } from "../../components/ui";
 import { StepHeader } from "./OnboardingPage";
 
-/** Step 03 — choose the bank / card provider and link the credit card with an OTP. */
+/** Step 02 — choose the bank / card provider and link the credit card with an OTP. */
 export function CardStep({ onboarding, go }) {
   const { user, refreshUser } = useAuth();
   const [linked, setLinked] = useState(null);
@@ -18,7 +18,7 @@ export function CardStep({ onboarding, go }) {
 
   return (
     <>
-      <StepHeader eyebrow="Step 03 · Card" title="Link your credit card"
+      <StepHeader eyebrow="Step 02 · Card" title="Link your credit card"
         text="Select the bank or card provider where you have a credit card. We'll verify it with an OTP." />
       <Card className="p-5 sm:p-7">
         {linked ? (

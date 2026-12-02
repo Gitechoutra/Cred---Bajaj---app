@@ -1,8 +1,24 @@
 # LendEase — Implementation Report
 
-Updated: 26 Oct 2026 · Location: `Desktop\CRED` · Database: MySQL `Fintech`
+Updated: 2 Dec 2026 · Location: `Desktop\CRED` · Database: MySQL `Fintech`
 
-## Latest change: Bajaj Finance loan step + pay with the linked card
+## Latest change: Bajaj Finance removed
+
+The app is now a CRED-style credit-card app with no Bajaj Finance functionality. Sections below this one are
+the earlier history and describe Bajaj features that no longer exist.
+
+| Change | Details |
+|---|---|
+| Registration flow | Account (mobile + email OTP) → **card** → MPIN → dashboard. The Bajaj loan step is gone (`STEPS = account, card, security`). |
+| Card providers | `BAJAJ` (Insta EMI Card) removed from the seeder; 32 banks remain. |
+| Loan providers | `BAJAJ_FINANCE` removed; no lender is listed. Loan linking, Loans / EMIs pages and loan payments are unchanged and work again once a lender is added. |
+| Database | Data migration `c5e8b2a4d913` (no schema change): deletes Bajaj link attempts, Bajaj cards / loans without payments and the two master-data rows. A Bajaj card / loan with payments is unlinked instead and its provider row hidden, so payment history is kept. |
+| Server rules | Card linking requires the account step; MPIN requires account + card; payments still require every step. |
+| Frontend | Loan onboarding step (`LoanStep`, `LoanSummary`) removed; steps renumbered; Bajaj text removed from sign-up, onboarding, Cards, Loans, Home and Search. |
+| Demo data | `seed-demo` seeds the demo cards; demo loans and payments only when a lender is listed. |
+| Tests | Bajaj tests replaced by a test-only MOBILE_OTP lender, so the OTP loan path stays covered. |
+
+## Earlier: Bajaj Finance loan step + pay with the linked card
 
 | Change | Details |
 |---|---|

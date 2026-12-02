@@ -1,30 +1,13 @@
 """Master data: lenders whose loans users can link.
 
-Bajaj Finance is verified with an OTP to the user's verified mobile number
-(MOBILE_OTP) — there is no Bajaj Finance API integration, so the lender does not
-share loan figures. A lender with an authorised API uses LENDER_API plus an adapter
-(see providers/loan_data/README.md)."""
+No lender is listed at the moment. A lender is verified either with an OTP to the
+user's verified mobile number (MOBILE_OTP) or, with an authorised API, through
+LENDER_API plus an adapter (see providers/loan_data/README.md)."""
 
 from portal import db
-from portal.models.loan_providers import LoanProviders, LoanVerificationMethod
+from portal.models.loan_providers import LoanProviders
 
-LOAN_PROVIDERS = [
-    {
-        'code': 'BAJAJ_FINANCE',
-        'display_name': 'Bajaj Finance',
-        'adapter': None,
-        'verification_method': LoanVerificationMethod.MOBILE_OTP,
-        'logo_url': None,
-        'brand_color': '#0072BC',
-        'required_identifiers': [
-            {'key': 'loan_account_number', 'label': 'Loan account number', 'pattern': r'[A-Z0-9]{6,20}',
-             'hint': 'As shown on your loan agreement or in the Bajaj Finserv app.'},
-            {'key': 'customer_id', 'label': 'Customer ID', 'pattern': r'[A-Z0-9]{4,20}',
-             'hint': 'Your Bajaj Finance customer ID.'},
-        ],
-        'sort_order': 1,
-    },
-]
+LOAN_PROVIDERS = []
 
 
 def seed_loan_providers():

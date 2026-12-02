@@ -6,7 +6,8 @@ import { Banner, Button, Card, Field, Row, inputCls } from "../../components/ui"
 import { validateEmail, validateName, validateOtp } from "../../utils/validation";
 import { StepHeader } from "./OnboardingPage";
 
-/** Step 01 — account: mobile (verified at sign-up) + name + verified email. */
+/** Step 01 — account: name, mobile and an email verified by the sign-in code (or, after an
+ *  email change, by a 6-digit code here). */
 export function AccountStep({ onboarding, go }) {
   const { user } = useAuth();
   const [editing, setEditing] = useState(false);
@@ -20,7 +21,7 @@ export function AccountStep({ onboarding, go }) {
         <Card className="p-5 sm:p-6 max-w-xl">
           <div className="flex items-center gap-3 mb-3">
             <BadgeCheck className="w-6 h-6 text-mint-600" aria-hidden />
-            <p className="font-semibold text-fg">Mobile number and email verified</p>
+            <p className="font-semibold text-fg">Email address verified</p>
           </div>
           <Row k="Name" v={user.full_name} />
           <Row k="Mobile" v={<span className="tabular">{user.mobile_number}</span>} />
@@ -36,15 +37,15 @@ export function AccountStep({ onboarding, go }) {
   return (
     <>
       <StepHeader eyebrow="Step 01 · Account" title={needsProfile || editing ? "Complete your profile" : "Verify your email"}
-        text={needsProfile || editing ? "Your mobile number is verified. Add your name and email, then verify the email."
-          : "Your mobile number is verified. Now confirm your email address with a 6-digit code."} />
+        text={needsProfile || editing ? "Add your name and email, then verify the email."
+          : "Confirm your email address with a 6-digit code."} />
       <Card className="p-5 sm:p-6 max-w-xl">
-        <div className="flex items-center gap-2 text-sm text-success-fg mb-5">
-          <Smartphone className="w-4 h-4" aria-hidden />Mobile <span className="tabular font-semibold">{user.mobile_number}</span> verified
+        <div className="flex items-center gap-2 text-sm text-muted mb-5">
+          <Smartphone className="w-4 h-4" aria-hidden />Mobile <span className="tabular font-semibold">{user.mobile_number}</span>
         </div>
         {needsProfile || editing
           ? <ProfileForm onSaved={() => setEditing(false)} />
-          : <EmailVerify onChangeEmail={() => setEditing(true)} onVerified={() => go("loan")} />}
+          : <EmailVerify onChangeEmail={() => setEditing(true)} onVerified={() => go("card")} />}
       </Card>
     </>
   );

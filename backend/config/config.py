@@ -64,10 +64,20 @@ class BaseConfig:
     EMAIL_PROVIDER = os.getenv('EMAIL_PROVIDER', '').strip().lower()
     SMTP_HOST = os.getenv('SMTP_HOST', '')
     SMTP_PORT = int(os.getenv('SMTP_PORT', 587))
-    SMTP_USERNAME = os.getenv('SMTP_USERNAME', '')
+    # SMTP_USER / SMTP_FROM_EMAIL are the current names; SMTP_USERNAME / MAIL_FROM still work.
+    SMTP_USERNAME = os.getenv('SMTP_USER') or os.getenv('SMTP_USERNAME', '')
     SMTP_PASSWORD = os.getenv('SMTP_PASSWORD', '')
-    SMTP_USE_TLS = _bool('SMTP_USE_TLS', True)
-    MAIL_FROM = os.getenv('MAIL_FROM', '')
+    SMTP_USE_TLS = _bool('SMTP_USE_TLS', True)          # STARTTLS; port 465 uses implicit TLS instead
+    MAIL_FROM = os.getenv('SMTP_FROM_EMAIL') or os.getenv('MAIL_FROM', '')
+    SMTP_FROM_NAME = os.getenv('SMTP_FROM_NAME', '') or APP_NAME
+
+    # ── Login: email + password, then a one-time code sent to the registered email ──
+    LOGIN_OTP_LENGTH = 5
+    LOGIN_OTP_TTL_SECONDS = int(os.getenv('LOGIN_OTP_TTL_SECONDS', 300))
+    LOGIN_OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv('LOGIN_OTP_RESEND_COOLDOWN_SECONDS', 60))
+    LOGIN_OTP_MAX_ATTEMPTS = 5                  # wrong codes before the code is invalidated
+    LOGIN_OTP_MAX_SENDS = 5                     # codes per login attempt (first send + resends)
+    LOGIN_OTP_MAX_PER_HOUR = int(os.getenv('LOGIN_OTP_MAX_PER_HOUR', 10))   # codes per account per hour
 
     # ── Card linking (OTP to the user's verified mobile for the chosen bank) ──
     CARD_LINK_OTP_TTL_SECONDS = int(os.getenv('CARD_LINK_OTP_TTL_SECONDS', 300))

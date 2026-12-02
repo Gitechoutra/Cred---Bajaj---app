@@ -4,9 +4,8 @@
  * Session state machine + the authenticated `api()` helper every screen uses.
  *
  *   loading → signed_out | locked | ready
- *   signed_out → (OTP verified) → ready            (new user, or no MPIN yet)
- *              → (OTP verified, has MPIN) → locked
- *   locked → (MPIN / biometric) → ready
+ *   signed_out → (password + emailed code verified) → ready
+ *   locked → (MPIN / biometric) → ready            (app reopened with a session on this device)
  *   ready → (idle / app hidden / server APP_LOCKED) → locked
  *
  * Onboarding progress is NOT client state: it comes from the server (user.onboarding)
@@ -197,7 +196,7 @@ export function AuthProvider({ children }) {
     return r;
   }, [setSession]);
 
-  /** OTP verified for an account that has an MPIN: the server session stays locked until unlock. */
+  /** A session that the server keeps locked until MPIN / biometric unlock. */
   const requireUnlock = useCallback((info) => {
     tokenRef.current = null;
     setLockInfo(info);

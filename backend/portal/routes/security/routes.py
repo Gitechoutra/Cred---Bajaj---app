@@ -57,7 +57,7 @@ class Mpin(Resource):
     @ns.doc(description='Create the 4-digit MPIN (onboarding: after a card is linked) or change it '
                         '(requires current_mpin). Body: new_mpin, confirm_mpin[, current_mpin].')
     @limiter.limit('10 per minute')
-    @step_required('account', 'loan', 'card')
+    @step_required('account', 'card')
     def post(self):
         try:
             user = current_user()

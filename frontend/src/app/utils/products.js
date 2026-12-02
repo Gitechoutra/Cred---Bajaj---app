@@ -1,4 +1,4 @@
-/** Bajaj Finance product catalogue for the Home grids, and which product a linked
+/** Loan and EMI product catalogue for the Home grids, and which product a linked
  *  loan belongs to (from its product name). Presentation only — the loans themselves
  *  come from the API. Pure functions (unit-tested). */
 
@@ -11,7 +11,7 @@ export const LOAN_TYPES = [
   { key: "business", name: "Business Loan", emoji: "💼", order: 8, match: /business|msme|\bsme\b/i },
   { key: "gold", name: "Gold Loan", emoji: "🪙", order: 5, match: /gold/i },
   { key: "durable", name: "Consumer Durable Loan", emoji: "📺", order: 6,
-    match: /consumer durable|mobile|phone|laptop|computer|electronic|appliance|furniture|\btv\b|emi card/i },
+    match: /consumer durable|mobile|phone|laptop|computer|electronic|appliance|furniture|\btv\b/i },
   { key: "two_wheeler", name: "Two-Wheeler Loan", emoji: "🏍️", order: 3, match: /two[- ]?wheeler|bike|scooter|motorcycle/i },
   { key: "car", name: "Car Loan", emoji: "🚗", order: 4, match: /\bcar\b|four[- ]?wheeler|auto loan/i },
   { key: "lap", name: "Loan Against Property", emoji: "🏢", order: 1, match: /against property|\blap\b/i },

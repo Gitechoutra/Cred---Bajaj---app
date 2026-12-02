@@ -1,14 +1,23 @@
 """
-Mobile-number registration/login with SMS OTP, session refresh, app unlock
-(MPIN or biometric) and logout.
+Customer registration, email + password login with a one-time code sent to the registered
+email, session refresh, app unlock (MPIN or biometric) and logout.
 
-Flow:  /otp/send → /otp/verify (creates the account on first login with the name
-and email from the registration form, starts a session, sets the refresh cookie).
-A returning user who has an MPIN gets a LOCKED session from /otp/verify and must
-/unlock (MPIN) or /webauthn/verify (biometric) — OTP proves the phone, the MPIN
-proves the person. On every app open the SPA calls /session, then unlocks.
+Flow:
+  /register      name, mobile, email, password → the account is saved (no session).
+  /login         email + password → a 5-digit code is emailed to the account's registered
+                 address; returns a challenge_id for this login attempt only.
+  /login/resend  challenge_id → a new code to the same registered address (old code void).
+  /login/verify  challenge_id + code → session (refresh token in an httpOnly cookie) and an
+                 access token. The code also verifies the email address.
+On every app open the SPA calls /session; an idle-locked session is unlocked with the MPIN
+(/unlock) or biometrics (/webauthn/verify).
+
+Login codes are never returned by the API, written to logs or stored in clear: only an HMAC
+keyed with the server secret and the challenge id is kept.
 """
 
+import hashlib
+import hmac
 import secrets
 from datetime import timedelta
 
@@ -26,20 +35,26 @@ from portal.helpers.auth import (
     issue_access_token, revoke_all_sessions, revoke_session, rotate_refresh, session_from_cookie,
     set_refresh_cookie,
 )
-from portal.helpers.email import email_configured, send_verification_email
+from portal.helpers.email import email_configured, login_email_configured, send_login_code_email, send_verification_email
 from portal.helpers.mpin import check_mpin
 from portal.helpers.notify import login_alert
 from portal.helpers.onboarding import mark_complete_if_done, status_for
 from portal.helpers.responses import fail, ok, server_error
-from portal.helpers.sms import send_otp_sms, sms_configured
-from portal.helpers.validators import Validator, normalize_mobile, validate_email, validate_name, validate_otp
+from portal.helpers.validators import (
+    PASSWORD_MAX, Validator, normalize_mobile, validate_email, validate_login_otp, validate_name, validate_otp,
+    validate_password,
+)
 from portal.models.base import iso, utcnow
 from portal.models.email_verifications import EmailVerifications, EmailVerificationStatus
-from portal.models.otp_verifications import OTPVerifications, OTPPurpose, OTPStatus
+from portal.models.login_challenges import LoginChallenges, LoginChallengeStatus as LCS
 from portal.models.users import Users, UserStatus
 from portal.models.webauthn_credentials import WebAuthnCredentials
 
 from . import ns, logger
+
+# A login attempt can be resumed (resend / verify) for this long after the password check.
+LOGIN_CHALLENGE_MAX_AGE = timedelta(minutes=30)
+CODE_SENT_MESSAGE = 'A 5-digit verification code has been sent to your registered email address.'
 
 
 def _json():
@@ -78,151 +93,288 @@ def _session_response(user, session, raw_refresh, extra=None, status=200):
     return resp
 
 
-# ── OTP: send ───────────────────────────────────────────────────────────────
+# ── Login-code helpers ──────────────────────────────────────────────────────
 
-@ns.route('/otp/send')
-class SendOTP(Resource):
-    @ns.doc(description='Send a 6-digit registration/login OTP to an Indian mobile number.')
+_dummy_password_hash = None
+
+
+def _dummy_hash():
+    """Checked when the email is unknown, so a wrong email and a wrong password take as long."""
+    global _dummy_password_hash
+    if _dummy_password_hash is None:
+        _dummy_password_hash = generate_password_hash(secrets.token_urlsafe(16))
+    return _dummy_password_hash
+
+
+def _code_hash(challenge, code):
+    key = current_app.config['SECRET_KEY'].encode('utf-8')
+    return hmac.new(key, f'login:{challenge.public_id}:{code}'.encode('utf-8'), hashlib.sha256).hexdigest()
+
+
+def _new_code():
+    n = current_app.config['LOGIN_OTP_LENGTH']
+    return f'{secrets.randbelow(10 ** n):0{n}d}'
+
+
+def _email_rate_key():
+    email, _ = validate_email(_json().get('email'))
+    return 'login-email:' + (email or '-')
+
+
+def _challenge_rate_key():
+    return 'login-challenge:' + str(_json().get('challenge_id') or '-')[:32]
+
+
+def _codes_sent_last_hour(user_id):
+    since = utcnow() - timedelta(hours=1)
+    rows = LoginChallenges.query.filter(LoginChallenges.user_id == user_id,
+                                        LoginChallenges.last_sent_at >= since).all()
+    return sum(r.send_count for r in rows)
+
+
+def _restart(message='This sign-in attempt has ended. Please sign in again.'):
+    return fail(message, 400, code='LOGIN_RESTART')
+
+
+def _find_challenge(lock=False):
+    """The login attempt named by challenge_id, if it can still be used; else None."""
+    cid = str(_json().get('challenge_id') or '').strip()[:32]
+    if not cid:
+        return None
+    q = LoginChallenges.query.filter_by(public_id=cid)
+    if lock:
+        q = q.with_for_update()
+    ch = q.first()
+    if ch is None or ch.status in (LCS.VERIFIED, LCS.SUPERSEDED):
+        return None
+    if utcnow() - ch.created_on > LOGIN_CHALLENGE_MAX_AGE:
+        return None
+    user = ch.user
+    # The code only ever goes to the account's current registered address.
+    if user.status != UserStatus.ACTIVE or user.email != ch.email:
+        return None
+    return ch
+
+
+def _deliver_code(ch, code):
+    """Email the code; on failure the attempt stays resumable with an immediate resend."""
+    cfg = current_app.config
+    if not send_login_code_email(ch.email, code, ch.user.full_name):
+        ch.status = LCS.SEND_FAILED
+        db.session.commit()
+        audit('LOGIN_CODE_SEND_FAILED', ch.user_id, 'LOGIN', ch.public_id, status='FAILED')
+        return fail('We could not send the verification code right now. Please try again in a moment.', 502,
+                    code='EMAIL_SEND_FAILED', challenge_id=ch.public_id, resend_after=0)
+    return ok({'challenge_id': ch.public_id, 'message': CODE_SENT_MESSAGE, 'email': ch.user.masked_email,
+               'code_length': cfg['LOGIN_OTP_LENGTH'], 'expires_in': cfg['LOGIN_OTP_TTL_SECONDS'],
+               'resend_after': cfg['LOGIN_OTP_RESEND_COOLDOWN_SECONDS']})
+
+
+# ── Registration ────────────────────────────────────────────────────────────
+
+@ns.route('/register')
+class Register(Resource):
+    @ns.doc(description='Create a customer account: full_name, mobile_number, email, password, confirm_password. '
+                        'No session is started — the user then signs in with email + password + email code.')
     @limiter.limit('5 per minute')
-    def post(self):
-        try:
-            mobile, err = normalize_mobile(_json().get('mobile_number'))
-            if err:
-                return fail(err, 400, code='VALIDATION_ERROR', errors={'mobile_number': err})
-            if not sms_configured():
-                return fail('OTP sign-in is not available: no SMS provider is configured.', 503,
-                            code='OTP_PROVIDER_NOT_CONFIGURED')
-
-            cfg = current_app.config
-            now = utcnow()
-            last = (OTPVerifications.query.filter_by(mobile_number=mobile)
-                    .order_by(OTPVerifications.created_on.desc()).first())
-            if last and (now - last.created_on).total_seconds() < cfg['OTP_RESEND_COOLDOWN_SECONDS']:
-                wait = cfg['OTP_RESEND_COOLDOWN_SECONDS'] - int((now - last.created_on).total_seconds())
-                return fail(f'Please wait {wait}s before requesting another OTP.', 429,
-                            code='OTP_COOLDOWN', retry_after=wait)
-            # Hourly limit: only codes that were requested but never used count, plus an absolute ceiling.
-            hour_ago = now - timedelta(hours=1)
-            recent = OTPVerifications.query.filter(OTPVerifications.mobile_number == mobile,
-                                                   OTPVerifications.created_on >= hour_ago)
-            unused = recent.filter(OTPVerifications.status != OTPStatus.VERIFIED)
-            if unused.count() >= cfg['OTP_MAX_PER_HOUR'] or recent.count() >= cfg['OTP_ABSOLUTE_MAX_PER_HOUR']:
-                oldest = (unused.order_by(OTPVerifications.created_on.asc()).first()
-                          or recent.order_by(OTPVerifications.created_on.asc()).first())
-                mins = max(1, int((oldest.created_on + timedelta(hours=1) - now).total_seconds() // 60) + 1)
-                return fail(f'Too many OTP requests for this number. Try again in {mins} minute(s).', 429,
-                            code='OTP_LIMIT', retry_after=mins * 60)
-
-            OTPVerifications.query.filter_by(mobile_number=mobile, status=OTPStatus.PENDING) \
-                .update({'status': OTPStatus.SUPERSEDED})
-            code = f'{secrets.randbelow(10 ** cfg["OTP_LENGTH"]):0{cfg["OTP_LENGTH"]}d}'
-            otp = OTPVerifications(
-                mobile_number=mobile, otp_hash=generate_password_hash(code), purpose=OTPPurpose.LOGIN,
-                max_attempts=cfg['OTP_MAX_ATTEMPTS'], expires_at=now + timedelta(seconds=cfg['OTP_TTL_SECONDS']),
-                ip_address=(request.remote_addr or '')[:64])
-            db.session.add(otp)
-            db.session.commit()
-
-            result = send_otp_sms(mobile, code)
-            if not result['success']:
-                otp.status = OTPStatus.FAILED
-                db.session.commit()
-                return fail('Could not send the OTP. Please try again.', 502, code='OTP_SEND_FAILED')
-
-            body = {'message': 'OTP sent.', 'mobile_number': mobile[:3] + ' ••••• ' + mobile[-4:],
-                    'expires_in': cfg['OTP_TTL_SECONDS'],
-                    'resend_after': cfg['OTP_RESEND_COOLDOWN_SECONDS'],
-                    'dev_console_otp': result['provider'] == 'console'}
-            # Development only: with the console SMS provider (refused when APP_ENV=PROD) the OTP is
-            # returned so the screen can show it. With a real SMS provider it is NEVER returned.
-            if result['provider'] == 'console' and cfg['APP_ENV'] != 'PROD':
-                body['dev_otp'] = code
-            return ok(body)
-        except Exception:
-            db.session.rollback()
-            return server_error(logger, 'otp/send')
-
-
-# ── OTP: verify → register / login ──────────────────────────────────────────
-
-@ns.route('/otp/verify')
-class VerifyOTP(Resource):
-    @ns.doc(description='Verify the OTP. Creates the account on first login (optional full_name / email '
-                        'from the registration form), starts a session (refresh token in an httpOnly '
-                        'cookie) and returns an access token — or a locked session when an MPIN is set.')
-    @limiter.limit('10 per minute')
+    @limiter.limit('20 per hour')
     def post(self):
         try:
             body = _json()
             v = Validator()
+            name, e = validate_name(body.get('full_name'), required=True)
+            v.check('full_name', e)
             mobile, e = normalize_mobile(body.get('mobile_number'))
             v.check('mobile_number', e)
-            code, e = validate_otp(body.get('otp_code'))
-            v.check('otp_code', e)
-            name, e = validate_name(body.get('full_name'))
-            v.check('full_name', e)
-            email, e = validate_email(body.get('email'))
+            email, e = validate_email(body.get('email'), required=True)
             v.check('email', e)
+            password, e = validate_password(body.get('password'))
+            v.check('password', e)
+            if password and body.get('confirm_password') != password:
+                v.check('confirm_password', 'Passwords do not match.')
             if not v.ok:
                 return v.response()
 
-            otp = (OTPVerifications.query.filter_by(mobile_number=mobile, status=OTPStatus.PENDING)
-                   .order_by(OTPVerifications.created_on.desc()).first())
-            if not otp:
-                return fail('No active OTP. Please request a new one.', 400, code='OTP_NOT_FOUND')
-            if utcnow() > otp.expires_at:
-                otp.status = OTPStatus.EXPIRED
-                db.session.commit()
-                return fail('OTP expired. Please request a new one.', 400, code='OTP_EXPIRED')
+            if Users.query.filter_by(email=email).first():
+                msg = 'An account with this email address already exists. Sign in instead.'
+                return fail(msg, 409, code='EMAIL_IN_USE', errors={'email': msg})
+            if Users.query.filter_by(mobile_number=mobile).first():
+                msg = 'An account with this mobile number already exists.'
+                return fail(msg, 409, code='MOBILE_IN_USE', errors={'mobile_number': msg})
 
-            otp.attempts += 1
-            if not check_password_hash(otp.otp_hash, code):
-                remaining = otp.max_attempts - otp.attempts
-                if remaining <= 0:
-                    otp.status = OTPStatus.FAILED
-                db.session.commit()
-                return fail('Incorrect OTP.' if remaining > 0 else 'Too many wrong attempts. Request a new OTP.',
-                            400, code='OTP_INVALID', attempts_remaining=max(remaining, 0))
-
-            otp.status = OTPStatus.VERIFIED
-            otp.verified_at = utcnow()
-
-            user = Users.query.filter_by(mobile_number=mobile).first()
-            is_new = user is None
-            if is_new:
-                # Details from the registration form are applied only when creating the account —
-                # a sign-in never overwrites an existing profile.
-                email_taken = bool(email and Users.query.filter_by(email=email).first())
-                user = Users(mobile_number=mobile, status=UserStatus.ACTIVE, full_name=name,
-                             email=None if email_taken else email)
-                db.session.add(user)
-                db.session.flush()
-            elif user.status != UserStatus.ACTIVE:
-                db.session.commit()
-                return fail('This account is suspended. Contact support.', 403, code='ACCOUNT_INACTIVE')
-
-            user.last_login = utcnow()
-            session, raw = create_session(user)
-            requires_unlock = bool(user.mpin_hash)
-            if requires_unlock:
-                # The session stays locked (refused by every API) until MPIN / biometric unlock.
-                session.last_active_at = utcnow() - timedelta(days=1)
+            now = utcnow()
+            user = Users(full_name=name, mobile_number=mobile, email=email, status=UserStatus.ACTIVE,
+                         password_hash=generate_password_hash(password), password_set_at=now)
+            db.session.add(user)
             db.session.commit()
-            audit('USER_REGISTERED' if is_new else 'USER_LOGIN', user.user_id, 'SESSION', session.public_id)
-            if not is_new:
-                login_alert(user, request.headers.get('User-Agent'))
-
-            if requires_unlock:
-                resp = ok({'requires_unlock': True, 'is_new_user': False, 'user': _lock_payload(user)})
-                set_refresh_cookie(resp, raw)
-                return resp
-            return _session_response(user, session, raw, {'is_new_user': is_new, 'requires_unlock': False})
+            audit('USER_REGISTERED', user.user_id, 'USER', user.public_id)
+            return ok({'message': 'Account created. Sign in with your email and password.',
+                       'email': user.email}, 201)
         except IntegrityError:
             db.session.rollback()
-            return fail('This mobile number was just registered. Please try again.', 409, code='CONFLICT')
+            return fail('An account with this email address or mobile number already exists.', 409, code='CONFLICT')
         except Exception:
             db.session.rollback()
-            return server_error(logger, 'otp/verify')
+            return server_error(logger, 'register')
+
+
+# ── Login: email + password → code to the registered email ──────────────────
+
+@ns.route('/login')
+class Login(Resource):
+    @ns.doc(description="Check email + password. When correct, a 5-digit code is emailed to the account's "
+                        'registered address and a challenge_id for this attempt is returned. A wrong email '
+                        'and a wrong password get the same answer.')
+    @limiter.limit('10 per minute')
+    @limiter.limit('10 per 15 minutes', key_func=_email_rate_key)
+    def post(self):
+        try:
+            body = _json()
+            email, _ = validate_email(body.get('email'))
+            password = body.get('password') if isinstance(body.get('password'), str) else ''
+            if not email or not password:
+                errors = {}
+                if not email:
+                    errors['email'] = 'Enter your email address.'
+                if not password:
+                    errors['password'] = 'Enter your password.'
+                return fail(next(iter(errors.values())), 400, code='VALIDATION_ERROR', errors=errors)
+
+            user = Users.query.filter_by(email=email).first()
+            stored = user.password_hash if user and user.password_hash else None
+            valid = check_password_hash(stored or _dummy_hash(), password[:PASSWORD_MAX + 1])
+            if not (stored and valid and len(password) <= PASSWORD_MAX):
+                audit('LOGIN_FAILED', user.user_id if user else None, 'LOGIN', status='FAILED')
+                return fail('Incorrect email or password.', 401, code='INVALID_CREDENTIALS')
+            if user.status != UserStatus.ACTIVE:
+                return fail('This account is suspended. Contact support.', 403, code='ACCOUNT_INACTIVE')
+            if not login_email_configured():
+                return fail('Sign-in is temporarily unavailable: email delivery is not configured.', 503,
+                            code='EMAIL_PROVIDER_NOT_CONFIGURED')
+
+            cfg = current_app.config
+            if _codes_sent_last_hour(user.user_id) >= cfg['LOGIN_OTP_MAX_PER_HOUR']:
+                return fail('Too many verification codes requested. Please try again later.', 429, code='OTP_LIMIT')
+
+            # A new login attempt replaces any earlier one: its code stops working.
+            LoginChallenges.query.filter(LoginChallenges.user_id == user.user_id,
+                                         LoginChallenges.status.in_([LCS.PENDING, LCS.SEND_FAILED, LCS.FAILED])) \
+                .update({'status': LCS.SUPERSEDED}, synchronize_session=False)
+            now = utcnow()
+            ch = LoginChallenges(user_id=user.user_id, email=user.email, otp_hash='-', status=LCS.PENDING,
+                                 expires_at=now + timedelta(seconds=cfg['LOGIN_OTP_TTL_SECONDS']),
+                                 last_sent_at=now, send_count=1, ip_address=(request.remote_addr or '')[:64])
+            db.session.add(ch)
+            db.session.flush()                      # assigns public_id, which keys the code hash
+            code = _new_code()
+            ch.otp_hash = _code_hash(ch, code)
+            db.session.commit()
+            audit('LOGIN_PASSWORD_OK', user.user_id, 'LOGIN', ch.public_id)
+            return _deliver_code(ch, code)
+        except Exception:
+            db.session.rollback()
+            return server_error(logger, 'login')
+
+
+@ns.route('/login/resend')
+class LoginResend(Resource):
+    @ns.doc(description='Send a new code for this login attempt (challenge_id) to the same registered address. '
+                        'Allowed once the 60-second cooldown has passed; the previous code stops working.')
+    @limiter.limit('5 per minute')
+    @limiter.limit('6 per 15 minutes', key_func=_challenge_rate_key)
+    def post(self):
+        try:
+            ch = _find_challenge(lock=True)
+            if ch is None:
+                db.session.rollback()
+                return _restart()
+            cfg = current_app.config
+            now = utcnow()
+            if ch.status != LCS.SEND_FAILED:
+                waited = (now - ch.last_sent_at).total_seconds()
+                if waited < cfg['LOGIN_OTP_RESEND_COOLDOWN_SECONDS']:
+                    wait = int(cfg['LOGIN_OTP_RESEND_COOLDOWN_SECONDS'] - waited) + 1
+                    db.session.rollback()
+                    return fail(f'Please wait {wait}s before requesting a new code.', 429,
+                                code='OTP_COOLDOWN', retry_after=wait)
+            if ch.send_count >= cfg['LOGIN_OTP_MAX_SENDS']:
+                db.session.rollback()
+                return _restart('Too many codes requested for this sign-in. Please sign in again.')
+            if _codes_sent_last_hour(ch.user_id) >= cfg['LOGIN_OTP_MAX_PER_HOUR']:
+                db.session.rollback()
+                return fail('Too many verification codes requested. Please try again later.', 429, code='OTP_LIMIT')
+
+            code = _new_code()
+            ch.otp_hash = _code_hash(ch, code)      # the previous code no longer matches
+            ch.status, ch.attempts = LCS.PENDING, 0
+            ch.expires_at = now + timedelta(seconds=cfg['LOGIN_OTP_TTL_SECONDS'])
+            ch.last_sent_at, ch.send_count = now, ch.send_count + 1
+            db.session.commit()
+            audit('LOGIN_CODE_RESENT', ch.user_id, 'LOGIN', ch.public_id)
+            return _deliver_code(ch, code)
+        except Exception:
+            db.session.rollback()
+            return server_error(logger, 'login/resend')
+
+
+@ns.route('/login/verify')
+class LoginVerify(Resource):
+    @ns.doc(description='Verify the emailed code for this login attempt (challenge_id + otp). On success the '
+                        'session starts (refresh token in an httpOnly cookie) and an access token is returned.')
+    @limiter.limit('10 per minute')
+    @limiter.limit('30 per 15 minutes', key_func=_challenge_rate_key)
+    def post(self):
+        try:
+            code, err = validate_login_otp(_json().get('otp'))
+            if err:
+                return fail(err, 400, code='VALIDATION_ERROR', errors={'otp': err})
+            ch = _find_challenge(lock=True)
+            if ch is None:
+                db.session.rollback()
+                return _restart()
+            cfg = current_app.config
+            if ch.status == LCS.SEND_FAILED:
+                db.session.rollback()
+                return fail('The code was not sent. Request a new code.', 400, code='OTP_NOT_SENT')
+            if ch.status == LCS.FAILED:
+                db.session.rollback()
+                return fail('Too many incorrect codes. Request a new code.', 400, code='OTP_ATTEMPTS_EXCEEDED',
+                            attempts_remaining=0)
+            if ch.status == LCS.EXPIRED or utcnow() > ch.expires_at:
+                ch.status = LCS.EXPIRED
+                db.session.commit()
+                return fail('This code has expired. Request a new code.', 400, code='OTP_EXPIRED')
+
+            ch.attempts += 1
+            if not hmac.compare_digest(_code_hash(ch, code), ch.otp_hash):
+                remaining = cfg['LOGIN_OTP_MAX_ATTEMPTS'] - ch.attempts
+                if remaining <= 0:
+                    ch.status = LCS.FAILED
+                db.session.commit()
+                audit('LOGIN_CODE_INVALID', ch.user_id, 'LOGIN', ch.public_id, status='FAILED')
+                if remaining <= 0:
+                    return fail('Too many incorrect codes. Request a new code.', 400, code='OTP_ATTEMPTS_EXCEEDED',
+                                attempts_remaining=0)
+                return fail(f'Incorrect code. {remaining} attempt{"" if remaining == 1 else "s"} left.', 400,
+                            code='OTP_INVALID', attempts_remaining=remaining)
+
+            now = utcnow()
+            ch.status, ch.verified_at = LCS.VERIFIED, now        # single use
+            user = ch.user
+            if user.email_verified_at is None:
+                user.email_verified_at = now                     # the code proves the address
+            mark_complete_if_done(user)
+            first_login = user.last_login is None
+            user.last_login = now
+            session, raw = create_session(user)
+            db.session.commit()
+            audit('USER_LOGIN', user.user_id, 'SESSION', session.public_id, details={'method': 'PASSWORD_EMAIL_OTP'})
+            if not first_login:
+                login_alert(user, request.headers.get('User-Agent'))
+            return _session_response(user, session, raw, {'is_new_user': first_login, 'requires_unlock': False})
+        except Exception:
+            db.session.rollback()
+            return server_error(logger, 'login/verify')
 
 
 # ── Session on this device ──────────────────────────────────────────────────
@@ -276,7 +428,7 @@ def _unlock_success(session, method):
 @ns.route('/unlock')
 class UnlockWithMpin(Resource):
     @ns.doc(description='Unlock the app on this device with the 4-digit MPIN. Too many wrong MPINs '
-                        'sign out every device; the user must then verify by OTP again.')
+                        'sign out every device; the user must then sign in again.')
     @limiter.limit('10 per minute')
     def post(self):
         try:
@@ -285,7 +437,7 @@ class UnlockWithMpin(Resource):
                 return err
             user = session.user
             if not user.mpin_hash:
-                return fail('No MPIN set. Please sign in with OTP.', 400, code='MPIN_NOT_SET')
+                return fail('No MPIN set. Please sign in again.', 400, code='MPIN_NOT_SET')
             if check_mpin(user.mpin_hash, str(_json().get('mpin') or '')[:8]):
                 return _unlock_success(session, 'MPIN')
 
@@ -296,7 +448,7 @@ class UnlockWithMpin(Resource):
                 user.mpin_failed_attempts = 0
                 db.session.commit()
                 audit('MPIN_LOCKOUT', user.user_id, status='FAILED')
-                resp = fail('Too many wrong MPIN attempts. For your security, please sign in again with OTP.',
+                resp = fail('Too many wrong MPIN attempts. For your security, please sign in again.',
                             401, code='SESSION_ENDED')
                 clear_refresh_cookie(resp)
                 return resp

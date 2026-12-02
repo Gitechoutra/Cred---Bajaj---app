@@ -5,13 +5,12 @@ import { Logo } from "../../components/Logo";
 import { ProgressSteps } from "../../components/ProgressSteps";
 import { Button } from "../../components/ui";
 import { AccountStep } from "./AccountStep";
-import { LoanStep } from "./LoanStep";
 import { SecurityStep } from "./SecurityStep";
 import { CardStep } from "./CardStep";
 import { DoneStep } from "./DoneStep";
 
-const ORDER = ["account", "loan", "card", "security"];
-const SCREENS = { account: AccountStep, loan: LoanStep, card: CardStep, security: SecurityStep, done: DoneStep };
+const ORDER = ["account", "card", "security"];
+const SCREENS = { account: AccountStep, card: CardStep, security: SecurityStep, done: DoneStep };
 
 /** /onboarding/:step — the server decides which step is next; the URL can only
  *  show that step or an earlier, completed one (to review it). */

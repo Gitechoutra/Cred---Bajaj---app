@@ -32,7 +32,7 @@ export function LoansPage() {
         action={lendersAvailable && <Button size="sm" variant="secondary" onClick={() => setLinking(true)}><Plus className="w-4 h-4" aria-hidden />Link a loan</Button>} />
       {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner>
         : loans === null ? <Skeleton className="h-28" />
-        : loans.length === 0 ? <EmptyState icon={Landmark} title="No loans linked" text="Link your Bajaj Finance loan to see it here." />
+        : loans.length === 0 ? <EmptyState icon={Landmark} title="No loans linked" text="Link your loan to see it here." />
         : (
           <Card className="p-2 sm:p-3">
             <ul className="divide-y divide-line">

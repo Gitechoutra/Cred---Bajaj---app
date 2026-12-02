@@ -52,7 +52,7 @@ export function CardsPage() {
       {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner>
         : cards === null ? <div className="grid lg:grid-cols-[380px_minmax(0,1fr)] gap-6"><Skeleton className="h-60" /><Skeleton className="h-60" /></div>
         : cards.length === 0 ? (
-          <EmptyState icon={CreditCard} title="No linked cards" text="Link a credit card from your bank or Bajaj Finance to pay EMIs."
+          <EmptyState icon={CreditCard} title="No linked cards" text="Link a credit card from your bank to pay EMIs."
             action={<Button size="sm" onClick={() => setAdding(true)}><Plus className="w-4 h-4" aria-hidden />Link a card</Button>} />
         ) : (
           <div className="grid lg:grid-cols-[380px_minmax(0,1fr)] gap-6 items-start">

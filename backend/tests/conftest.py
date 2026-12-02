@@ -37,11 +37,15 @@ def _db(app):
         app.config['LOAN_DATA_PROVIDER'] = ''
 
 
+PASSWORD = 'Secret123'
+
+
 @pytest.fixture
 def sent_otps(monkeypatch):
-    """Captures every code instead of sending it: box[mobile] for SMS (login and card
-    linking), box['email:' + address] for email."""
-    box = {}
+    """Captures every code instead of sending it: box[mobile] for SMS (card / loan linking),
+    box['email:' + address] for email verification codes, box['login:' + address] for login
+    codes (and box['login_sends'] lists every login email). SMTP is never contacted."""
+    box = {'login_sends': []}
 
     def fake_sms(mobile, otp):
         box[mobile] = otp
@@ -51,10 +55,18 @@ def sent_otps(monkeypatch):
         box['email:' + to_email] = code
         return {'success': True, 'provider': 'test'}
 
-    monkeypatch.setattr('portal.routes.authentication.routes.send_otp_sms', fake_sms)
+    def fake_login_email(to_email, code, full_name=None):
+        if box.get('smtp_down'):
+            return False
+        box['login:' + to_email] = code
+        box['login_sends'].append(to_email)
+        return True
+
     monkeypatch.setattr('portal.routes.cards.routes.send_otp_sms', fake_sms)
     monkeypatch.setattr('portal.routes.loans.routes.send_otp_sms', fake_sms)
     monkeypatch.setattr('portal.routes.authentication.routes.send_verification_email', fake_email)
+    monkeypatch.setattr('portal.routes.authentication.routes.send_login_code_email', fake_login_email)
+    monkeypatch.setattr('portal.routes.authentication.routes.login_email_configured', lambda: True)
     return box
 
 
@@ -62,25 +74,51 @@ def auth(token):
     return {'Authorization': f'Bearer {token}'}
 
 
+def sign_up(c, mobile='9876543210', name='Asha Rao', email='asha@example.com', password=PASSWORD):
+    return c.post('/v1/authentication/register', json={'full_name': name, 'mobile_number': mobile, 'email': email,
+                                                        'password': password, 'confirm_password': password})
+
+
+def login(c, sent_otps, email='asha@example.com', password=PASSWORD):
+    """Email + password → emailed code → session. Returns the /login/verify response body."""
+    r = c.post('/v1/authentication/login', json={'email': email, 'password': password})
+    assert r.status_code == 200, r.json
+    challenge = r.json['response']['challenge_id']
+    r = c.post('/v1/authentication/login/verify', json={'challenge_id': challenge, 'otp': sent_otps['login:' + email]})
+    assert r.status_code == 200, r.json
+    return r.json['response']
+
+
 def register(app, sent_otps, mobile='9876543210', name='Asha Rao', email='asha@example.com', verify_email=True):
-    """Phone OTP registration (+ email verification). Returns (client, access_token)."""
+    """Register + sign in (password + emailed code, which verifies the email). With
+    verify_email=False the address is marked unverified again, as after an email change.
+    Returns (client, access_token)."""
     c = app.test_client()
-    r = c.post('/v1/authentication/otp/send', json={'mobile_number': mobile})
-    assert r.status_code == 200, r.json
-    code = sent_otps['+91' + mobile[-10:]]
-    r = c.post('/v1/authentication/otp/verify',
-               json={'mobile_number': mobile, 'otp_code': code, 'full_name': name, 'email': email})
-    assert r.status_code == 200, r.json
-    token = r.json['response']['access_token']
-    if verify_email:
-        assert c.post('/v1/authentication/email/send', headers=auth(token)).status_code == 200
-        r = c.post('/v1/authentication/email/verify', json={'otp': sent_otps['email:' + email]}, headers=auth(token))
-        assert r.status_code == 200, r.json
+    r = sign_up(c, mobile=mobile, name=name, email=email)
+    assert r.status_code == 201, r.json
+    token = login(c, sent_otps, email=email)['access_token']
+    if not verify_email:
+        from portal.models.users import Users
+        Users.query.filter_by(email=email).update({'email_verified_at': None})
+        db.session.commit()
     return c, token
 
 
-def link_bajaj(c, token, sent_otps, mobile='9876543210', loan_no='BFL4482019', customer_id='CUST55120'):
-    r = c.post('/v1/loans/link/start', json={'provider_code': 'BAJAJ_FINANCE', 'identifiers': {
+def use_otp_lender():
+    """A test-only lender verified with an OTP to the user's mobile (MOBILE_OTP); the app
+    itself lists no lender."""
+    from portal.models.loan_providers import LoanProviders
+    db.session.add(LoanProviders(code='OTP_LENDER', display_name='OTP Lender', verification_method='MOBILE_OTP',
+                                 required_identifiers=[
+                                     {'key': 'loan_account_number', 'label': 'Loan account number',
+                                      'pattern': r'[A-Z0-9]{6,20}'},
+                                     {'key': 'customer_id', 'label': 'Customer ID', 'pattern': r'[A-Z0-9]{4,20}'}],
+                                 sort_order=1))
+    db.session.commit()
+
+
+def link_otp_loan(c, token, sent_otps, mobile='9876543210', loan_no='LAN4482019', customer_id='CUST55120'):
+    r = c.post('/v1/loans/link/start', json={'provider_code': 'OTP_LENDER', 'identifiers': {
         'loan_account_number': loan_no, 'customer_id': customer_id}}, headers=auth(token))
     assert r.status_code == 201, r.json
     r = c.post('/v1/loans/link/verify', json={'attempt_id': r.json['response']['attempt_id'],
@@ -105,9 +143,8 @@ def set_mpin(c, token, mpin='4826'):
 
 
 def onboarded(app, sent_otps, mobile='9876543210', email='asha@example.com'):
-    """Registered + email verified + Bajaj loan + card linked + MPIN. Returns (client, token)."""
+    """Registered + email verified + card linked + MPIN. Returns (client, token)."""
     c, token = register(app, sent_otps, mobile=mobile, email=email)
-    link_bajaj(c, token, sent_otps, mobile=mobile)
     link_card(c, token, sent_otps, mobile=mobile)
     set_mpin(c, token)
     return c, token
