@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
-  ArrowRight, BellRing, CalendarClock, Check, ChevronDown, CreditCard, Fingerprint, History, KeyRound, LockKeyhole,
-  MailCheck, Menu, Moon, ScanLine, ShieldCheck, Sun, Wallet, X,
+  ArrowRight, BellRing, CalendarClock, Check, ChevronDown, CreditCard, Fingerprint, Headset, History, KeyRound,
+  LockKeyhole, MailCheck, Menu, Moon, ScanLine, ShieldCheck, Sun, UserRound, Wallet, X,
 } from "lucide-react";
 import { Logo } from "../components/Logo";
 import { CardPreview } from "../components/CardPreview";
@@ -146,6 +146,56 @@ function Faq({ q, a }) {
   );
 }
 
+/** The three sign-in flows: customers, Customer Support and Admin each have their own login. */
+const LOGINS = [
+  { to: "/welcome?mode=signin", icon: UserRound, title: "Customer login", text: "Pay EMIs and manage your cards" },
+  { to: "/support/login", icon: Headset, title: "Customer Support login", text: "For the support team" },
+  { to: "/admin/login", icon: ShieldCheck, title: "Admin login", text: "For administrators" },
+];
+
+function LoginOption({ to, icon: Icon, title, text, onClick }) {
+  return (
+    <Link to={to} onClick={onClick} role="menuitem"
+      className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-2 focus:bg-surface-2 outline-none">
+      <span className="w-9 h-9 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+        <Icon className="w-[18px] h-[18px] text-accent" aria-hidden />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-fg">{title}</span>
+        <span className="block text-xs text-muted">{text}</span>
+      </span>
+    </Link>
+  );
+}
+
+/** "Sign in" button with a menu of the three logins. */
+function SignInMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative hidden sm:block">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
+        className="inline-flex h-10 px-4 items-center gap-1.5 rounded-xl text-sm font-semibold text-fg hover:bg-surface-2">
+        Sign in <ChevronDown className={`w-4 h-4 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && (
+        <div role="menu" aria-label="Choose how to sign in"
+          className="absolute right-0 mt-2 w-72 rounded-2xl border border-line bg-surface p-2 shadow-[var(--shadow-pop)] z-50">
+          {LOGINS.map((l) => <LoginOption key={l.to} {...l} onClick={() => setOpen(false)} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function LandingPage() {
   const [menu, setMenu] = useState(false);
   const year = new Date().getFullYear();
@@ -163,7 +213,7 @@ export function LandingPage() {
           </nav>
           <div className="flex items-center gap-1 sm:gap-2">
             <ThemeToggle />
-            <Link to="/welcome?mode=signin" className="hidden sm:inline-flex h-10 px-4 items-center rounded-xl text-sm font-semibold text-fg hover:bg-surface-2">Sign in</Link>
+            <SignInMenu />
             <span className="hidden sm:block"><CtaLink to="/welcome?mode=register" className="!h-10 !px-4">Get started</CtaLink></span>
             <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label="Menu"
               className="md:hidden w-10 h-10 rounded-xl flex items-center justify-center text-fg hover:bg-surface-2">
@@ -176,9 +226,10 @@ export function LandingPage() {
             {NAV.map(([label, href]) => (
               <a key={href} href={href} onClick={() => setMenu(false)} className="block px-3 py-2.5 rounded-lg text-[15px] font-medium text-fg hover:bg-surface-2">{label}</a>
             ))}
-            <div className="grid grid-cols-2 gap-2 pt-2">
-              <CtaLink to="/welcome?mode=signin" variant="secondary">Sign in</CtaLink>
-              <CtaLink to="/welcome?mode=register">Get started</CtaLink>
+            <p className="px-3 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-subtle">Sign in</p>
+            {LOGINS.map((l) => <LoginOption key={l.to} {...l} onClick={() => setMenu(false)} />)}
+            <div className="pt-2">
+              <CtaLink to="/welcome?mode=register" className="w-full">Get started</CtaLink>
             </div>
           </nav>
         )}
@@ -327,7 +378,9 @@ export function LandingPage() {
           </div>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             {NAV.map(([label, href]) => <a key={href} href={href} className="text-muted hover:text-fg">{label}</a>)}
-            <Link to="/welcome?mode=signin" className="text-muted hover:text-fg">Sign in</Link>
+            <Link to="/welcome?mode=signin" className="text-muted hover:text-fg">Customer login</Link>
+            <Link to="/support/login" className="text-muted hover:text-fg">Support login</Link>
+            <Link to="/admin/login" className="text-muted hover:text-fg">Admin login</Link>
           </nav>
         </div>
         <div className="border-t border-line">
