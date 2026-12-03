@@ -1,7 +1,7 @@
 """User roles (USER / ADMIN / SUPPORT); mobile number optional for staff accounts
 
 Revision ID: c7d2e9a41f60
-Revises: a3c1f0d2b7e4
+Revises: d8f3a1c6e702
 Create Date: 2026-12-02 16:00:00
 
 """
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 
 revision = 'c7d2e9a41f60'
-down_revision = 'a3c1f0d2b7e4'
+down_revision = 'd8f3a1c6e702'
 branch_labels = None
 depends_on = None
 

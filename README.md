@@ -17,7 +17,7 @@ python -m venv venv && venv\Scripts\activate
 pip install -r requirements.txt
 copy .env.example .env            # then fill in the secrets (see comments in the file)
 python manage.py db upgrade       # creates / updates the tables in the Money database (+ master data)
-python main.py                    # uvicorn with auto-reload in DEV (or: uvicorn main:app --port 5050)
+python app.py                    # uvicorn with auto-reload in DEV (or: uvicorn app:app --port 5050)
 python manage.py set-password --email you@example.com   # accounts created before password login
 python manage.py seed-demo        # DEV only: demo cards / loans / payments for the latest user
 

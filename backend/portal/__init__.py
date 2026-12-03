@@ -2,7 +2,7 @@
 LendEase backend — FastAPI application factory.
 
     from portal import create_app
-    app = create_app()          # main.py does this; run with `python main.py` or uvicorn main:app
+    app = create_app()          # app.py does this; run with `python app.py` or uvicorn app:app
 """
 
 import logging
