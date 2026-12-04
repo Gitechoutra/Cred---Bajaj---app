@@ -1,10 +1,11 @@
-"""Alembic environment (plain Alembic — no Flask-Migrate).
+"""Alembic environment for Kredo — do NOT replace this file (e.g. with `alembic init`).
 
-The database URL comes from the app config (DATABASE_URL in .env); the target metadata is
-portal.database.Base.metadata with every model registered. Run through manage.py:
+The database URL comes from the app config (DATABASE_URL in backend/.env) — alembic.ini deliberately
+has no sqlalchemy.url. The target metadata is portal.database.Base.metadata with every model registered.
+Use manage.py (see migrations/README.md):
 
-    python manage.py db upgrade                  # create / update the schema
-    python manage.py db migrate -m "message"     # autogenerate a new revision
+    python manage.py db upgrade                  # create / update the schema (run after every git pull)
+    python manage.py db migrate -m "message"     # autogenerate a revision after YOU changed a model
 """
 
 import logging
@@ -23,9 +24,13 @@ import portal.models  # noqa: E402,F401  (register every table)
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # Keep the app's loggers working when migrations run inside the API process (AUTO_MIGRATE).
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 logger = logging.getLogger('alembic.env')
 
+if not app_config.get('SQLALCHEMY_DATABASE_URI'):
+    raise SystemExit('DATABASE_URL is not set. Create backend/.env first:  python manage.py init-env  '
+                     '(then set the MySQL password in DATABASE_URL).')
 config.set_main_option('sqlalchemy.url', app_config['SQLALCHEMY_DATABASE_URI'].replace('%', '%%'))
 target_metadata = Base.metadata
 

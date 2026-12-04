@@ -10,24 +10,89 @@ registered address → choose bank → last 4 digits → OTP → credit card lin
 
 ## Run locally
 
-```bash
-# backend (http://127.0.0.1:5050, Swagger UI at /v1/doc, OpenAPI at /v1/openapi.json)
-cd backend
-python -m venv venv && venv\Scripts\activate
-pip install -r requirements.txt
-copy .env.example .env            # then fill in the secrets (see comments in the file)
-python manage.py db upgrade       # creates / updates the tables in the Money database (+ master data)
-python app.py                    # uvicorn with auto-reload in DEV (or: uvicorn app:app --port 5050)
-python manage.py set-password --email you@example.com   # accounts created before password login
-python manage.py seed-demo        # DEV only: demo cards / loans / payments for the latest user
+### Requirements
 
-# frontend (http://localhost:3000, proxies /v1 to the backend)
-cd frontend
-npm install
-npm run dev
+| | Version |
+| --- | --- |
+| Python | 3.11 or newer (3.13 recommended) |
+| Node.js | 20.19 or newer (LTS) — includes npm |
+| MySQL | 8.x, running locally (the database itself is created for you) |
+| Git | any recent version |
+
+### First time (after `git clone`) — and after every `git pull`
+
+One command does everything and is safe to run any number of times:
+
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+```
+```bash
+# macOS / Linux / Git Bash
+./setup.sh
 ```
 
+It creates `backend/venv` and installs the Python packages, creates `backend/.env` (secrets are generated and
+your MySQL password is asked once), creates the MySQL database if it does not exist, applies all migrations,
+syncs master data, installs the frontend packages and finishes with a health check. Then start the app in two
+terminals:
+
+```bash
+cd backend  && venv\Scripts\python app.py   # API http://127.0.0.1:5050 · Swagger /v1/doc   (macOS/Linux: venv/bin/python)
+cd frontend && npm run dev                  # app http://localhost:3000 (proxies /v1 to the API)
+```
+
+### After `git pull`
+
+Pulls can bring new Python / npm packages, new database migrations and new settings. Either run the setup
+script again (recommended), or:
+
+```bash
+cd backend
+venv\Scripts\pip install -r requirements.txt    # new / changed Python packages
+venv\Scripts\python manage.py init-env          # adds new settings to .env — never changes your values
+venv\Scripts\python manage.py db upgrade        # applies new migrations
+cd ../frontend && npm install                   # new / changed npm packages
+```
+
+In development the API also applies pending migrations by itself when it starts (`AUTO_MIGRATE`, on except in
+PROD), so a restart after a pull is enough for schema changes. Not sure what is missing? Run
+`python manage.py doctor` (in `backend`, with the venv) — it checks Python, packages, `.env`, the database,
+migrations and the frontend, and prints the exact command for anything wrong.
+
+### Manual setup (what the script does)
+
+```bash
+cd backend
+python -m venv venv
+venv\Scripts\pip install -r requirements.txt
+venv\Scripts\python manage.py init-env            # backend/.env with generated secrets (asks the MySQL password)
+venv\Scripts\python manage.py db upgrade          # creates the database + tables + master data
+venv\Scripts\python app.py
+cd ../frontend && npm install && npm run dev
+```
+
+Useful extras: `python manage.py set-password --email you@example.com` (set a customer password),
+`python manage.py seed-demo` (DEV only: demo cards / loans / payments). Database rules — **never run
+`alembic init` or create an "initial migration"** — are in [backend/migrations/README.md](backend/migrations/README.md).
+
 Tests: `cd backend && venv\Scripts\python -m pytest` · `cd frontend && npm test` · `npm run build`
+
+### Troubleshooting
+
+| Error | Cause → fix |
+| --- | --- |
+| `Unknown column 'users.…'` / `Table '….…' doesn't exist` / 500 errors right after a pull | Database behind the code → `python manage.py db upgrade` (or restart the API in development) |
+| `KeyError: 'url'` when running `alembic …` | `migrations/env.py` was replaced (e.g. by `alembic init`) → see [backend/migrations/README.md](backend/migrations/README.md#recovering); always use `python manage.py db …` |
+| `Unknown database 'Money'` | Old code; now created automatically → `python manage.py db upgrade` |
+| `Missing/unsafe configuration: …` | Secrets not set → `python manage.py init-env` |
+| `backend/.env not found` | `python manage.py init-env` (or the setup script) |
+| `Access denied for user 'root'` | Wrong MySQL password in `DATABASE_URL` in `backend/.env` |
+| `Can't connect to MySQL server` | Start the MySQL service |
+| `ModuleNotFoundError: No module named '…'` | `pip install -r requirements.txt` inside the venv (activate it, or use `venv\Scripts\python`) |
+| `ERR_MODULE_NOT_FOUND` / Vite fails to start after a pull | `cd frontend && npm install` |
+| `[Errno 10048]` / address already in use | Another API is already running on port 5050 — stop it, or `set PORT=5051` |
+| Setup script: "running scripts is disabled on this system" | Run it as `powershell -ExecutionPolicy Bypass -File .\setup.ps1` |
 
 ## Card providers (master data)
 

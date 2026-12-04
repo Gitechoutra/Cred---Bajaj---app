@@ -26,6 +26,10 @@ class BaseConfig:
 
     # ── Database ───────────────────────────────────────────────────────────
     SQLALCHEMY_DATABASE_URI = os.getenv('DATABASE_URL', '')
+    # Apply pending migrations when the API starts (so `git pull` + restart just works). Default: on,
+    # except in PROD, where the deploy step runs `python manage.py db upgrade` explicitly.
+    AUTO_MIGRATE = os.getenv('AUTO_MIGRATE', 'false' if os.getenv('APP_ENV', 'DEV').upper() == 'PROD' else 'true')\
+        .strip().lower() in ('1', 'true', 'yes', 'on')
     SQLALCHEMY_ECHO = False
     SQLALCHEMY_ENGINE_OPTIONS = {'pool_pre_ping': True, 'pool_recycle': 1800}
 
@@ -236,9 +240,9 @@ def load_config(name=None):
 def validate_config(c):
     """Fail fast on missing or unsafe secrets instead of running insecurely."""
     problems = []
-    if not c.get('SECRET_KEY'):
+    if not c.get('SECRET_KEY') or str(c.get('SECRET_KEY')).startswith('change-me'):
         problems.append('APP_SECRET_KEY')
-    if len(c.get('JWT_SECRET_KEY') or '') < 32:
+    if len(c.get('JWT_SECRET_KEY') or '') < 32 or str(c.get('JWT_SECRET_KEY')).startswith('change-me'):
         problems.append('JWT_SECRET_KEY (min 32 chars)')
     if len(c.get('MPIN_PEPPER') or '') < 32:
         problems.append('MPIN_PEPPER (min 32 chars)')

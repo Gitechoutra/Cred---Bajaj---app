@@ -1,7 +1,9 @@
 """
 Management commands (replace the old `flask ...` CLI).
 
-    python manage.py db upgrade                  # create / update the schema (Alembic)
+    python manage.py init-env                    # create / complete backend/.env (secrets generated)
+    python manage.py doctor                      # check Python, packages, .env, database, migrations, frontend
+    python manage.py db upgrade                  # create the database if needed and update the schema (Alembic)
     python manage.py db migrate -m "message"     # autogenerate a migration from the models
     python manage.py db current                  # show the applied revision
     python manage.py seed                        # sync the card / loan provider master data
@@ -18,9 +20,15 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def _init():
+    if not os.path.exists(os.path.join(BASE_DIR, '.env')) and not os.getenv('DATABASE_URL'):
+        raise click.ClickException('backend/.env not found. Create it with:  python manage.py init-env')
     from portal import db
     from portal.settings import config, validate_config
-    validate_config(config)
+    try:
+        validate_config(config)
+    except RuntimeError as e:
+        raise click.ClickException(f'{e}\nFix backend/.env - missing secrets can be generated with:  '
+                                   'python manage.py init-env')
     db.init_engine(config)
     return db, config
 
@@ -45,27 +53,39 @@ def db_group():
 @db_group.command('upgrade')
 @click.argument('revision', default='head')
 def db_upgrade(revision):
-    """Bring the schema up to REVISION (default: head).
+    """Create the database if needed and bring the schema up to REVISION (default: latest).
+    Safe to run any time — run it after every `git pull`."""
+    db, config = _init()
+    from portal.migrate import upgrade_database
+    try:
+        upgrade_database(revision, log=click.echo)
+    except RuntimeError as e:
+        raise click.ClickException(str(e))
+    except Exception as e:                                     # noqa: BLE001
+        raise click.ClickException(_db_error(e, config))
 
-    The migrations in migrations/versions start from an existing base schema, so an empty
-    database is created from the models and stamped at head instead of replaying them."""
+
+@db_group.command('stamp-head')
+def db_stamp_head():
+    """Mark an existing, fully up-to-date database as being at the latest revision (no changes made).
+    Only for a database whose tables were created by this code at its latest version."""
     from alembic import command
-    from sqlalchemy import inspect
+    _init()
+    from portal.migrate import alembic_config
+    command.stamp(alembic_config(), 'head')
+    click.echo('Database marked as being at the latest revision.')
 
-    db, _ = _init()
-    cfg = _alembic_config()
-    tables = set(inspect(db.engine).get_table_names()) - {'alembic_version'}
-    if not tables:
-        db.create_all()
-        command.stamp(cfg, 'head')
-        click.echo(f'Empty database: created {len(db.Base.metadata.tables)} tables and stamped head.')
-    else:
-        command.upgrade(cfg, revision)
-        click.echo('Schema is up to date.')
-    from portal.seeders import run_all_seeders
-    run_all_seeders()
-    db.session.remove()
-    click.echo('Master data synced (card / loan providers).')
+
+def _db_error(e, config):
+    """A database error explained in one line."""
+    from sqlalchemy.engine import make_url
+    msg = str(getattr(e, 'orig', e))
+    url = make_url(config['SQLALCHEMY_DATABASE_URI'])
+    if 'Access denied' in msg:
+        return f"MySQL refused the login for user '{url.username}'. Check the password in DATABASE_URL (backend/.env)."
+    if "Can't connect" in msg or 'Connection refused' in msg or '2003' in msg:
+        return f'Cannot reach MySQL at {url.host}:{url.port or 3306}. Is the MySQL server running?'
+    return f'{e.__class__.__name__}: {msg[:400]}'
 
 
 @db_group.command('migrate')
@@ -74,6 +94,10 @@ def db_migrate(message):
     """Autogenerate a new revision from model changes."""
     from alembic import command
     _init()
+    from portal.migrate import schema_status
+    if schema_status()['pending']:
+        raise click.ClickException('Your database is behind the code. Run "python manage.py db upgrade" first, '
+                                   'then generate the new migration.')
     command.revision(_alembic_config(), message=message, autogenerate=True)
 
 
@@ -176,7 +200,7 @@ def send_test_email(to_email):
     # 2) Send the real sign-up email (same code path as registration).
     result = send_signup_code_email(to_email, '482913', 'Test')
     if not result.get('success'):
-        raise click.ClickException('Login worked but sending failed — check SMTP_FROM_EMAIL is an address this '
+        raise click.ClickException('Login worked but sending failed - check SMTP_FROM_EMAIL is an address this '
                                    'account may send from (for Gmail: the same Gmail address).')
     click.echo(f'Sent a sample verification email (code 482913) to {to_email}. Check the inbox and the spam folder.')
 
@@ -192,6 +216,44 @@ def send_reminders(dry_run, on_date):
     stats = run_reminders(date.fromisoformat(on_date) if on_date else None, dry_run=dry_run)
     db.session.remove()
     click.echo(f"{'Would send' if dry_run else 'Sent'}: {stats}")
+
+
+@db_group.command('merge-heads')
+@click.option('-m', '--message', default='merge parallel migrations', help='Revision message.')
+def db_merge_heads(message):
+    """When two people added migrations in parallel (several heads), create the merge migration."""
+    from alembic import command
+    from alembic.script import ScriptDirectory
+    from portal.migrate import alembic_config
+    cfg = alembic_config()
+    heads = ScriptDirectory.from_config(cfg).get_heads()
+    if len(heads) < 2:
+        click.echo('Only one head - nothing to merge.')
+        return
+    command.merge(cfg, 'heads', message=message)
+    click.echo(f"Merged {', '.join(heads)}. Commit the new file in migrations/versions, then run: python manage.py db upgrade")
+
+
+@cli.command('init-env')
+@click.option('--mysql-password', default=None, envvar='KREDO_MYSQL_PASSWORD',
+              help='MySQL password for DATABASE_URL (or env KREDO_MYSQL_PASSWORD; asked if needed).')
+def init_env(mysql_password):
+    """Create backend/.env from .env.example — or complete an existing one after a git pull.
+    Generates the secrets, adds settings that newer versions introduced, never changes values you set."""
+    import sys
+    from devtools import init_env as run
+    ask = (lambda: click.prompt('MySQL password for DATABASE_URL (leave empty to set it later)', default='',
+                                hide_input=True, show_default=False)) if sys.stdin.isatty() else None
+    changes = run(mysql_password, echo=click.echo, prompt=ask)
+    click.echo('\n'.join(f'  * {c}' for c in changes) if changes else 'backend/.env is already complete.')
+
+
+@cli.command('doctor')
+def doctor():
+    """Check everything needed to run Kredo (Python, packages, .env, database, migrations, frontend)."""
+    from devtools import doctor as run
+    if run(echo=click.echo):
+        raise SystemExit(1)
 
 
 @cli.command('seed-demo')

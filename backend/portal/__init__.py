@@ -52,17 +52,34 @@ def _init_logger(cfg):
 
 
 def bootstrap_database(cfg, logger):
-    """Schema is owned by Alembic (`python manage.py db upgrade`). AUTO_CREATE_TABLES=true is a
-    development shortcut that creates missing tables only — it never alters or drops anything.
-    Then the master data (card / loan providers) is synced from the seeders."""
+    """Schema is owned by Alembic. With AUTO_MIGRATE (default on outside PROD) the API applies any
+    pending migrations itself at start-up — so a `git pull` that brings new migrations just works.
+    Otherwise (PROD: the Docker entrypoint runs `python manage.py db upgrade` before Uvicorn) a
+    database that is behind the code is reported loudly instead of failing later on missing columns.
+    Then the master data (card / loan providers, bill catalogue, staff accounts) is synced."""
     from sqlalchemy import inspect
 
+    from portal.migrate import schema_status, upgrade_database
+
     try:
+        if cfg.get('AUTO_MIGRATE'):
+            try:
+                upgrade_database(log=logger.info)
+                return
+            except Exception as e:                       # e.g. MySQL down / wrong password
+                logger.error(f'Automatic database migration failed: {e.__class__.__name__}: {str(e)[:300]}  '
+                             '— fix it and run:  python manage.py db upgrade')
+                return
         if os.getenv('AUTO_CREATE_TABLES', 'false').lower() == 'true' and cfg['APP_ENV'] != 'PROD':
             db.create_all()
         if not inspect(db.engine).has_table('card_providers'):
             logger.warning('Tables not found — run:  python manage.py db upgrade')
             return
+        st = schema_status()
+        if st['pending']:
+            logger.error('DATABASE SCHEMA IS OUT OF DATE (database at %s, code expects %s). Requests that use new '
+                         'tables or columns will fail. Run:  python manage.py db upgrade',
+                         ', '.join(st['current']) or 'none', ', '.join(st['head']))
         from portal.seeders import run_all_seeders
         try:
             run_all_seeders()
