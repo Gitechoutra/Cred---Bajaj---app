@@ -82,6 +82,8 @@ export const router = createBrowserRouter([
       { path: "bill-pay/return", lazy: app("BillReturnPage", "BillPay") },             // Cashfree return_url (bills)
       { path: "bill-pay/payments/:paymentId", lazy: app("BillPaymentPage", "BillPay") },
       { path: "bill-pay/:category", lazy: app("BillCategoryPage", "BillForm") },
+      { path: "help", lazy: app("HelpPage", "HelpPage") },                              // Help & support
+      { path: "help/:ticketId", lazy: app("TicketPage", "HelpPage") },
       { path: "history", lazy: app("HistoryPage", "HistoryPage") },
       { path: "settings", lazy: app("SettingsPage", "SettingsPage") },
       { path: "profile", element: <Navigate to="/dashboard/settings" replace /> },

@@ -18,6 +18,7 @@ from portal.schemas import RequestBody, _f, body_dict
 
 from . import logger
 from .common import customer_counts, customer_detail, customer_page, customer_row, find_customer, int_arg, payment_stats
+from .desk_routes import add_desk_routes
 
 router = APIRouter(prefix='/admin', tags=['admin portal'], dependencies=[Depends(staff_required(UserRole.ADMIN))])
 
@@ -97,3 +98,19 @@ def audit_logs(request: Request):
         'actor_email': emails.get(x.user_id, (None, None))[0], 'actor_role': emails.get(x.user_id, (None, None))[1],
         'ip_address': x.ip_address, 'details': x.details, 'created_on': iso(x.created_on),
     } for x in items], 'page': page, 'pages': pages, 'total': total})
+
+
+@router.get('/payments/overview', summary='Payments overview',
+            description='EMI and bill payment totals (last 7 days and all time), payment issues and open tickets.')
+def payments_overview():
+    from datetime import timedelta
+    from portal.helpers.support import bill_payment_stats, payment_issues, ticket_counts
+    from portal.models.base import utcnow
+    week = utcnow() - timedelta(days=7)
+    issues = payment_issues()
+    return ok({'emi': {'last_7_days': payment_stats(since=week), 'all_time': payment_stats()},
+               'bills': {'last_7_days': bill_payment_stats(since=week), 'all_time': bill_payment_stats()},
+               'issues': issues['counts'], 'tickets': ticket_counts()})
+
+
+add_desk_routes(router, UserRole.ADMIN)

@@ -29,6 +29,9 @@ from portal.helpers.email import email_configured, send_email, send_password_res
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.validators import PASSWORD_MAX, Validator, validate_email, validate_password
 from portal.models.bill_pay import BillPayments, SavedBillers
+from portal.models.card_bills import CardBills
+from portal.models.reminders import ReminderLogs
+from portal.models.support import SupportTickets
 from portal.models.tracked_loans import TrackedLoanPayments, TrackedLoans
 from portal.models.base import new_public_id, utcnow
 from portal.models.card_link_attempts import CardLinkAttempts
@@ -318,6 +321,11 @@ def erase_customer(user):
     BillPayments.query.filter(BillPayments.user_id == uid).update(
         {'saved_biller_id': None, 'details_encrypted': None}, synchronize_session=False)
     SavedBillers.query.filter(SavedBillers.user_id == uid).delete(synchronize_session=False)
+    # Card bills, reminder history and support conversations are personal data: erase them.
+    for model in (CardBills, ReminderLogs):
+        model.query.filter(model.user_id == uid).delete(synchronize_session=False)
+    for t in SupportTickets.query.filter_by(user_id=uid).all():
+        db.session.delete(t)                              # cascades to its messages
     for loan in LoanAccounts.query.filter_by(user_id=uid):
         loan.status, loan.customer_ref_encrypted = LoanLinkStatus.UNLINKED, None
     revoke_all_sessions(uid, 'ACCOUNT_DELETED')

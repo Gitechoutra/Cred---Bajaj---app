@@ -5,6 +5,7 @@ import { fmtDateTime, fmtINR, titleCase } from "../utils/format";
 import { Segmented } from "../pages/app/Segmented";
 import { useStaff } from "./StaffAuth";
 import { CustomerDialog, CustomerSearch, Stat, StatusBadge, useStaffQuery } from "./StaffShared";
+import { PaymentIssues, TicketsPanel } from "./StaffDesk";
 
 function Overview({ onOpen }) {
   const { loading, data, error } = useStaffQuery("/admin/overview");
@@ -43,6 +44,31 @@ function Overview({ onOpen }) {
           </ul>
         )}
       </Card>
+    </div>
+  );
+}
+
+/** EMI and bill payment totals, issues and the ticket queue at a glance. */
+function PaymentsOverview() {
+  const { loading, data, error } = useStaffQuery("/admin/payments/overview");
+  if (error) return <Banner tone="error">{error}</Banner>;
+  if (loading && !data) return <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>;
+  const e = data.emi.last_7_days, b = data.bills.last_7_days;
+  return (
+    <div className="space-y-4">
+      <h2 className="text-sm font-bold text-muted uppercase tracking-wider">Last 7 days</h2>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Stat label="EMI payments" value={e.success.count} hint={`${fmtINR(e.success.total)} collected · ${e.failed.count} failed`} />
+        <Stat label="Bills paid" value={b.paid.count} hint={`${fmtINR(b.paid.total)} · ${b.failed.count} failed`} />
+        <Stat label="Stuck payments" value={data.issues.stuck} tone={data.issues.stuck ? "warning" : undefined} hint="In progress over 30 minutes" />
+        <Stat label="Tickets needing a reply" value={data.tickets.needs_reply} tone={data.tickets.needs_reply ? "danger" : undefined}
+          hint={`${data.tickets.waiting_on_customer} waiting on customers`} />
+      </div>
+      {data.issues.refund_failed > 0 && (
+        <Banner tone="error" title={`${data.issues.refund_failed} refund${data.issues.refund_failed === 1 ? "" : "s"} could not be created`}>
+          Refund these manually in the Cashfree dashboard — see Refunds below.
+        </Banner>
+      )}
     </div>
   );
 }
@@ -142,11 +168,14 @@ export function AdminDashboard() {
           <p className="text-muted mt-1">Signed in as {user.full_name}. Manage customers and review account activity.</p>
         </div>
         <Segmented id="admin" label="Admin sections" value={tab} onChange={setTab} tabs={[
-          { key: "overview", label: "Overview" }, { key: "customers", label: "Customers" }, { key: "audit", label: "Audit log" },
+          { key: "overview", label: "Overview" }, { key: "payments", label: "Payments" }, { key: "tickets", label: "Tickets" },
+          { key: "customers", label: "Customers" }, { key: "audit", label: "Audit log" },
         ]} />
       </div>
       <div key={version}>
         {tab === "overview" && <Overview onOpen={setOpen} />}
+        {tab === "payments" && <><PaymentsOverview /><div className="mt-6"><PaymentIssues onOpenCustomer={setOpen} /></div></>}
+        {tab === "tickets" && <TicketsPanel onOpenCustomer={setOpen} />}
         {tab === "customers" && <CustomerSearch onOpen={setOpen} />}
         {tab === "audit" && <AuditLog />}
       </div>

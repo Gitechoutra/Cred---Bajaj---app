@@ -5,6 +5,7 @@ import { Logo, LogoMark } from "../components/Logo";
 import { Badge, Banner, Button, Card, EmptyState, ModalShell, Skeleton } from "../components/ui";
 import { fmtDateTime, fmtINR, PAYMENT_STATUS } from "../utils/format";
 import { useStaff } from "./StaffAuth";
+import { StaffPaymentRow, TICKET_STATUS } from "./StaffDesk";
 
 /** Route guard + chrome for a staff portal. */
 export function StaffLayout() {
@@ -170,7 +171,7 @@ export function CustomerDialog({ userId, onClose, actions }) {
             {u.biometric_enabled && <Badge tone="neutral">Biometrics</Badge>}
           </div>
           <div>
-            <Row k="Mobile" v={u.mobile_number || "—"} />
+            <Row k="Mobile" v={u.mobile_number ? `${u.mobile_number} · ${u.mobile_verified ? "verified" : "not verified"}` : "—"} />
             <Row k="Email verified" v={u.email_verified ? "Yes" : "No"} />
             <Row k="Onboarding" v={u.onboarding.complete ? "Complete" : `Next: ${u.onboarding.next_step}`} />
             <Row k="Joined" v={fmtDateTime(u.created_on)} />
@@ -203,6 +204,30 @@ export function CustomerDialog({ userId, onClose, actions }) {
                       {p.failure_reason && <span className="block text-xs text-danger-fg">{p.failure_reason}</span>}
                     </span>
                     <PaymentBadge status={p.status} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-fg mb-2">Recent bill payments</h3>
+            {u.recent_bill_payments.length === 0 ? <p className="text-sm text-muted">No bill payments yet.</p> : (
+              <ul className="rounded-xl border border-line overflow-hidden">
+                {u.recent_bill_payments.map((p) => <StaffPaymentRow key={p.payment_id} p={{ ...p, kind: "BILL" }} />)}
+              </ul>
+            )}
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-fg mb-2">Support tickets</h3>
+            {u.tickets.length === 0 ? <p className="text-sm text-muted">No support requests.</p> : (
+              <ul className="space-y-2">
+                {u.tickets.map((t) => (
+                  <li key={t.id} className="rounded-xl border border-line px-3.5 py-2.5 text-sm flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-fg truncate">{t.subject}</span>
+                      <span className="block text-xs text-muted">{t.reference} · {fmtDateTime(t.last_message_at)}</span>
+                    </span>
+                    <Badge tone={TICKET_STATUS[t.status].tone}>{TICKET_STATUS[t.status].label}</Badge>
                   </li>
                 ))}
               </ul>

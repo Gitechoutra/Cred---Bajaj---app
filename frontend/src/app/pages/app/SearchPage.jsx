@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
-  Bell, CreditCard, Fingerprint, History, KeyRound, Landmark, Plus, ReceiptText, ScanLine, Search, Smartphone, UserRound, X,
+  Bell, LifeBuoy, CreditCard, Fingerprint, History, KeyRound, Landmark, Plus, ReceiptText, ScanLine, Search, Smartphone, UserRound, X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { BankLogo } from "../../components/BankLogo";
@@ -26,7 +26,8 @@ const ACTIONS = [
   { label: "Change MPIN", keywords: "mpin pin security password change", to: "/dashboard/settings#security", icon: KeyRound },
   { label: "Biometric unlock", keywords: "biometrics fingerprint face id security", to: "/dashboard/settings#security", icon: Fingerprint },
   { label: "Signed-in devices", keywords: "devices sessions sign out logout security", to: "/dashboard/settings#security", icon: Smartphone },
-  { label: "Notifications", keywords: "notifications alerts email", to: "/dashboard/settings#notifications", icon: Bell },
+  { label: "Notifications", keywords: "notifications alerts email reminders due", to: "/dashboard/settings#notifications", icon: Bell },
+  { label: "Help & support", keywords: "help support contact complaint issue ticket problem refund", to: "/dashboard/help", icon: LifeBuoy },
 ];
 
 const matches = (text, q) => q.split(/\s+/).every((t) => text.toLowerCase().includes(t));

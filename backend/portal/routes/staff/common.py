@@ -73,6 +73,13 @@ def customer_detail(u):
                                          UserSessions.status == SessionStatus.ACTIVE,
                                          UserSessions.expires_at > utcnow()).count()
     loans = LoanAccounts.query.filter_by(user_id=u.user_id, status=LoanLinkStatus.VERIFIED).count()
+    from portal.helpers.support import serialize_ticket
+    from portal.models.bill_pay import BillPayments
+    from portal.models.support import SupportTickets
+    from portal.routes.bills.routes import serialize_payment as bill_row
+    bills = (BillPayments.query.filter(BillPayments.user_id == u.user_id, BillPayments.status != PaymentStatus.CANCELLED)
+             .order_by(BillPayments.created_at.desc()).limit(10).all())
+    tickets = SupportTickets.query.filter_by(user_id=u.user_id).order_by(SupportTickets.last_message_at.desc()).limit(10).all()
     return {
         **customer_row(u),
         'has_mpin': bool(u.mpin_hash),
@@ -82,6 +89,9 @@ def customer_detail(u):
         'loans_linked': loans,
         'active_sessions': sessions,
         'recent_payments': [serialize_payment(p) for p in payments],
+        'recent_bill_payments': [bill_row(p) for p in bills],
+        'tickets': [serialize_ticket(t, for_staff=True) for t in tickets],
+        'mobile_verified': u.mobile_verified_at is not None,
     }
 
 

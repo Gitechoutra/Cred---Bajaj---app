@@ -97,7 +97,7 @@ export function LoanDetailPage() {
       <PageHeader back={{ to: "/dashboard/loans", label: "Loans" }} title={loan ? loan.product_name || "Loan" : "Loan"}
         text={loan ? `${loan.provider_name} · ${loan.masked_number}` : ""} />
       {loan === undefined ? <Skeleton className="h-96 !rounded-[26px]" /> : (
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
           <LoanCard loan={loan} onPay={openPay} paymentsReady={!!payCfg?.configured} onUpdated={setLoan} />
           <Card className="p-5 sm:p-6">
             <h2 className="text-lg font-bold text-fg mb-2">Loan details</h2>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { animate, motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, CalendarClock, ChevronRight, CreditCard, Landmark, ReceiptText } from "lucide-react";
-import { daysUntil, fmtDate } from "../../utils/format";
+import { daysUntil, fmtDate, fmtINR } from "../../utils/format";
 import { emiStatus, repaymentProgress } from "../../utils/loans";
 import { loanHref, loanName } from "../../utils/tracked";
 import { TrackLoanForm } from "./TrackedLoans";
@@ -77,6 +77,9 @@ export function BillsTile({ pending }) {
 export function CardsTile({ cards }) {
   const primary = cards?.find((c) => c.is_primary) || cards?.[0];
   const stack = (cards || []).slice(0, 3);
+  // The most urgent unpaid card bill, if any.
+  const due = (cards || []).filter((c) => c.bill && c.bill.status !== "PAID")
+    .sort((a, b) => a.bill.due_date.localeCompare(b.bill.due_date))[0];
   return (
     <motion.div variants={item} whileHover="hover" initial="rest" animate="rest" className="h-full">
       <motion.div variants={{ rest: { y: 0 }, hover: { y: -3 } }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="h-full">
@@ -107,9 +110,16 @@ export function CardsTile({ cards }) {
                   <span className="text-[28px] leading-none font-extrabold tabular tracking-tight text-fg"><CountUp value={cards.length} /></span>
                   <span className="text-sm text-muted">{cards.length === 1 ? "card linked" : "cards linked"}</span>
                 </p>
-                <p className="text-xs text-muted mt-1 truncate">
-                  {primary ? `Primary · ${primary.provider.short_name} ${primary.masked_number}` : "Link a card to pay EMIs"}
-                </p>
+                {due ? (
+                  <p className={`text-xs mt-1 truncate font-semibold ${due.bill.days_left < 0 ? "text-danger-fg" : due.bill.days_left <= 5 ? "text-warning-fg" : "text-muted"}`}>
+                    {fmtINR(due.bill.remaining, { decimals: 0 })} due · {due.provider.short_name} · {
+                      due.bill.days_left < 0 ? "overdue" : due.bill.days_left === 0 ? "today" : `in ${due.bill.days_left}d`}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted mt-1 truncate">
+                    {primary ? `Primary · ${primary.provider.short_name} ${primary.masked_number}` : "Link a card to track its bills"}
+                  </p>
+                )}
               </>
             )}
           </div>

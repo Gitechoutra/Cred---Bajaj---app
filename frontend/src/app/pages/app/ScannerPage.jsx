@@ -124,7 +124,7 @@ export function ScannerPage() {
   return (
     <>
       <PageHeader title="Scanner" text="Scan a UPI QR code on a bill or at a shop to pay from your UPI app." />
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
         <Card className="p-4 sm:p-6">
           <AnimatePresence mode="wait">
             {!result ? (

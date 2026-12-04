@@ -293,7 +293,19 @@ function NotificationsSection() {
           busy={busy === "payment_alerts"} onChange={() => toggle("payment_alerts")} />
         <ToggleRow label="Sign-in alerts" text="When someone signs in to your account." checked={!!prefs.login_alerts}
           busy={busy === "login_alerts"} onChange={() => toggle("login_alerts")} />
+        <ToggleRow label="Due-date reminders" text="An email 5 days and 1 day before a due date, on the day, and if it's missed."
+          checked={!!prefs.reminders_enabled} busy={busy === "reminders_enabled"} onChange={() => toggle("reminders_enabled")} />
       </ul>
+      {prefs.reminders_enabled && (
+        <ul className="divide-y divide-line ml-4 pl-4 border-l-2 border-line">
+          <ToggleRow label="Credit card bills" text="Bills you've added on the Cards page." checked={!!prefs.remind_cards}
+            busy={busy === "remind_cards"} onChange={() => toggle("remind_cards")} />
+          <ToggleRow label="Saved bills" text="Electricity, mobile, rent, subscriptions and other saved billers." checked={!!prefs.remind_bills}
+            busy={busy === "remind_bills"} onChange={() => toggle("remind_bills")} />
+          <ToggleRow label="Loan EMIs" text="Loans and EMIs you track or have linked." checked={!!prefs.remind_loans}
+            busy={busy === "remind_loans"} onChange={() => toggle("remind_loans")} />
+        </ul>
+      )}
     </Section>
   );
 }
