@@ -62,9 +62,10 @@ def _smtp_send(msg):
         return False
 
 
-def send_email(to_email, subject, body):
-    """Plain-text email via the configured provider. Returns True when sent (or written to the
-    console in development). Never raises — notifications must not break the request."""
+def send_email(to_email, subject, body, html=None):
+    """Plain-text email (plus an optional HTML version) via the configured provider. Returns True
+    when sent (or written to the console in development). Never raises — notifications must not
+    break the request."""
     c = config
     if not to_email or not email_configured():
         return False
@@ -73,6 +74,8 @@ def send_email(to_email, subject, body):
         return True
     msg = _message(to_email, subject)
     msg.set_content(body)
+    if html:
+        msg.add_alternative(html, subtype='html')
     return _smtp_send(msg)
 
 

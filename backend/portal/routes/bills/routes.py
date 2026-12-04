@@ -50,6 +50,7 @@ from portal.helpers.bill_catalogue import CATEGORIES, CATEGORY_BY_CODE, GROUPS
 from portal.helpers.bill_forms import (
     account_of, clean, next_cycle, next_due_from_day, parse_amount, validate_details,
 )
+from portal.helpers.card_bills import apply_payment, open_bill, remaining
 from portal.helpers.emi import today_ist
 from portal.helpers.encryption import blind_index, decrypt, encrypt
 from portal.helpers.onboarding import STEPS
@@ -300,6 +301,8 @@ def fetch_bill(payload: Optional[BillFetchIn] = None, auth: Auth = Depends(auth_
         except BillProviderError as e:
             return _provider_error(e)
         acct_hash, label = _hash(cat, biller, details)
+        if cat['code'] == 'CREDIT_CARD':
+            _sync_card_bill(auth.user.user_id, biller.code, details.get('card_last4'), bill)
         token = _sign({'u': auth.user.public_id, 'c': cat['code'], 'b': biller.code, 'h': acct_hash,
                        'a': str(bill.amount), 'r': bill.bill_ref, 'p': bill.partial_allowed,
                        'm': str(bill.min_amount) if bill.min_amount is not None else None,
@@ -729,8 +732,43 @@ def _apply_result(txn, result):
         txn.fulfilled_at = utcnow()
         if txn.saved_biller:
             _advance(txn.saved_biller)
+        if txn.category_code == 'CREDIT_CARD':
+            details = json.loads(decrypt(txn.details_encrypted) or '{}') if txn.details_encrypted else {}
+            card = _linked_card(txn.user_id, txn.biller_code, details.get('card_last4'))
+            bill = open_bill(card) if card else None
+            if bill is not None:
+                apply_payment(bill, min(Decimal(txn.amount), remaining(bill)))
     elif result.status == 'FAILED' and txn.refund_status == RefundStatus.NONE:
         _refund(txn)
+
+
+def _linked_card(user_id, biller_code, last4):
+    """The customer's linked card for a credit-card biller (CREDIT_CARD:<issuer code>) and last 4 digits."""
+    from portal.models.card_providers import CardProviders
+    from portal.models.linked_cards import LinkedCards, LinkedCardStatus
+    code = str(biller_code or '').split(':', 1)[-1]
+    if not (code and last4):
+        return None
+    return (LinkedCards.query.join(CardProviders, LinkedCards.provider_id == CardProviders.provider_id)
+            .filter(LinkedCards.user_id == user_id, LinkedCards.last4 == last4, CardProviders.code == code,
+                    LinkedCards.status == LinkedCardStatus.LINKED).first())
+
+
+def _sync_card_bill(user_id, biller_code, last4, fetched):
+    """A fetched credit-card bill updates the matching linked card's open bill (source BBPS)."""
+    from portal.models.card_bills import CardBills
+    card = _linked_card(user_id, biller_code, last4)
+    if card is None or fetched.due_date is None:
+        return
+    b = open_bill(card)
+    if b is None:
+        b = CardBills(user_id=user_id, linked_card_id=card.card_id, paid_amount=0)
+        db.session.add(b)
+    b.due_date, b.total_due, b.source = fetched.due_date, fetched.amount, 'BBPS'
+    b.minimum_due = min(fetched.min_amount, fetched.amount) if fetched.min_amount is not None else Decimal('0')
+    if fetched.bill_date:
+        b.statement_date = fetched.bill_date
+    db.session.commit()
 
 
 def fulfil(txn):

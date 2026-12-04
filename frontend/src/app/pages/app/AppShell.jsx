@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ArrowLeft, ChevronDown, History, Home, LogOut, Monitor, Moon, ScanLine, Search, Settings, ShieldAlert,
+  ArrowLeft, ChevronDown, History, Home, LifeBuoy, LogOut, Monitor, Moon, ScanLine, Search, Settings, ShieldAlert,
   ShieldCheck, Sun, UserRound,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -184,6 +184,7 @@ function AccountMenu() {
             </div>
             <div className="h-px bg-line my-1" />
             <MenuItem icon={UserRound} onClick={() => { setOpen(false); navigate("/dashboard/settings"); }}>Settings</MenuItem>
+            <MenuItem icon={LifeBuoy} onClick={() => { setOpen(false); navigate("/dashboard/help"); }}>Help & support</MenuItem>
             <div className="px-3 pt-2.5 pb-1 text-xs font-semibold text-muted">Theme</div>
             <div className="grid grid-cols-3 gap-1 px-2 pb-2" role="group" aria-label="Theme">
               {[["system", Monitor, "System"], ["light", Sun, "Light"], ["dark", Moon, "Dark"]].map(([k, Icon, l]) => (

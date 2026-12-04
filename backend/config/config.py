@@ -152,6 +152,10 @@ class BaseConfig:
     # so bill payment is unavailable (bills can still be saved and tracked).
     BILLPAY_PROVIDER = os.getenv('BILLPAY_PROVIDER', '').strip().lower()
     BILL_PAYMENT_FEE_INR = os.getenv('BILL_PAYMENT_FEE_INR', '0.00')
+    # Due-date reminder emails: a daily in-process job (portal/scheduler.py). Turn off when a cron
+    # job runs `python manage.py send-reminders` instead.
+    REMINDERS_ENABLED = os.getenv('REMINDERS_ENABLED', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
+    REMINDER_HOUR_IST = int(os.getenv('REMINDER_HOUR_IST', 9))
     MIN_EMI_PAYMENT_INR = os.getenv('MIN_EMI_PAYMENT_INR', '1.00')
     MAX_EMI_PAYMENT_INR = os.getenv('MAX_EMI_PAYMENT_INR', '500000')
     # Bills → Other Bills → Pay / Transfer: credit card → the customer's own verified bank account.
@@ -196,6 +200,7 @@ class TestingConfig(BaseConfig):
     BILL_PAYMENT_FEE_INR = '0.00'
     CARD_TRANSFER_PROVIDER = ''
     CARD_TRANSFER_FEE_PERCENT = '0'
+    REMINDERS_ENABLED = False
     DATA_ENCRYPTION_KEY = 'mW1eJ7cRk6yQx2Yp0w5S3qQyQ9pM8aV1hB4nD6fG2jA='
     # Fixed staff credentials for tests (never the developer's .env values).
     ADMIN_EMAIL = 'admin@test.local'

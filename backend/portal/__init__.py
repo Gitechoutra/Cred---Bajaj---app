@@ -127,7 +127,12 @@ def create_app(config_name=None) -> FastAPI:
     async def lifespan(app):
         if not config.get('TESTING'):
             bootstrap_database(config, logger)
+            from portal import scheduler
+            scheduler.start()                       # daily due-date reminders (REMINDERS_ENABLED)
         yield
+        if not config.get('TESTING'):
+            from portal import scheduler
+            scheduler.stop()
         if db.engine is not None:
             db.engine.dispose()
 

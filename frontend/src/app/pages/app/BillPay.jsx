@@ -163,6 +163,10 @@ export function BillPaymentPage() {
               {p.state === "PAID" ? "Pay again" : "Try again"}
             </Link>
             <Link to="/dashboard/bill-pay" className="inline-flex items-center h-11 px-4 rounded-[var(--radius-control)] border border-line-strong text-fg text-sm font-semibold hover:bg-surface-2">All bills</Link>
+            {p.state !== "PAID" && (
+              <Link to={`/dashboard/help?new=1&ref=${encodeURIComponent(p.transaction_id)}`}
+                className="inline-flex items-center h-11 px-4 rounded-[var(--radius-control)] text-accent text-sm font-semibold hover:bg-surface-2">Get help</Link>
+            )}
           </div>
         )}
       </Card>

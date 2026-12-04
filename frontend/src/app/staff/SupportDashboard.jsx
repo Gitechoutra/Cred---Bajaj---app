@@ -4,6 +4,7 @@ import { fmtDateTime, fmtINR } from "../utils/format";
 import { Segmented } from "../pages/app/Segmented";
 import { useStaff } from "./StaffAuth";
 import { CustomerDialog, CustomerSearch, PaymentBadge, Stat, useStaffQuery } from "./StaffShared";
+import { PaymentIssues, TicketsPanel } from "./StaffDesk";
 
 function Overview() {
   const { loading, data, error } = useStaffQuery("/support/overview");
@@ -51,13 +52,16 @@ export function SupportDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
           <h1 className="text-[26px] sm:text-3xl font-extrabold tracking-tight text-fg">Support desk</h1>
-          <p className="text-muted mt-1">Signed in as {user.full_name}. Look up customers to help them — read-only.</p>
+          <p className="text-muted mt-1">Signed in as {user.full_name}. Answer requests, check payment issues and look up customers.</p>
         </div>
         <Segmented id="support" label="Support sections" value={tab} onChange={setTab} tabs={[
-          { key: "overview", label: "Needs attention" }, { key: "customers", label: "Find a customer" },
+          { key: "overview", label: "Needs attention" }, { key: "tickets", label: "Tickets" },
+          { key: "issues", label: "Payment issues" }, { key: "customers", label: "Find a customer" },
         ]} />
       </div>
       {tab === "overview" && <Overview />}
+      {tab === "tickets" && <TicketsPanel onOpenCustomer={setOpen} />}
+      {tab === "issues" && <PaymentIssues onOpenCustomer={setOpen} />}
       {tab === "customers" && <CustomerSearch onOpen={setOpen} />}
       {open && <CustomerDialog userId={open} onClose={() => setOpen(null)} />}
     </>

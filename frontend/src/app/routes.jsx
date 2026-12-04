@@ -85,6 +85,8 @@ export const router = createBrowserRouter([
       { path: "bill-pay/transfers/return", lazy: app("TransferReturnPage", "OtherBills") },
       { path: "bill-pay/transfers/:transferId", lazy: app("TransferReceiptPage", "OtherBills") },
       { path: "bill-pay/:category", lazy: app("BillCategoryPage", "BillForm") },
+      { path: "help", lazy: app("HelpPage", "HelpPage") },                              // Help & support
+      { path: "help/:ticketId", lazy: app("TicketPage", "HelpPage") },
       { path: "history", lazy: app("HistoryPage", "HistoryPage") },
       { path: "settings", lazy: app("SettingsPage", "SettingsPage") },
       { path: "profile", element: <Navigate to="/dashboard/settings" replace /> },

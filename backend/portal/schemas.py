@@ -72,6 +72,10 @@ class MobileSendIn(RequestBody):
 class PreferencesIn(RequestBody):
     payment_alerts: Any = _f('Email payment alerts (true / false)', True)
     login_alerts: Any = _f('Email new sign-in alerts (true / false)', True)
+    reminders_enabled: Any = _f('Email due-date reminders (true / false)', True)
+    remind_cards: Any = _f('… for credit-card bills', True)
+    remind_bills: Any = _f('… for saved bills, rent and subscriptions', True)
+    remind_loans: Any = _f('… for loan EMIs', True)
 
 
 # ── Security ────────────────────────────────────────────────────────────────
@@ -218,3 +222,39 @@ class CardTransferIn(RequestBody):
     saved_biller_id: Any = _f('The bill this transfer is for (GET /bills/saved)')
     amount: Any = _f('Amount to credit to the bank account, in rupees', '2500.00')
     idempotency_key: Any = _f('Unique key per transfer attempt (16–64 chars)')
+
+
+# ── Card bills ──────────────────────────────────────────────────────────────
+
+class CardBillIn(RequestBody):
+    total_due: Any = _f('Total amount due on the statement', '25400.00')
+    minimum_due: Any = _f('Minimum amount due', '1270.00')
+    due_date: Any = _f('Payment due date, YYYY-MM-DD', '2026-12-20')
+    statement_date: Any = _f('Statement date, YYYY-MM-DD (optional)', '2026-11-30')
+
+
+class CardBillPaymentIn(RequestBody):
+    amount: Any = _f('Amount paid (default: everything left)', '25400.00')
+
+
+# ── Help & support ──────────────────────────────────────────────────────────
+
+class TicketIn(RequestBody):
+    subject: Any = _f('Short subject', 'Electricity bill paid but not credited')
+    category: Any = _f('PAYMENT | BILL | CARD | LOAN | ACCOUNT | OTHER', 'PAYMENT')
+    message: Any = _f('What happened', 'I paid my BESCOM bill but it still shows due.')
+    payment_ref: Any = _f('Optional: the transaction ID of the payment', 'BP2612031012447F432BF95')
+
+
+class TicketMessageIn(RequestBody):
+    message: Any = _f('Your message')
+
+
+class StaffReplyIn(RequestBody):
+    message: Any = _f('Reply to the customer')
+    status: Any = _f('Optional new status: IN_PROGRESS | WAITING_ON_CUSTOMER (default) | RESOLVED')
+
+
+class TicketPatchIn(RequestBody):
+    status: Any = _f('OPEN | IN_PROGRESS | WAITING_ON_CUSTOMER | RESOLVED | CLOSED')
+    priority: Any = _f('NORMAL | HIGH')

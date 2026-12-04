@@ -59,6 +59,11 @@ class Users(CrudMixin, Base):
     # Notification preferences (emails to the verified address).
     payment_alerts = sa.Column(sa.Boolean, nullable=False, default=True, server_default=sa.true())
     login_alerts = sa.Column(sa.Boolean, nullable=False, default=True, server_default=sa.true())
+    # Due-date reminders by email (Settings → Notifications): master switch + per kind.
+    reminders_enabled = sa.Column(sa.Boolean, nullable=False, default=True, server_default=sa.true())
+    remind_cards = sa.Column(sa.Boolean, nullable=False, default=True, server_default=sa.true())
+    remind_bills = sa.Column(sa.Boolean, nullable=False, default=True, server_default=sa.true())
+    remind_loans = sa.Column(sa.Boolean, nullable=False, default=True, server_default=sa.true())
 
     # Legacy (Razorpay saved cards) — unused since the switch to Cashfree; kept to avoid dropping data.
     razorpay_customer_id = sa.Column(sa.String(40), nullable=True)

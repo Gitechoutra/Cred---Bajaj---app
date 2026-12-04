@@ -7,6 +7,7 @@ Management commands (replace the old `flask ...` CLI).
     python manage.py seed                        # sync the card / loan provider master data
     python manage.py set-password --email you@example.com
     python manage.py seed-demo [--mobile +91…] [--clear]     # DEV only
+    python manage.py send-reminders [--dry-run]               # due-date reminder emails (daily)
 """
 
 import os
@@ -178,6 +179,19 @@ def send_test_email(to_email):
         raise click.ClickException('Login worked but sending failed — check SMTP_FROM_EMAIL is an address this '
                                    'account may send from (for Gmail: the same Gmail address).')
     click.echo(f'Sent a sample verification email (code 482913) to {to_email}. Check the inbox and the spam folder.')
+
+
+@cli.command('send-reminders')
+@click.option('--dry-run', is_flag=True, help='Only count the reminders that would be sent.')
+@click.option('--date', 'on_date', help='Pretend today is YYYY-MM-DD (testing).')
+def send_reminders(dry_run, on_date):
+    """Send today's due-date reminder emails (safe to run more than once a day)."""
+    from datetime import date
+    db, _ = _init()
+    from portal.helpers.reminders import run_reminders
+    stats = run_reminders(date.fromisoformat(on_date) if on_date else None, dry_run=dry_run)
+    db.session.remove()
+    click.echo(f"{'Would send' if dry_run else 'Sent'}: {stats}")
 
 
 @cli.command('seed-demo')

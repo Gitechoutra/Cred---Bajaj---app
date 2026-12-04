@@ -192,6 +192,11 @@ export function BillCategoryPage() {
       if (cat.code === "MOBILE_PREPAID" || cat.code === "MOBILE_POSTPAID") init.mobile = own;
       if (cat.code === "CREDIT_CARD") init.registered_mobile = own;
     }
+    // "Pay bill" on the Cards page opens this form for that card.
+    if (cat.code === "CREDIT_CARD" && params.get("issuer") && /^\d{4}$/.test(params.get("last4") || "")) {
+      init.biller = `CREDIT_CARD:${params.get("issuer")}`;
+      init.card_last4 = params.get("last4");
+    }
     if (!savedId) { setValues(init); return; }
     api(`/bills/saved/${savedId}`).then((r) => {
       if (!r.ok) { setBanner(r.message); return; }
@@ -319,7 +324,7 @@ export function BillCategoryPage() {
       )}
       {cat.code === "LOAN_REPAYMENT" && !editing && <MyLoans />}
 
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
         <Card className="p-5 sm:p-6">
           {banner && <div className="mb-4"><Banner tone="error">{banner}</Banner></div>}
           {review ? (

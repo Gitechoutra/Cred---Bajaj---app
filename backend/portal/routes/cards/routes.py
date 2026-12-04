@@ -14,7 +14,8 @@ card number or CVV.
 
 import re
 import secrets
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
 
 from typing import Optional
 
@@ -24,17 +25,20 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from portal import db
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
+from portal.helpers.card_bills import apply_payment, current_bill, open_bill, serialize_bill
+from portal.helpers.emi import today_ist
 from portal.helpers.mobile import mark_verified, release_unverified
 from portal.helpers.onboarding import mark_complete_if_done
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.sms import send_otp_sms, sms_configured
 from portal.helpers.validators import validate_otp
 from portal.models.base import iso, utcnow
+from portal.models.card_bills import CardBills
 from portal.models.card_link_attempts import CardLinkAttempts, CardLinkStatus
 from portal.models.card_providers import CardProviders, ProviderStatus
 from portal.models.linked_cards import LinkedCards, LinkedCardStatus
 from portal.ratelimit import rate_limit
-from portal.schemas import CardLinkStartIn, CardLinkVerifyIn, body_dict
+from portal.schemas import CardBillIn, CardBillPaymentIn, CardLinkStartIn, CardLinkVerifyIn, body_dict
 from portal.settings import config
 
 from . import logger, router
@@ -61,6 +65,7 @@ def serialize_card(c):
         'verification_method': c.verification_method,
         'verification_label': VERIFICATION_LABELS.get(c.verification_method, c.verification_method),
         'is_primary': c.is_primary, 'status': c.status, 'verified_at': iso(c.verified_at),
+        'bill': serialize_bill(current_bill(c)),
     }
 
 
@@ -272,3 +277,136 @@ def make_card_primary(card_id: str, auth: Auth = Depends(auth_required)):
     except Exception:
         db.session.rollback()
         return server_error(logger, 'cards/primary')
+
+
+# ── Card bills (statements) ─────────────────────────────────────────────────
+
+MAX_BILL = Decimal('10000000')
+
+
+def _own_card(user, card_id):
+    return LinkedCards.query.filter_by(public_id=str(card_id)[:32], user_id=user.user_id,
+                                       status=LinkedCardStatus.LINKED).first()
+
+
+def _amount(v, label, errors, key, allow_zero=True):
+    try:
+        d = Decimal(str(v).replace(',', '').strip())
+        if not d.is_finite() or d != d.quantize(Decimal('0.01')) or d < 0 or (d == 0 and not allow_zero) or d > MAX_BILL:
+            raise InvalidOperation
+        return d
+    except (InvalidOperation, ValueError, TypeError):
+        errors[key] = f'Enter a valid {label}.'
+        return None
+
+
+def _date(v, label, errors, key, required=True):
+    if v in (None, ''):
+        if required:
+            errors[key] = f'Enter the {label}.'
+        return None
+    try:
+        return date.fromisoformat(str(v)[:10])
+    except ValueError:
+        errors[key] = f'Enter a valid {label}.'
+        return None
+
+
+@router.get('/{card_id}/bills', summary='Card bill history', description='Statements of a linked card, newest first.')
+def card_bills(card_id: str, auth: Auth = Depends(auth_required)):
+    card = _own_card(auth.user, card_id)
+    if card is None:
+        return fail('Card not found.', 404, code='NOT_FOUND')
+    rows = CardBills.query.filter_by(linked_card_id=card.card_id).order_by(CardBills.due_date.desc()).limit(24).all()
+    return ok({'bills': [serialize_bill(b) for b in rows]})
+
+
+@router.put('/{card_id}/bill', summary='Enter the card bill',
+            description='Total due, minimum due and due date from the card statement (statement_date optional). '
+                        'Updates the open bill, or starts a new one when the last bill is paid.',
+            dependencies=[rate_limit('30 per minute')])
+def put_card_bill(card_id: str, payload: Optional[CardBillIn] = None, auth: Auth = Depends(auth_required)):
+    try:
+        user = auth.user
+        card = _own_card(user, card_id)
+        if card is None:
+            return fail('Card not found.', 404, code='NOT_FOUND')
+        body = body_dict(payload)
+        errors = {}
+        total = _amount(body.get('total_due'), 'total amount due', errors, 'total_due')
+        minimum = _amount(body.get('minimum_due') if body.get('minimum_due') not in (None, '') else '0',
+                          'minimum amount due', errors, 'minimum_due')
+        due = _date(body.get('due_date'), 'due date', errors, 'due_date')
+        stmt = _date(body.get('statement_date'), 'statement date', errors, 'statement_date', required=False)
+        today = today_ist()
+        if total is not None and minimum is not None and minimum > total:
+            errors['minimum_due'] = 'The minimum due cannot be more than the total due.'
+        if due and not today - timedelta(days=60) <= due <= today + timedelta(days=60):
+            errors['due_date'] = 'The due date must be within 60 days of today.'
+        if stmt and (stmt > today or (due and stmt > due)):
+            errors['statement_date'] = 'The statement date must be on or before today and the due date.'
+        if errors:
+            return fail(next(iter(errors.values())), 400, code='VALIDATION_ERROR', errors=errors)
+        b = open_bill(card)
+        if b is None:
+            b = CardBills(user_id=user.user_id, linked_card_id=card.card_id, paid_amount=0)
+            db.session.add(b)
+        b.statement_date, b.due_date, b.total_due, b.minimum_due, b.source = stmt, due, total, minimum, 'MANUAL'
+        db.session.flush()
+        if b.paid_amount and Decimal(b.paid_amount) >= total:
+            apply_payment(b, Decimal('0'))
+        db.session.commit()
+        audit('CARD_BILL_SAVED', user.user_id, 'CARD', card.public_id)
+        return ok({'card': serialize_card(card), 'message': 'Card bill saved.'})
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'cards/bill')
+
+
+@router.post('/{card_id}/bill/payments', summary='Record a card bill payment',
+             description='A payment made outside Kredo (net banking, the bank app …). Body: amount (default: what is left).',
+             dependencies=[rate_limit('30 per minute')])
+def pay_card_bill(card_id: str, payload: Optional[CardBillPaymentIn] = None, auth: Auth = Depends(auth_required)):
+    try:
+        user = auth.user
+        card = _own_card(user, card_id)
+        if card is None:
+            return fail('Card not found.', 404, code='NOT_FOUND')
+        b = open_bill(card)
+        if b is None:
+            return fail('There is no unpaid bill on this card.', 409, code='NO_OPEN_BILL')
+        body = body_dict(payload)
+        errors = {}
+        left = Decimal(serialize_bill(b)['remaining'])
+        amount = _amount(body['amount'], 'amount', errors, 'amount', allow_zero=False) \
+            if body.get('amount') not in (None, '') else left
+        if amount is not None and amount > left:
+            errors['amount'] = f'Only ₹{left:,.2f} is left on this bill.'
+        if errors:
+            return fail(next(iter(errors.values())), 400, code='VALIDATION_ERROR', errors=errors)
+        apply_payment(b, amount)
+        db.session.commit()
+        audit('CARD_BILL_PAID_ELSEWHERE', user.user_id, 'CARD', card.public_id, details={'amount': str(amount)})
+        return ok({'card': serialize_card(card),
+                   'message': 'Bill marked as paid.' if b.status == 'PAID' else f'₹{amount:,.2f} recorded.'})
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'cards/bill-pay')
+
+
+@router.delete('/{card_id}/bill', summary='Delete the open card bill', description='For a bill entered by mistake.',
+               dependencies=[rate_limit('30 per minute')])
+def delete_card_bill(card_id: str, auth: Auth = Depends(auth_required)):
+    try:
+        card = _own_card(auth.user, card_id)
+        if card is None:
+            return fail('Card not found.', 404, code='NOT_FOUND')
+        b = open_bill(card)
+        if b is None:
+            return fail('There is no unpaid bill on this card.', 409, code='NO_OPEN_BILL')
+        db.session.delete(b)
+        db.session.commit()
+        return ok({'card': serialize_card(card), 'message': 'Card bill removed.'})
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'cards/bill-delete')
