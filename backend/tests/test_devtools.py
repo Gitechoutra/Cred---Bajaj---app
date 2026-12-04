@@ -81,3 +81,18 @@ def test_ensure_database_connects_to_the_server_not_the_missing_database(monkeyp
     with pytest.raises(RuntimeError):
         m.ensure_database('mysql+pymysql://root:pw@localhost:3306/brand_new_db')
     assert seen['url'].database is None and seen['url'].host == 'localhost'
+
+
+def test_frontend_needs_install_only_when_packages_are_missing_or_changed(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(devtools, 'FRONTEND', str(tmp_path))
+    lock = {'packages': {'': {}, 'node_modules/vite': {'version': '6.4.6'}, 'node_modules/opt': {'version': '1', 'optional': True}}}
+    (tmp_path / 'package-lock.json').write_text(json.dumps(lock), encoding='utf-8')
+    assert devtools.frontend_needs_install()                                  # fresh clone: no node_modules
+    (tmp_path / 'node_modules').mkdir()
+    stamp = tmp_path / 'node_modules' / '.package-lock.json'
+    stamp.write_text(json.dumps({'packages': {'node_modules/vite': {'version': '6.4.6'}}}), encoding='utf-8')
+    assert not devtools.frontend_needs_install()                              # up to date (optional pkg ignored)
+    lock['packages']['node_modules/vite']['version'] = '6.5.0'                # a pull bumped a package
+    (tmp_path / 'package-lock.json').write_text(json.dumps(lock), encoding='utf-8')
+    assert devtools.frontend_needs_install()

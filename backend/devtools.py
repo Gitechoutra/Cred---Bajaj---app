@@ -139,6 +139,24 @@ def _stale_node_modules(lock, stamp):
                for k, v in want.items())
 
 
+def frontend_needs_install():
+    """True when frontend/node_modules is missing or differs from package-lock.json (used by the setup scripts)."""
+    mods = os.path.join(FRONTEND, 'node_modules')
+    return not os.path.isdir(mods) or _stale_node_modules(os.path.join(FRONTEND, 'package-lock.json'),
+                                                         os.path.join(mods, '.package-lock.json'))
+
+
+def _git_modified(path):
+    """Is a tracked file changed locally? None when git is not available."""
+    import subprocess
+    try:
+        out = subprocess.run(['git', 'status', '--porcelain', '--', path], cwd=os.path.dirname(path),
+                             capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.returncode == 0 and bool(out.stdout.strip())
+
+
 def doctor(echo=print):
     r = Report(echo)
     echo('Python / backend packages')
@@ -234,11 +252,16 @@ def doctor(echo=print):
     mods, lock = os.path.join(FRONTEND, 'node_modules'), os.path.join(FRONTEND, 'package-lock.json')
     stamp = os.path.join(mods, '.package-lock.json')
     if not os.path.isdir(mods):
-        r.bad('frontend packages not installed', 'cd frontend && npm install')
+        r.bad('frontend packages not installed', 'cd frontend && npm ci')
     elif _stale_node_modules(lock, stamp):
-        r.bad('installed frontend packages differ from package-lock.json (changed by a pull)', 'cd frontend && npm install')
+        r.bad('installed frontend packages differ from package-lock.json (changed by a pull)', 'cd frontend && npm ci')
     else:
         r.ok('frontend packages installed')
+    if _git_modified(lock):
+        # A locally rewritten lockfile makes the next `git pull` that touches it fail with
+        # "Your local changes ... would be overwritten by merge".
+        r.warn('frontend/package-lock.json has local changes - the next git pull can fail because of it. Unless you '
+               'added a package on purpose, undo it:  git checkout -- frontend/package-lock.json  then  cd frontend && npm ci')
 
     echo('')
     echo('All good - start with:  python app.py   and   cd frontend && npm run dev' if not r.problems

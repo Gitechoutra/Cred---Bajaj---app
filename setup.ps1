@@ -7,7 +7,7 @@
 # 2. backend/.env      - created on first run (secrets generated, MySQL password asked);
 #                        after a pull, new settings are added - your values are never changed
 # 3. database          - created if missing, migrations applied, master data synced
-# 4. frontend packages - npm install
+# 4. frontend packages - npm ci (only when package-lock.json changed)
 # 5. health check      - python manage.py doctor
 
 $ErrorActionPreference = 'Stop'
@@ -53,11 +53,18 @@ try {
 # --- frontend -----------------------------------------------------------------
 Step 'Frontend: npm packages'
 if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Fail 'Node.js 20.19+ (LTS) is required: https://nodejs.org/' }
-Push-Location $frontend
-try {
-    npm install --no-audit --no-fund
-    if ($LASTEXITCODE -ne 0) { Fail 'npm install failed (see the message above).' }
-} finally { Pop-Location }
+# `npm ci` installs exactly what package-lock.json lists and never rewrites it (a rewritten lockfile makes the
+# next `git pull` fail with "Your local changes would be overwritten"). It only runs when something changed.
+Push-Location $backend
+try { & $venvPy -c "import devtools, sys; sys.exit(0 if devtools.frontend_needs_install() else 1)"; $needNpm = ($LASTEXITCODE -eq 0) }
+finally { Pop-Location }
+if ($needNpm) {
+    Push-Location $frontend
+    try {
+        npm ci --no-audit --no-fund
+        if ($LASTEXITCODE -ne 0) { Fail 'npm ci failed (see the message above). If it says a file is in use (EPERM), stop "npm run dev" and run the setup again.' }
+    } finally { Pop-Location }
+} else { Write-Host 'Frontend packages already match package-lock.json.' }
 
 # --- health check -------------------------------------------------------------
 Step 'Health check'

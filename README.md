@@ -52,7 +52,7 @@ cd backend
 venv\Scripts\pip install -r requirements.txt    # new / changed Python packages
 venv\Scripts\python manage.py init-env          # adds new settings to .env — never changes your values
 venv\Scripts\python manage.py db upgrade        # applies new migrations
-cd ../frontend && npm install                   # new / changed npm packages
+cd ../frontend && npm ci                        # new / changed npm packages (never rewrites package-lock.json)
 ```
 
 In development the API also applies pending migrations by itself when it starts (`AUTO_MIGRATE`, on except in
@@ -69,7 +69,7 @@ venv\Scripts\pip install -r requirements.txt
 venv\Scripts\python manage.py init-env            # backend/.env with generated secrets (asks the MySQL password)
 venv\Scripts\python manage.py db upgrade          # creates the database + tables + master data
 venv\Scripts\python app.py
-cd ../frontend && npm install && npm run dev
+cd ../frontend && npm ci && npm run dev
 ```
 
 Useful extras: `python manage.py set-password --email you@example.com` (set a customer password),
@@ -90,7 +90,9 @@ Tests: `cd backend && venv\Scripts\python -m pytest` · `cd frontend && npm test
 | `Access denied for user 'root'` | Wrong MySQL password in `DATABASE_URL` in `backend/.env` |
 | `Can't connect to MySQL server` | Start the MySQL service |
 | `ModuleNotFoundError: No module named '…'` | `pip install -r requirements.txt` inside the venv (activate it, or use `venv\Scripts\python`) |
-| `ERR_MODULE_NOT_FOUND` / Vite fails to start after a pull | `cd frontend && npm install` |
+| `ERR_MODULE_NOT_FOUND` / Vite fails to start after a pull | `cd frontend && npm ci` |
+| `git pull`: "Your local changes to the following files would be overwritten by merge: frontend/package-lock.json" | `npm install` rewrote the lockfile → `git checkout -- frontend/package-lock.json`, `git pull`, then `cd frontend && npm ci`. Use `npm ci` (not `npm install`) unless you are adding a package |
+| `git pull`: same message for `backend/migrations/…` or other files you did not mean to change | `git status` to see them; `git stash` (keep) or `git checkout -- <file>` (discard), then pull again |
 | `[Errno 10048]` / address already in use | Another API is already running on port 5050 — stop it, or `set PORT=5051` |
 | Setup script: "running scripts is disabled on this system" | Run it as `powershell -ExecutionPolicy Bypass -File .\setup.ps1` |
 

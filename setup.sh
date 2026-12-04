@@ -6,7 +6,7 @@
 #
 # 1. backend virtualenv + Python packages   2. backend/.env (created / completed, never overwritten)
 # 3. database: created if missing, migrations applied, master data synced
-# 4. frontend packages (npm install)        5. health check (python manage.py doctor)
+# 4. frontend packages (npm ci, only when package-lock.json changed)        5. health check (python manage.py doctor)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,7 +37,13 @@ step "Database: create if missing, apply migrations, sync master data"
 
 step "Frontend: npm packages"
 command -v npm >/dev/null 2>&1 || fail "Node.js 20.19+ (LTS) is required: https://nodejs.org/"
-cd "$FRONTEND" && npm install --no-audit --no-fund || fail "npm install failed"
+# `npm ci` installs exactly what package-lock.json lists and never rewrites it (a rewritten lockfile makes the
+# next `git pull` fail with "Your local changes would be overwritten"). It only runs when something changed.
+if (cd "$BACKEND" && "$VPY" -c "import devtools, sys; sys.exit(0 if devtools.frontend_needs_install() else 1)"); then
+  (cd "$FRONTEND" && npm ci --no-audit --no-fund) || fail "npm ci failed (if a file is in use, stop 'npm run dev' and run the setup again)"
+else
+  echo "Frontend packages already match package-lock.json."
+fi
 
 step "Health check"
 cd "$BACKEND" && "$VPY" manage.py doctor || fail "the health check found problems (see above)"
