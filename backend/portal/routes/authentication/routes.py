@@ -43,6 +43,8 @@ from portal.helpers.email import email_configured, send_signup_code_email, send_
 from portal.helpers.mpin import check_mpin
 from portal.helpers.notify import login_alert
 from portal.helpers.onboarding import mark_complete_if_done, status_for
+from portal.helpers.mobile import release_unverified
+from portal.helpers.sms import sms_configured
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.validators import (
     PASSWORD_MAX, Validator, normalize_mobile, validate_email, validate_name, validate_otp, validate_signup_otp,
@@ -65,6 +67,8 @@ from . import logger, router
 # A sign-up verification can be resumed (resend / verify) for this long after the code was first sent.
 VERIFICATION_MAX_AGE = timedelta(minutes=30)
 CODE_SENT_MESSAGE = 'A 6-digit verification code has been sent to your registered email address.'
+ACCOUNT_EXISTS = ("We couldn't create an account with these details. "
+                  'If you already have a Kredo account, sign in or reset your password.')
 
 
 def user_payload(user):
@@ -74,6 +78,8 @@ def user_payload(user):
         'email': user.masked_email,
         'email_verified': user.email_verified_at is not None,
         'mobile_number': user.masked_mobile,
+        'mobile_verified': user.mobile_verified_at is not None,
+        'sms_available': sms_configured(),
         'has_mpin': bool(user.mpin_hash),
         'biometric_enabled': user.webauthn_credentials.count() > 0,
         'notifications': {'payment_alerts': bool(user.payment_alerts), 'login_alerts': bool(user.login_alerts),
@@ -240,14 +246,16 @@ def register(request: Request, payload: Optional[RegisterIn] = None):
         if not v.ok:
             return v.response()
 
+        # One message for both cases, so the form does not reveal which email or number is registered.
         if Users.query.filter_by(email=email).first():
-            msg = 'An account with this email address already exists. Sign in instead.'
-            return fail(msg, 409, code='EMAIL_IN_USE', errors={'email': msg})
-        if Users.query.filter_by(mobile_number=mobile).first():
-            msg = 'An account with this mobile number already exists.'
-            return fail(msg, 409, code='MOBILE_IN_USE', errors={'mobile_number': msg})
+            return fail(ACCOUNT_EXISTS, 409, code='ACCOUNT_EXISTS')
         if not email_configured():
             return _email_unavailable()
+        # A number another account never verified is not reserved (helpers/mobile.py).
+        if release_unverified(mobile) is not None:
+            db.session.rollback()
+            return fail(ACCOUNT_EXISTS, 409, code='ACCOUNT_EXISTS')
+        db.session.flush()
 
         now = utcnow()
         user = Users(full_name=name, mobile_number=mobile, email=email, status=UserStatus.ACTIVE,
@@ -263,7 +271,7 @@ def register(request: Request, payload: Optional[RegisterIn] = None):
         return ok(sent, 201)
     except IntegrityError:
         db.session.rollback()
-        return fail('An account with this email address or mobile number already exists.', 409, code='CONFLICT')
+        return fail(ACCOUNT_EXISTS, 409, code='ACCOUNT_EXISTS')
     except Exception:
         db.session.rollback()
         return server_error(logger, 'register')

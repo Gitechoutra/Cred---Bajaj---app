@@ -37,6 +37,9 @@ class Users(CrudMixin, Base):
     full_name = sa.Column(sa.String(100), nullable=True)
     email = sa.Column(sa.String(254), unique=True, nullable=True)
     email_verified_at = sa.Column(sa.DateTime, nullable=True)          # set by the email OTP check
+    # Set when the user proves the mobile number with an SMS OTP (mobile verification or card linking).
+    # An unverified number is not reserved: someone who verifies it takes it over.
+    mobile_verified_at = sa.Column(sa.DateTime, nullable=True)
     status = sa.Column(sa.String(20), nullable=False, default=UserStatus.ACTIVE)
 
     # Login password — only a salted scrypt hash is stored. NULL for accounts created before
@@ -51,6 +54,7 @@ class Users(CrudMixin, Base):
 
     # Onboarding fact that is not derivable from other tables.
     onboarded_at = sa.Column(sa.DateTime, nullable=True)
+    card_step_skipped_at = sa.Column(sa.DateTime, nullable=True)    # card linking is optional in onboarding
 
     # Notification preferences (emails to the verified address).
     payment_alerts = sa.Column(sa.Boolean, nullable=False, default=True, server_default=sa.true())

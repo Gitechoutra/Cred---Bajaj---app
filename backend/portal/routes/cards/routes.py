@@ -24,6 +24,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from portal import db
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
+from portal.helpers.mobile import mark_verified, release_unverified
 from portal.helpers.onboarding import mark_complete_if_done
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.sms import send_otp_sms, sms_configured
@@ -116,6 +117,13 @@ def link_start(payload: Optional[CardLinkStartIn] = None, auth: Auth = Depends(s
         if not sms_configured():
             return fail('OTP verification is not available: no SMS provider is configured.', 503,
                         code='OTP_PROVIDER_NOT_CONFIGURED')
+        if not user.mobile_number:
+            return fail('Add your mobile number in Settings first — the OTP is sent to it.', 400, code='MOBILE_REQUIRED')
+        if user.mobile_verified_at is None:
+            # Taking over a number someone else registered but never verified (helpers/mobile.py).
+            if release_unverified(user.mobile_number, user.user_id) is not None:
+                return fail('This mobile number is verified on another account. Change it in Settings.', 409,
+                            code='MOBILE_TAKEN')
 
         if LinkedCards.query.filter_by(user_id=user.user_id, provider_id=provider.provider_id,
                                        last4=values['last4'], status=LinkedCardStatus.LINKED).first():
@@ -196,6 +204,7 @@ def link_verify(payload: Optional[CardLinkVerifyIn] = None, auth: Auth = Depends
                         attempts_remaining=max(remaining, 0))
 
         attempt.status = CardLinkStatus.VERIFIED
+        mark_verified(user)                      # the OTP reached this mobile number
         first = LinkedCards.query.filter_by(user_id=user.user_id, status=LinkedCardStatus.LINKED).count() == 0
         card = LinkedCards(user_id=user.user_id, provider_id=attempt.provider_id, last4=attempt.last4,
                            identifiers=attempt.identifiers, verification_method=attempt.provider.verification_method,

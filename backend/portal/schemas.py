@@ -65,6 +65,10 @@ class OtpIn(RequestBody):
     otp: Any = _f('6-digit code', '123456')
 
 
+class MobileSendIn(RequestBody):
+    mobile_number: Any = _f('10-digit Indian mobile (optional: defaults to the number on file)', '9876543210')
+
+
 class PreferencesIn(RequestBody):
     payment_alerts: Any = _f('Email payment alerts (true / false)', True)
     login_alerts: Any = _f('Email new sign-in alerts (true / false)', True)

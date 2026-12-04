@@ -6,8 +6,9 @@ from .base import CrudMixin, utcnow
 
 class OTPPurpose:
     LOGIN = 'LOGIN'          # registration and login share one mobile-OTP flow
+    MOBILE_VERIFY = 'MOBILE_VERIFY'   # a signed-in user proves (or changes) their mobile number
 
-    CHOICES = [LOGIN]
+    CHOICES = [LOGIN, MOBILE_VERIFY]
 
 
 class OTPStatus:
@@ -24,6 +25,7 @@ class OTPVerifications(CrudMixin, Base):
 
     otp_id = sa.Column(sa.Integer, primary_key=True, autoincrement=True)
     mobile_number = sa.Column(sa.String(16), nullable=False, index=True)
+    user_id = sa.Column(sa.Integer, sa.ForeignKey('users.user_id'), nullable=True, index=True)   # MOBILE_VERIFY
     otp_hash = sa.Column(sa.String(255), nullable=False)
     purpose = sa.Column(sa.String(30), nullable=False, default=OTPPurpose.LOGIN)
     status = sa.Column(sa.String(20), nullable=False, default=OTPStatus.PENDING)

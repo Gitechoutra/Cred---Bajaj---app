@@ -3,14 +3,15 @@ import { Link } from "react-router";
 import { MotionConfig, motion } from "motion/react";
 import { AlertTriangle, ArrowRight, CalendarClock, IndianRupee, Wallet } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { PAYMENT_STATUS, fmtDate, fmtINR } from "../../utils/format";
+import { fmtDate, fmtINR } from "../../utils/format";
 import { classifyDues, dueLabel, emiStatus, summarize } from "../../utils/loans";
-import { Badge, Banner, Button, Card, Skeleton } from "../../components/ui";
+import { Banner, Button, Card, Skeleton } from "../../components/ui";
 import { useApp } from "./AppContext";
 import { EMI_TYPES, LOAN_TYPES, OTHER_EMI, OTHER_LOAN, groupByProduct } from "../../utils/products";
 import { BillsTile, CardsTile, ProductGrid, item, list } from "./HomeWidgets";
 import { loadAllLoans, loanName } from "../../utils/tracked";
 import { BillsHomeSection } from "./BillsHome";
+import { ActivityRow } from "./ActivityList";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -29,11 +30,11 @@ export function HomePage() {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    const [l, c, o, p] = await Promise.all([loadAllLoans(api), api("/cards"), api("/payments?status=OPEN&per_page=50"), api("/payments?per_page=4")]);
+    const [l, c, o, p] = await Promise.all([loadAllLoans(api), api("/cards"), api("/payments?status=OPEN&per_page=50"), api("/activity?per_page=4")]);
     if (l.ok) { setLoans(l.loans); setError(""); } else setError(l.message);
     setCards(c.ok ? c.data.cards : []);
     setOpenPayments(o.ok ? o.data.payments : []);
-    setRecent(p.ok ? p.data.payments : []);
+    setRecent(p.ok ? p.data.items : []);
   }, [api]);
   useEffect(() => { load(); }, [load, version]);
 
@@ -117,18 +118,7 @@ export function HomePage() {
           <p className="text-sm text-muted">No payments yet.</p>
         ) : (
           <ul className="divide-y divide-line">
-            {recent.map((p) => {
-              const st = PAYMENT_STATUS[p.status] || PAYMENT_STATUS.CREATED;
-              return (
-                <li key={p.payment_id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-fg tabular">{fmtINR(p.total)}</span>
-                    <span className="block text-xs text-muted truncate">{fmtDate(p.created_at)} · {p.loan_label}</span>
-                  </span>
-                  <Badge tone={st.tone}>{st.label}</Badge>
-                </li>
-              );
-            })}
+            {recent.map((i) => <ActivityRow key={i.id} item={i} />)}
           </ul>
         )}
       </Card>

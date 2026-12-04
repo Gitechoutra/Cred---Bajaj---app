@@ -133,7 +133,8 @@ def account_of(category_code, details):
     key = cat['account_key']
     if key == 'payee':
         value = details.get('payee_upi') or f"{details.get('payee_account', '')}/{details.get('payee_ifsc', '')}"
-        shown = details.get('payee_upi') or f"A/c ••{details.get('payee_account', '')[-4:]}"
+        upi = details.get('payee_upi')
+        shown = f"UPI {mask_handle(upi)}" if upi else f"A/c ••{details.get('payee_account', '')[-4:]}"
         return value, f"{details.get('landlord_name', 'Landlord')} · {shown}"
     value = str(details.get(key) or '')
     if key in ('apple_id',) or '@' in value:
@@ -144,6 +145,12 @@ def account_of(category_code, details):
     if key == 'student_id':
         return value, f"{details.get('student_name', '')} · ID ••{value[-4:]}".strip(' ·')
     return value, f'••{value[-4:]}' if len(value) > 4 else value
+
+
+def mask_handle(v):
+    """rk.kumar@okhdfc → rk•••@okhdfc (UPI IDs and emails in lists)."""
+    name, _, dom = str(v or '').partition('@')
+    return f'{name[:2]}•••@{dom}' if dom else f'{name[:2]}•••'
 
 
 def parse_amount(v):

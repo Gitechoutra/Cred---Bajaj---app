@@ -17,6 +17,7 @@ import { categoryHref, useBillCatalogue } from "./billData";
 
 const FREQ = [["", "Doesn't repeat"], ["MONTHLY", "Every month"], ["QUARTERLY", "Every 3 months"], ["HALF_YEARLY", "Every 6 months"], ["YEARLY", "Every year"]];
 const UPPER = ["vehicle", "ifsc", "pan", "ref", "account"];
+const MONTHLY_BILLS = ["MOBILE_POSTPAID", "BROADBAND", "CABLE_TV", "ELECTRICITY", "CREDIT_CARD", "LOAN_REPAYMENT"];
 
 /* ── one form field ─────────────────────────────────────────────────────── */
 
@@ -241,6 +242,10 @@ export function BillCategoryPage() {
     setBusy("");
     if (!r.ok) { serverErrors(r); return; }
     setBill(r.data);
+    // The biller's due date becomes the reminder (monthly for bills that recur monthly) unless one is set.
+    if (r.data.bill.due_date) {
+      setRemind((x) => (x.next_due_date ? x : { next_due_date: r.data.bill.due_date, frequency: x.frequency || (MONTHLY_BILLS.includes(cat.code) ? "MONTHLY" : "") }));
+    }
     setAmount(cat.amount_entered ? "" : Number(r.data.bill.amount).toFixed(2));
     setAmountErr("");
   };

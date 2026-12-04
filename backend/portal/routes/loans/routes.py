@@ -31,6 +31,7 @@ from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
 from portal.helpers.encryption import blind_index, decrypt, encrypt
 from portal.helpers.loan_math import paid_in_app_since_snapshot, payable_balance
+from portal.helpers.mobile import mark_verified
 from portal.helpers.onboarding import mark_complete_if_done
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.sms import send_otp_sms, sms_configured
@@ -336,6 +337,8 @@ def link_verify(payload: Optional[LoanLinkVerifyIn] = None, auth: Auth = Depends
             _apply_details(loan, details)
         else:
             loan.product_name = f'{provider.display_name} Loan'[:80]
+        if attempt.otp_hash:
+            mark_verified(user)                  # the OTP reached this mobile number
         attempt.status = LinkAttemptStatus.VERIFIED
         attempt.provider_state_encrypted = None
         attempt.otp_hash = None

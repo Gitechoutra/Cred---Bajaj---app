@@ -74,6 +74,7 @@ RECONCILE_INTERVAL = timedelta(seconds=10)
 RESUME_WINDOW = timedelta(minutes=15)
 MAX_SAVED = 100
 RETURN_PATH = '/dashboard/bill-pay/return'
+MONTHLY_BILLS = {'MOBILE_POSTPAID', 'BROADBAND', 'CABLE_TV', 'ELECTRICITY', 'CREDIT_CARD', 'LOAN_REPAYMENT'}
 
 
 # ── configuration ───────────────────────────────────────────────────────────
@@ -881,11 +882,18 @@ def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depend
                         409, code='PAYMENT_IN_PROGRESS', payment_id=blocking.public_id)
 
         saved = None
+        # The due date the biller returned becomes the saved biller's reminder (repeating monthly for
+        # bills that recur monthly); after this bill is paid the reminder moves to the next cycle.
+        reminder = {'next_due_date': ctx['due'], 'frequency': 'MONTHLY' if ctx['cat']['code'] in MONTHLY_BILLS else None}             if ctx['due'] else {}
         if body.get('saved_biller_id'):
             saved = SavedBillers.query.filter_by(public_id=str(body['saved_biller_id'])[:32], user_id=user.user_id).first()
+            if saved and ctx['due'] and saved.next_due_date is None:
+                saved.next_due_date = date.fromisoformat(ctx['due'])
+                saved.frequency = saved.frequency or reminder['frequency']
         if body.get('save') and saved is None:
             errs = {}
-            saved = _save_biller(user, ctx['cat'], ctx['biller'], ctx['details'], {'nickname': body.get('nickname')}, errs)
+            saved = _save_biller(user, ctx['cat'], ctx['biller'], ctx['details'],
+                                 {'nickname': body.get('nickname'), **reminder}, errs)
             if errs:
                 saved = None                                       # saving is optional: never blocks paying
             else:

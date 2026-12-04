@@ -82,13 +82,13 @@ def test_verifying_the_code_verifies_the_email_and_signs_in(app, sent_otps):
     assert me['onboarding']['next_step'] == 'card'
 
 
-def test_registration_rejects_existing_email_and_mobile(app, sent_otps):
+def test_registration_rejects_existing_email_without_revealing_which_field(app, sent_otps):
     c = app.test_client()
     assert sign_up(c).status_code == 201
     r = sign_up(c, mobile='9123456780', email='ASHA@example.com')
-    assert r.status_code == 409 and r.json()['response']['code'] == 'EMAIL_IN_USE'
-    r = sign_up(c, email='other@example.com')
-    assert r.status_code == 409 and r.json()['response']['code'] == 'MOBILE_IN_USE'
+    body = r.json()['response']
+    assert r.status_code == 409 and body['code'] == 'ACCOUNT_EXISTS' and 'errors' not in body
+    assert 'email' not in body['message'].lower() and 'mobile' not in body['message'].lower()
     assert sent_otps['signup_sends'] == [EMAIL]
 
 

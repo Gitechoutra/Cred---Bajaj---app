@@ -9,6 +9,7 @@ import { PaymentReceipt } from "../../components/PaymentFlow";
 import { PAYMENT_STATUS, fmtDate, fmtINR } from "../../utils/format";
 import { Badge, Card, EmptyState, ModalShell, Skeleton } from "../../components/ui";
 import { PageHeader } from "./AppShell";
+import { ActivityRow } from "./ActivityList";
 import { loadAllLoans, loanHref, loanName } from "../../utils/tracked";
 
 /** App destinations and actions you can search for. */
@@ -16,7 +17,8 @@ const ACTIONS = [
   { label: "EMIs", keywords: "pay emi emis due payment", to: "/dashboard/emis", icon: Landmark },
   { label: "Loans", keywords: "loans loan outstanding details", to: "/dashboard/loans", icon: Landmark },
   { label: "Scan & pay", keywords: "scan qr upi scanner pay", to: "/dashboard/scanner", icon: ScanLine },
-  { label: "Bills", keywords: "bills due pending upcoming paid emi", to: "/dashboard/bills", icon: ReceiptText },
+  { label: "EMI dues", keywords: "emi dues due pending upcoming paid overdue", to: "/dashboard/bills", icon: ReceiptText },
+  { label: "Bills & Payments", keywords: "bills pay recharge electricity mobile dth fastag rent fees subscription credit card bill", to: "/dashboard/bill-pay", icon: ReceiptText },
   { label: "Linked cards", keywords: "cards credit card primary remove", to: "/dashboard/cards", icon: CreditCard },
   { label: "Link a credit card", keywords: "add link new card bank", to: "/dashboard/cards", icon: Plus },
   { label: "Payment history", keywords: "history transactions receipts payments", to: "/dashboard/history", icon: History },
@@ -40,8 +42,8 @@ export function SearchPage() {
 
   useEffect(() => {
     inputRef.current?.focus();
-    Promise.all([loadAllLoans(api), api("/cards"), api("/payments?per_page=50"), api("/scan/payments?limit=50")]).then(([l, c, p, s]) =>
-      setData({ loans: l.ok ? l.loans : [], cards: c.ok ? c.data.cards : [],
+    Promise.all([loadAllLoans(api), api("/cards"), api("/payments?per_page=50"), api("/scan/payments?limit=50"), api("/activity?per_page=50")]).then(([l, c, p, s, a]) =>
+      setData({ other: a.ok ? a.data.items.filter((i) => i.kind === "BILL" || i.kind === "RECORDED") : [], loans: l.ok ? l.loans : [], cards: c.ok ? c.data.cards : [],
                 payments: p.ok ? p.data.payments : [], payees: s.ok ? s.data.payments : [] }));
   }, [api]);
 
@@ -54,6 +56,7 @@ export function SearchPage() {
       cards: data.cards.filter((c) => matches(`${c.provider.name} ${c.provider.short_name} ${c.last4} ${c.provider.card_product_name || ""} card`, query)),
       payments: data.payments.filter((p) => matches(`${p.receipt_number} ${p.loan_label} ${p.total} ${p.status} ${PAYMENT_STATUS[p.status]?.label || ""} ${p.card_label || ""} payment`, query)),
       payees: data.payees.filter((r) => matches(`${r.payee_name || ""} ${r.payee_vpa} ${r.amount || ""}`, query)),
+      other: data.other.filter((i) => matches(`${i.title} ${i.subtitle} ${i.amount || ""} ${i.status_label} ${i.ref || ""} bill payment`, query)),
     };
   }, [query, data]);
   const total = results ? Object.values(results).reduce((n, r) => n + r.length, 0) : 0;
@@ -113,6 +116,7 @@ export function SearchPage() {
                 right={<Badge tone={st.tone}>{st.label}</Badge>} />
             );
           }} />
+          <Group title="Bill & loan payments" items={results.other} render={(i) => <ActivityRow key={i.id} item={i} />} />
           <Group title="Scanned payees" items={results.payees} render={(r) => (
             <Row key={r.id} onClick={() => navigate("/dashboard/history")} icon={<ScanLine className="w-[18px] h-[18px] text-accent" aria-hidden />}
               title={r.payee_name || r.payee_vpa} sub={r.payee_vpa} right={<span className="text-sm text-fg tabular">{r.amount ? fmtINR(r.amount) : "—"}</span>} />

@@ -36,7 +36,7 @@ export function CountUp({ value, format = (n) => n, duration = 0.9 }) {
 
 const tileBase = "group relative overflow-hidden flex flex-col justify-between gap-4 h-full min-h-[150px] p-5 rounded-[var(--radius-card)]";
 
-/** Bills: dark brand tile with the pending count. */
+/** EMI dues: dark brand tile with the count of EMIs due now (Bills & Payments has its own section). */
 export function BillsTile({ pending }) {
   return (
     <motion.div variants={item} whileHover={{ y: -3 }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="h-full">
@@ -59,11 +59,11 @@ export function BillsTile({ pending }) {
           <ArrowUpRight className="w-4 h-4 text-white/60 group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" aria-hidden />
         </div>
         <div className="relative min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-mint-200/80">Bills</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-mint-200/80">EMI dues</p>
           {pending === null ? <Skeleton className="h-7 w-32 mt-1 !bg-white/10" /> : (
             <p className="flex items-baseline gap-1.5 mt-0.5">
               <span className="text-[28px] leading-none font-extrabold tabular tracking-tight"><CountUp value={pending} /></span>
-              <span className="text-sm text-white/75">{pending === 1 ? "bill pending" : "bills pending"}</span>
+              <span className="text-sm text-white/75">{pending === 1 ? "EMI due" : "EMIs due"}</span>
             </p>
           )}
           <p className="text-xs text-white/55 mt-1 truncate">{pending ? "Clear them before the due date" : "You're all caught up"}</p>

@@ -9,6 +9,7 @@ import { fmtDate, fmtDateTime, timeAgo } from "../../utils/format";
 import { validateEmail, validateName } from "../../utils/validation";
 import { Badge, Banner, Button, Card, ConfirmDialog, Field, ModalShell, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { PageHeader } from "./AppShell";
+import { OtpInput } from "../../components/OtpInput";
 
 const SECTIONS = [
   { id: "profile", label: "Profile", icon: UserRound },
@@ -79,6 +80,7 @@ function Section({ id, title, text, children }) {
 /* ── Profile ── */
 function ProfileSection() {
   const { api, user, refreshUser } = useAuth();
+  const [mobile, setMobile] = useState(null);          // null | "verify" | "change"
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ full_name: user.full_name || "", email: "" });
@@ -116,7 +118,13 @@ function ProfileSection() {
       {!editing ? (
         <>
           <Row k="Name" v={user.full_name} />
-          <Row k="Mobile" v={<span className="tabular">{user.mobile_number} <Badge tone="success" className="ml-1">Verified</Badge></span>} />
+          <Row k="Mobile" v={
+            <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+              <span className="tabular">{user.mobile_number || "Not added"}</span>
+              {user.mobile_number && (user.mobile_verified ? <Badge tone="success">Verified</Badge> : <Badge tone="warning">Not verified</Badge>)}
+              {user.mobile_number && !user.mobile_verified && <Button variant="link" onClick={() => setMobile("verify")}>Verify</Button>}
+              <Button variant="link" onClick={() => setMobile("change")}>{user.mobile_number ? "Change" : "Add"}</Button>
+            </span>} />
           <Row k="Email" v={<span>{user.email || "—"} {user.email_verified && <Badge tone="success" className="ml-1">Verified</Badge>}</span>} />
           <Row k="Member since" v={fmtDate(user.created_on)} />
           <Button variant="secondary" size="sm" className="mt-4" onClick={() => { setEditing(true); setForm({ full_name: user.full_name || "", email: "" }); }}>Edit profile</Button>
@@ -131,7 +139,7 @@ function ProfileSection() {
             {(p) => <input {...p} type="email" className={inputCls(errors.email)} value={form.email} autoComplete="email" inputMode="email"
               onChange={(e) => { setForm((f) => ({ ...f, email: e.target.value })); setErrors({}); }} />}
           </Field>
-          <p className="text-xs text-muted">Your mobile number is your sign-in and can't be changed here.</p>
+          <p className="text-xs text-muted">To change your mobile number, use Change next to it — the new number is verified with an SMS code.</p>
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setEditing(false)} disabled={busy}>Cancel</Button>
             <Button type="submit" loading={busy}>Save</Button>
@@ -143,6 +151,7 @@ function ProfileSection() {
           message="You'll need to verify the new address with a code before you can use the dashboard again."
           onConfirm={save} onClose={() => setConfirm(false)} />
       )}
+      {mobile && <MobileDialog mode={mobile} onClose={() => setMobile(null)} />}
     </Section>
   );
 }
@@ -389,5 +398,64 @@ function DeleteAccount() {
         </ModalShell>
       )}
     </div>
+  );
+}
+
+
+/** Verify the mobile number on file, or add / change it — always with an SMS code to the number. */
+function MobileDialog({ mode, onClose }) {
+  const { api, user, refreshUser } = useAuth();
+  const toast = useToast();
+  const [number, setNumber] = useState("");
+  const [sent, setSent] = useState(null);
+  const [otp, setOtp] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const send = async (e) => {
+    e?.preventDefault();
+    if (mode === "change" && !/^(\+?91)?[6-9]\d{9}$/.test(number.replace(/[\s-]/g, ""))) { setError("Enter a valid 10-digit mobile number."); return; }
+    setBusy(true); setError("");
+    const r = await api("/authentication/mobile/send", { method: "POST", body: mode === "change" ? { mobile_number: number } : {} });
+    setBusy(false);
+    if (!r.ok) { setError(r.errors?.mobile_number || r.message); return; }
+    if (r.data.already_verified) { toast("success", r.data.message); onClose(); return; }
+    setSent(r.data); setOtp("");
+  };
+  const verify = async (code = otp) => {
+    if (busy || code.length !== (sent?.code_length || 6)) return;
+    setBusy(true); setError("");
+    const r = await api("/authentication/mobile/verify", { method: "POST", body: { otp: code } });
+    setBusy(false);
+    if (!r.ok) { setError(r.errors?.otp || r.message); setOtp(""); return; }
+    toast("success", r.data.message);
+    await refreshUser();
+    onClose();
+  };
+
+  return (
+    <ModalShell title={mode === "change" ? (user.mobile_number ? "Change mobile number" : "Add mobile number") : "Verify mobile number"}
+      subtitle={sent ? sent.message : mode === "change" ? "We'll send a 6-digit code to the new number." : `We'll send a 6-digit code to ${user.mobile_number}.`}
+      onClose={onClose} busy={busy}>
+      {error && <div className="mb-4"><Banner tone="error">{error}</Banner></div>}
+      {!sent ? (
+        <form onSubmit={send} noValidate className="space-y-4">
+          {mode === "change" && (
+            <Field label="New mobile number">
+              {(p) => <input {...p} className={inputCls(error)} inputMode="numeric" autoComplete="tel" maxLength={14}
+                placeholder="98765 43210" value={number} onChange={(e) => { setNumber(e.target.value); setError(""); }} autoFocus />}
+            </Field>
+          )}
+          <Button type="submit" className="w-full" loading={busy}>Send code</Button>
+        </form>
+      ) : (
+        <div className="space-y-4">
+          <OtpInput value={otp} length={sent.code_length || 6} onChange={(v) => { setOtp(v); setError(""); }} onComplete={verify} autoFocus />
+          {sent.dev_otp && <p className="text-xs text-muted">Development code: <span className="font-mono font-bold">{sent.dev_otp}</span></p>}
+          <Button className="w-full" loading={busy} disabled={otp.length !== (sent.code_length || 6)} onClick={() => verify()}>Verify</Button>
+          <Button variant="link" className="mx-auto block" onClick={() => send()} disabled={busy}>Send a new code</Button>
+        </div>
+      )}
+    </ModalShell>
   );
 }

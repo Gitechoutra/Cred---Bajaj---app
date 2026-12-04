@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { ScanLine } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDateTime, fmtINR } from "../../utils/format";
@@ -7,6 +8,7 @@ import { useApp } from "./AppContext";
 import { PageHeader } from "./AppShell";
 import { PaymentList } from "./PaymentList";
 import { Segmented } from "./Segmented";
+import { ActivityList } from "./ActivityList";
 
 const FILTERS = [
   { key: "", label: "All" },
@@ -15,10 +17,12 @@ const FILTERS = [
   { key: "FAILED", label: "Failed" },
 ];
 
-/** History: every EMI payment (filterable) and every QR handed to a UPI app. */
+/** History: everything in one feed, plus EMI payments (filterable), bill payments and UPI scans. */
 export function HistoryPage() {
   const { version } = useApp();
-  const [tab, setTab] = useState("payments");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") || "all";
+  const setTab = (t) => setParams(t === "all" ? {} : { tab: t }, { replace: true });
   const [status, setStatus] = useState("");
 
   return (
@@ -26,7 +30,9 @@ export function HistoryPage() {
       <PageHeader title="History" text="Your complete payment and transaction history." />
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <Segmented id="history" label="History type" value={tab} onChange={setTab} tabs={[
+          { key: "all", label: "All activity" },
           { key: "payments", label: "EMI payments" },
+          { key: "bills", label: "Bills" },
           { key: "scan", label: "Scan & pay" },
         ]} />
         {tab === "payments" && (
@@ -42,7 +48,10 @@ export function HistoryPage() {
         )}
       </div>
       <Card className="p-4 sm:p-6">
-        {tab === "payments"
+        {tab === "all" ? <ActivityList version={version} emptyText="Payments, bills, recorded EMIs and scans appear here." />
+          : tab === "bills" ? <ActivityList kind="BILL" version={version} emptyTitle="No bill payments yet"
+              emptyText="Bills you pay from Bills & Payments appear here with their receipts." />
+          : tab === "payments"
           ? <PaymentList key={status} status={status} version={version} pageSize={15}
               emptyTitle={status ? "No payments match this filter" : "No payments yet"}
               emptyText="Payments you make appear here with their confirmed status." />
@@ -76,7 +85,7 @@ function ScanHistory() {
               <span className="block text-sm font-semibold text-fg tabular">{r.amount ? fmtINR(r.amount) : "—"}</span>
               <span className="block text-[11px] text-subtle">{fmtDateTime(r.created_at)}</span>
             </span>
-            <Badge className="hidden sm:inline-flex">Opened in UPI app</Badge>
+            <span className="hidden sm:block shrink-0"><Badge>Opened in UPI app</Badge></span>
           </li>
         ))}
       </ul>

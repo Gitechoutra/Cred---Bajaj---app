@@ -41,9 +41,9 @@ export function BillsPage() {
 
   return (
     <>
-      <PageHeader back={{ to: "/dashboard", label: "Home" }} title="Bills" text="Your EMI dues and payments in one place." />
+      <PageHeader back={{ to: "/dashboard", label: "Home" }} title="EMI dues" text="Your EMI dues and payments in one place." />
       <div className="mb-5">
-        <Segmented id="bills" label="Bills" value={tab} onChange={setTab} tabs={[
+        <Segmented id="bills" label="EMI dues" value={tab} onChange={setTab} tabs={[
           { key: "pending", label: "Pending", count: pendingCount },
           { key: "upcoming", label: "Upcoming", count: upcomingCount },
           { key: "paid", label: "Paid" },
