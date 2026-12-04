@@ -154,6 +154,16 @@ class BaseConfig:
     BILL_PAYMENT_FEE_INR = os.getenv('BILL_PAYMENT_FEE_INR', '0.00')
     MIN_EMI_PAYMENT_INR = os.getenv('MIN_EMI_PAYMENT_INR', '1.00')
     MAX_EMI_PAYMENT_INR = os.getenv('MAX_EMI_PAYMENT_INR', '500000')
+    # Bills → Other Bills → Pay / Transfer: credit card → the customer's own verified bank account.
+    # Needs a provider contractually authorised for consumer card-funded transfers (providers/card_transfer).
+    # Empty = none, so the feature is shown as unavailable and every transfer is refused (nothing charged).
+    CARD_TRANSFER_PROVIDER = os.getenv('CARD_TRANSFER_PROVIDER', '').strip().lower()
+    CARD_TRANSFER_MIN_INR = os.getenv('CARD_TRANSFER_MIN_INR', '100')
+    CARD_TRANSFER_MAX_INR = os.getenv('CARD_TRANSFER_MAX_INR', '100000')            # per transfer
+    CARD_TRANSFER_DAILY_LIMIT_INR = os.getenv('CARD_TRANSFER_DAILY_LIMIT_INR', '100000')
+    CARD_TRANSFER_MONTHLY_LIMIT_INR = os.getenv('CARD_TRANSFER_MONTHLY_LIMIT_INR', '200000')
+    CARD_TRANSFER_DAILY_COUNT = os.getenv('CARD_TRANSFER_DAILY_COUNT', '5')
+    CARD_TRANSFER_FEE_PERCENT = os.getenv('CARD_TRANSFER_FEE_PERCENT', '0')          # charged on top, e.g. 1.5
 
 
 class DevelopmentConfig(BaseConfig):
@@ -184,6 +194,8 @@ class TestingConfig(BaseConfig):
     PAYMENT_CONVENIENCE_FEE_INR = '0.00'
     BILLPAY_PROVIDER = ''
     BILL_PAYMENT_FEE_INR = '0.00'
+    CARD_TRANSFER_PROVIDER = ''
+    CARD_TRANSFER_FEE_PERCENT = '0'
     DATA_ENCRYPTION_KEY = 'mW1eJ7cRk6yQx2Yp0w5S3qQyQ9pM8aV1hB4nD6fG2jA='
     # Fixed staff credentials for tests (never the developer's .env values).
     ADMIN_EMAIL = 'admin@test.local'

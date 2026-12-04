@@ -342,6 +342,11 @@ export function BillPayPage() {
                 <CategoryList categories={g.categories} onPick={(c) => navigate(categoryHref(c.code))} cols="grid-cols-3 sm:grid-cols-4 lg:grid-cols-6" />
               </section>
             ))}
+            <section aria-labelledby="grp-other-bills">
+              <h2 id="grp-other-bills" className="text-sm font-bold text-fg mb-2.5 flex items-center gap-2"><span aria-hidden>🧾</span>Other</h2>
+              <CategoryList categories={[{ code: "OTHER_BILLS", name: "Other Bills", emoji: "🧾" }]}
+                onPick={() => navigate("/dashboard/bill-pay/other")} cols="grid-cols-3 sm:grid-cols-4 lg:grid-cols-6" />
+            </section>
           </div>
         )}
 

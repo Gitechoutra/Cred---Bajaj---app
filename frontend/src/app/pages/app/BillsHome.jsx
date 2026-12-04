@@ -118,9 +118,14 @@ export function BillsHomeSection() {
           {dueCount > 0 && <span className="text-xs font-semibold text-danger-fg">{plural(dueCount, "bill")} due</span>}
           {!dueCount && ov?.upcoming.length > 0 && <span className="text-xs font-semibold text-muted">{plural(ov.upcoming.length, "bill")} upcoming</span>}
         </div>
-        <Link to="/dashboard/bill-pay" className="text-sm font-semibold text-accent hover:underline underline-offset-4 inline-flex items-center gap-1">
-          All bills <ArrowRight className="w-3.5 h-3.5" aria-hidden />
-        </Link>
+        <span className="flex items-center gap-4">
+          <Link to="/dashboard/bill-pay/other" className="text-sm font-semibold text-accent hover:underline underline-offset-4 inline-flex items-center gap-1">
+            Other Bills
+          </Link>
+          <Link to="/dashboard/bill-pay" className="text-sm font-semibold text-accent hover:underline underline-offset-4 inline-flex items-center gap-1">
+            All bills <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+          </Link>
+        </span>
       </div>
 
       {error ? <p className="text-sm text-muted">Bills are unavailable right now.</p> : !data ? (

@@ -201,3 +201,20 @@ class BillPaymentIn(BillFetchIn):
 
 class BillVerifyIn(RequestBody):
     order_id: Any = _f('The Cashfree order id (transaction ID)')
+
+
+# ── Card → own bank account transfers (Other Bills) ─────────────────────────
+
+class BankAccountIn(RequestBody):
+    holder_name: Any = _f('Account holder name (must be yours)', 'Asha Rao')
+    account_number: Any = _f('Bank account number (9–18 digits)', '50100123456789')
+    confirm_account_number: Any = _f('Same as account_number', '50100123456789')
+    ifsc: Any = _f('IFSC code', 'HDFC0001234')
+
+
+class CardTransferIn(RequestBody):
+    card_id: Any = _f('A linked credit card (GET /cards)')
+    bank_account_id: Any = _f('A verified bank account of yours (GET /card-transfers/bank-accounts)')
+    saved_biller_id: Any = _f('The bill this transfer is for (GET /bills/saved)')
+    amount: Any = _f('Amount to credit to the bank account, in rupees', '2500.00')
+    idempotency_key: Any = _f('Unique key per transfer attempt (16–64 chars)')

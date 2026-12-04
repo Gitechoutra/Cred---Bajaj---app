@@ -29,6 +29,7 @@ from portal.helpers.email import email_configured, send_email, send_password_res
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.validators import PASSWORD_MAX, Validator, validate_email, validate_password
 from portal.models.bill_pay import BillPayments, SavedBillers
+from portal.models.card_transfers import BankAccountStatus, BankAccounts, CardTransfers, TransferStatus
 from portal.models.tracked_loans import TrackedLoanPayments, TrackedLoans
 from portal.models.base import new_public_id, utcnow
 from portal.models.card_link_attempts import CardLinkAttempts
@@ -317,7 +318,12 @@ def erase_customer(user):
     # Saved billers go; bill payment records stay (law), without the account details.
     BillPayments.query.filter(BillPayments.user_id == uid).update(
         {'saved_biller_id': None, 'details_encrypted': None}, synchronize_session=False)
+    CardTransfers.query.filter(CardTransfers.user_id == uid).update({'saved_biller_id': None}, synchronize_session=False)
     SavedBillers.query.filter(SavedBillers.user_id == uid).delete(synchronize_session=False)
+    # Bank accounts: only the last 4 digits / IFSC remain, for the records of past transfers.
+    BankAccounts.query.filter(BankAccounts.user_id == uid).update(
+        {'status': BankAccountStatus.REMOVED, 'account_number_encrypted': None, 'holder_name': None,
+         'name_at_bank': None}, synchronize_session=False)
     for loan in LoanAccounts.query.filter_by(user_id=uid):
         loan.status, loan.customer_ref_encrypted = LoanLinkStatus.UNLINKED, None
     revoke_all_sessions(uid, 'ACCOUNT_DELETED')
@@ -345,7 +351,9 @@ def delete_account(payload: Optional[DeleteAccountIn] = None, auth: Auth = Depen
             audit('ACCOUNT_DELETE', user.user_id, status='FAILED', details={'reason': 'password'})
             return fail('Incorrect password.', 400, code='VALIDATION_ERROR', errors={'password': 'Incorrect password.'})
         if LoanPayments.query.filter(LoanPayments.user_id == user.user_id,
-                                     LoanPayments.status.in_(PaymentStatus.OPEN)).count():
+                                     LoanPayments.status.in_(PaymentStatus.OPEN)).count() \
+                or CardTransfers.query.filter(CardTransfers.user_id == user.user_id,
+                                              CardTransfers.status.in_(TransferStatus.OPEN)).count():
             return fail('A payment is still being processed. Wait for it to finish, then delete your account.',
                         409, code='PAYMENT_IN_PROGRESS')
 
