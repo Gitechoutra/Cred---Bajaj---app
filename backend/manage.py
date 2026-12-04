@@ -31,7 +31,7 @@ def _alembic_config():
 
 @click.group()
 def cli():
-    """LendEase backend management."""
+    """Kredo backend management."""
 
 
 # ── Database schema ─────────────────────────────────────────────────────────
@@ -126,7 +126,58 @@ def set_password(email, password):
         raise click.ClickException('No account with that email address.')
     user.password_hash, user.password_set_at = generate_password_hash(password), utcnow()
     db.session.commit()
-    click.echo(f'Password set for {user.masked_email}. Sign in with email + password + the emailed code.')
+    click.echo(f'Password set for {user.masked_email}. Sign in with email + password.')
+
+
+@cli.command('send-test-email')
+@click.option('--to', 'to_email', required=True, help='Address that should receive the test email.')
+def send_test_email(to_email):
+    """Check the SMTP settings in .env and send a real 6-digit verification email."""
+    import smtplib
+    import ssl
+    _init()
+    from portal.helpers.email import email_configured, send_signup_code_email
+    from portal.settings import config as c
+
+    click.echo(f"EMAIL_PROVIDER = {c.get('EMAIL_PROVIDER') or '(empty)'}")
+    if c.get('EMAIL_PROVIDER') != 'smtp':
+        raise click.ClickException('EMAIL_PROVIDER is not "smtp" in backend/.env, so no real email is sent '
+                                   '(console only shows codes on screen). Set EMAIL_PROVIDER=smtp.')
+    missing = [k for k, v in (('SMTP_HOST', c.get('SMTP_HOST')), ('SMTP_USER', c.get('SMTP_USERNAME')),
+                              ('SMTP_PASSWORD', c.get('SMTP_PASSWORD')), ('SMTP_FROM_EMAIL', c.get('MAIL_FROM'))) if not v]
+    if missing or not email_configured():
+        raise click.ClickException(f"Missing in backend/.env: {', '.join(missing)}")
+    click.echo(f"SMTP server     = {c['SMTP_HOST']}:{c['SMTP_PORT']} ({'SSL' if int(c['SMTP_PORT']) == 465 else 'STARTTLS' if c['SMTP_USE_TLS'] else 'no TLS'})")
+    click.echo(f"SMTP user       = {c['SMTP_USERNAME']}   (password: {len(c['SMTP_PASSWORD'])} characters)")
+    click.echo(f"From            = {c.get('SMTP_FROM_NAME')} <{c['MAIL_FROM']}>")
+
+    # 1) Connect and log in, reporting the exact problem (the app itself never shows SMTP errors to users).
+    try:
+        if int(c['SMTP_PORT']) == 465:
+            server = smtplib.SMTP_SSL(c['SMTP_HOST'], c['SMTP_PORT'], timeout=15, context=ssl.create_default_context())
+        else:
+            server = smtplib.SMTP(c['SMTP_HOST'], c['SMTP_PORT'], timeout=15)
+            if c['SMTP_USE_TLS']:
+                server.starttls(context=ssl.create_default_context())
+        server.login(c['SMTP_USERNAME'], c['SMTP_PASSWORD'])
+        server.quit()
+        click.echo('Login to the SMTP server: OK')
+    except smtplib.SMTPAuthenticationError as e:
+        raise click.ClickException(
+            f'The SMTP server rejected the login ({e.smtp_code}). For Gmail, SMTP_PASSWORD must be a 16-character '
+            'App Password (Google Account -> Security -> 2-Step Verification -> App passwords), not your normal '
+            'Gmail password, and SMTP_USER must be the full Gmail address.')
+    except (smtplib.SMTPException, OSError) as e:
+        raise click.ClickException(f'Could not reach the SMTP server: {e.__class__.__name__}: {e}. '
+                                   'Check SMTP_HOST / SMTP_PORT and that your network allows outgoing port '
+                                   f"{c['SMTP_PORT']}.")
+
+    # 2) Send the real sign-up email (same code path as registration).
+    result = send_signup_code_email(to_email, '482913', 'Test')
+    if not result.get('success'):
+        raise click.ClickException('Login worked but sending failed — check SMTP_FROM_EMAIL is an address this '
+                                   'account may send from (for Gmail: the same Gmail address).')
+    click.echo(f'Sent a sample verification email (code 482913) to {to_email}. Check the inbox and the spam folder.')
 
 
 @cli.command('seed-demo')

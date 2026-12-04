@@ -1,4 +1,4 @@
-# LendEase — Implementation Report
+# Kredo — Implementation Report
 
 Updated: 2 Dec 2026 · Location: `Desktop\CRED` · Database: MySQL `Fintech`
 
@@ -95,7 +95,7 @@ Related tables: `linked_cards` (user's cards: provider, last 4, verification met
 | Loans (no lender integrated) | `GET providers`, `POST link/start`, `POST link/verify`, `GET /`, `POST {id}/refresh` |
 | Payments (needs a loan) | `GET config`, `POST quote`, `POST session`, `POST verify`, `POST webhook`, `GET /`, `GET {id}`, `POST {id}/cancel` |
 
-Postman: `backend/postman/LendEase.postman_collection.json` (27 requests).
+Postman: `backend/postman/Kredo.postman_collection.json` (27 requests).
 
 ## 5. Files changed in this update
 

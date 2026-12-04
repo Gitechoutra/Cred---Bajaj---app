@@ -425,6 +425,10 @@ def cashfree_webhook(request: Request, raw: bytes = Depends(_raw_body)):
         order_id = str(order.get('order_id') or '')[:64]
         if event in WEBHOOK_EVENTS and order_id:
             txn = LoanPayments.query.filter_by(provider_order_id=order_id).first()
+            if txn is None:
+                # Not an EMI payment: bill payments share this webhook URL.
+                from portal.routes.bills.routes import handle_gateway_webhook
+                handle_gateway_webhook(order_id, payment, event)
             if txn:
                 try:
                     apply_gateway_payment(txn, {**payment, 'order_id': order_id}, 'WEBHOOK')

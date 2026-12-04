@@ -1,5 +1,5 @@
 """
-LendEase API — FastAPI entry point.
+Kredo API — FastAPI entry point.
 
     python app.py                                   # http://127.0.0.1:5050, docs at /v1/doc
     uvicorn app:app --host 127.0.0.1 --port 5050    # same, without auto-reload

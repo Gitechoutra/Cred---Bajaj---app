@@ -9,6 +9,7 @@ import { PaymentReceipt } from "../../components/PaymentFlow";
 import { PAYMENT_STATUS, fmtDate, fmtINR } from "../../utils/format";
 import { Badge, Card, EmptyState, ModalShell, Skeleton } from "../../components/ui";
 import { PageHeader } from "./AppShell";
+import { loadAllLoans, loanHref, loanName } from "../../utils/tracked";
 
 /** App destinations and actions you can search for. */
 const ACTIONS = [
@@ -39,8 +40,8 @@ export function SearchPage() {
 
   useEffect(() => {
     inputRef.current?.focus();
-    Promise.all([api("/loans"), api("/cards"), api("/payments?per_page=50"), api("/scan/payments?limit=50")]).then(([l, c, p, s]) =>
-      setData({ loans: l.ok ? l.data.loans : [], cards: c.ok ? c.data.cards : [],
+    Promise.all([loadAllLoans(api), api("/cards"), api("/payments?per_page=50"), api("/scan/payments?limit=50")]).then(([l, c, p, s]) =>
+      setData({ loans: l.ok ? l.loans : [], cards: c.ok ? c.data.cards : [],
                 payments: p.ok ? p.data.payments : [], payees: s.ok ? s.data.payments : [] }));
   }, [api]);
 
@@ -49,7 +50,7 @@ export function SearchPage() {
     if (!query || !data) return null;
     return {
       actions: ACTIONS.filter((a) => matches(`${a.label} ${a.keywords}`, query)),
-      loans: data.loans.filter((l) => matches(`${l.product_name} ${l.provider_name} ${l.masked_number} loan emi`, query)),
+      loans: data.loans.filter((l) => matches(`${l.product_name} ${l.nickname || ""} ${l.provider_name} ${l.masked_number} loan emi`, query)),
       cards: data.cards.filter((c) => matches(`${c.provider.name} ${c.provider.short_name} ${c.last4} ${c.provider.card_product_name || ""} card`, query)),
       payments: data.payments.filter((p) => matches(`${p.receipt_number} ${p.loan_label} ${p.total} ${p.status} ${PAYMENT_STATUS[p.status]?.label || ""} ${p.card_label || ""} payment`, query)),
       payees: data.payees.filter((r) => matches(`${r.payee_name || ""} ${r.payee_vpa} ${r.amount || ""}`, query)),
@@ -96,9 +97,9 @@ export function SearchPage() {
             <Row key={a.label} onClick={() => navigate(a.to)} icon={<a.icon className="w-[18px] h-[18px] text-accent" aria-hidden />} title={a.label} />
           )} />
           <Group title="Loans" items={results.loans} render={(l) => (
-            <Row key={l.loan_id} onClick={() => navigate(`/dashboard/loans/${l.loan_id}`)}
+            <Row key={l.loan_id} onClick={() => navigate(loanHref(l))}
               icon={<Landmark className="w-[18px] h-[18px] text-accent" aria-hidden />}
-              title={`${l.product_name || "Loan"} ${l.masked_number}`} sub={l.provider_name} />
+              title={`${loanName(l)} ${l.masked_number}`} sub={l.provider_name} />
           )} />
           <Group title="Cards" items={results.cards} render={(c) => (
             <Row key={c.card_id} onClick={() => navigate("/dashboard/cards")} icon={<BankLogo provider={c.provider} size="sm" />}

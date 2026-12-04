@@ -77,6 +77,11 @@ export const router = createBrowserRouter([
       { path: "emis/:loanId", lazy: app("EmiDetailPage", "EmisPage") },
       { path: "loans", lazy: app("LoansPage", "LoansPage") },
       { path: "loans/:loanId", lazy: app("LoanDetailPage", "LoansPage") },
+      { path: "tracked/:trackedId", lazy: app("TrackedLoanPage", "TrackedLoans") },   // self-tracked loans / EMIs
+      { path: "bill-pay", lazy: app("BillPayPage", "BillPay") },                       // Bills & Payments
+      { path: "bill-pay/return", lazy: app("BillReturnPage", "BillPay") },             // Cashfree return_url (bills)
+      { path: "bill-pay/payments/:paymentId", lazy: app("BillPaymentPage", "BillPay") },
+      { path: "bill-pay/:category", lazy: app("BillCategoryPage", "BillForm") },
       { path: "history", lazy: app("HistoryPage", "HistoryPage") },
       { path: "settings", lazy: app("SettingsPage", "SettingsPage") },
       { path: "profile", element: <Navigate to="/dashboard/settings" replace /> },

@@ -98,7 +98,7 @@ function TopBar() {
   return (
     <header className="fixed top-0 inset-x-0 z-50 h-16 bg-surface/90 backdrop-blur-md border-b border-line">
       <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center gap-4">
-        <Link to="/dashboard" aria-label="LendEase home" className="shrink-0 rounded-xl"><Logo size="sm" /></Link>
+        <Link to="/dashboard" aria-label="Kredo home" className="shrink-0 rounded-xl"><Logo size="sm" /></Link>
         <div className="ml-auto flex items-center gap-2 shrink-0">
           <button type="button" onClick={() => navigate("/dashboard/settings#security")}
             className={`hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-semibold transition-colors

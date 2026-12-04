@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, CheckCircle2, Clock, Info, Landmark } from "lucide-react";
+import { Link } from "react-router";
+import { CalendarClock, CheckCircle2, Clock, Info, Landmark, PiggyBank, Wallet } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { PAYMENT_STATUS, fmtDate, fmtINR } from "../../utils/format";
 import { classifyDues, dueLabel } from "../../utils/loans";
@@ -8,6 +9,8 @@ import { useApp } from "./AppContext";
 import { PageHeader } from "./AppShell";
 import { PaymentList } from "./PaymentList";
 import { Segmented } from "./Segmented";
+import { PayButton } from "./TrackedLoans";
+import { loadAllLoans, loanName } from "../../utils/tracked";
 
 /**
  * Bills: EMI dues built from the lender's figures, plus payments.
@@ -17,16 +20,18 @@ import { Segmented } from "./Segmented";
  */
 export function BillsPage() {
   const { api } = useAuth();
-  const { openPay, version } = useApp();
+  const { version } = useApp();
   const [tab, setTab] = useState("pending");
   const [loans, setLoans] = useState(null);
   const [open, setOpen] = useState(null);
   const [error, setError] = useState("");
+  const [recorded, setRecorded] = useState(null);
 
   const load = useCallback(async () => {
-    const [l, o] = await Promise.all([api("/loans"), api("/payments?status=OPEN&per_page=50")]);
-    if (l.ok) { setLoans(l.data.loans); setError(""); } else setError(l.message);
+    const [l, o, t] = await Promise.all([loadAllLoans(api), api("/payments?status=OPEN&per_page=50"), api("/tracked-loans/payments?limit=50")]);
+    if (l.ok) { setLoans(l.loans.filter((x) => x.loan_status !== "CLOSED")); setError(""); } else setError(l.message);
     setOpen(o.ok ? o.data.payments : []);
+    setRecorded(t.ok ? t.data.payments : []);
   }, [api]);
   useEffect(() => { load(); }, [load, version]);
 
@@ -48,8 +53,24 @@ export function BillsPage() {
       {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner> : (
         <Card className="p-4 sm:p-6">
           {tab === "paid" ? (
-            <PaymentList status="SUCCESS" version={version} emptyTitle="No paid bills yet"
-              emptyText="EMIs you pay here appear once Cashfree confirms them." />
+            <>
+              {recorded?.length > 0 && (
+                <div className="mb-6">
+                  <h3 className="text-sm font-bold text-fg mb-1">Recorded by you</h3>
+                  <ul className="divide-y divide-line">
+                    {recorded.map((p) => (
+                      <BillRow key={p.id} icon={p.kind === "EMI" ? Wallet : PiggyBank}
+                        title={<Link to={`/dashboard/tracked/${p.loan_id}`} className="hover:text-accent">{`${fmtINR(p.amount)} · ${p.loan_label}`}</Link>}
+                        sub={`${p.kind === "EMI" ? "EMI" : "Prepayment"} · ${fmtDate(p.paid_on)} · ${p.lender_name}${p.note ? ` · ${p.note}` : ""}`}
+                        badge={<Badge tone="success">Paid</Badge>} />
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <h3 className="text-sm font-bold text-fg mb-1">Paid through Kredo</h3>
+              <PaymentList status="SUCCESS" version={version} emptyTitle="No paid bills yet"
+                emptyText="EMIs you pay here appear once Cashfree confirms them." />
+            </>
           ) : !dues || open === null ? (
             <div className="space-y-2.5">{[0, 1].map((i) => <Skeleton key={i} className="h-16" />)}</div>
           ) : tab === "pending" ? (
@@ -68,32 +89,32 @@ export function BillsPage() {
                 })}
                 {dues.pending.map(({ loan, days }) => (
                   <BillRow key={loan.loan_id} icon={CalendarClock} tone="danger"
-                    title={`${loan.product_name || "Loan"} ${loan.masked_number}`}
-                    sub={`${loan.emi_amount ? `EMI ${fmtINR(loan.emi_amount)} · ` : ""}${loan.next_due_date ? `${fmtDate(loan.next_due_date)} · ${dueLabel(days)}` : "Marked overdue by your lender"}`}
+                    title={`${loanName(loan)} ${loan.masked_number}`.trim()}
+                    sub={`${loan.tracked && loan.overdue_count > 1 ? `${loan.overdue_count} EMIs · ${fmtINR(loan.overdue_amount)} · ` : loan.emi_amount ? `EMI ${fmtINR(loan.emi_amount)} · ` : ""}${loan.next_due_date ? `${fmtDate(loan.next_due_date)} · ${dueLabel(days)}` : "Marked overdue by your lender"}`}
                     badge={<Badge tone="danger">{days !== null && days === 0 ? "Due today" : "Overdue"}</Badge>}
-                    action={<Button size="sm" onClick={() => openPay(loan)}>{loan.open_payment_id ? "Status" : "Pay now"}</Button>} />
+                    action={<PayButton loan={loan} />} />
                 ))}
               </ul>
             )
           ) : (
             dues.upcoming.length === 0 && dues.undated.length === 0 ? (
-              <EmptyState icon={CalendarClock} title="No upcoming EMIs" text="Link a loan to see its upcoming EMIs." />
+              <EmptyState icon={CalendarClock} title="No upcoming EMIs" text="Add a loan or EMI on the Loans or EMIs page to see its upcoming dues here." />
             ) : (
               <>
                 <ul className="divide-y divide-line">
                   {dues.upcoming.map(({ loan, days }) => (
                     <BillRow key={loan.loan_id} icon={CalendarClock}
-                      title={`${loan.product_name || "Loan"} ${loan.masked_number}`}
+                      title={`${loanName(loan)} ${loan.masked_number}`.trim()}
                       sub={`${loan.emi_amount ? `EMI ${fmtINR(loan.emi_amount)} · ` : ""}${fmtDate(loan.next_due_date)} · ${dueLabel(days)}`}
                       badge={<Badge tone={days <= 5 ? "warning" : "neutral"}>{days <= 5 ? "Due soon" : "Scheduled"}</Badge>}
-                      action={<Button size="sm" variant={days <= 5 ? "primary" : "secondary"} onClick={() => openPay(loan)}>Pay now</Button>} />
+                      action={<PayButton loan={loan} variant={days <= 5 ? "primary" : "secondary"} />} />
                   ))}
                   {dues.undated.map(({ loan }) => (
                     <BillRow key={loan.loan_id} icon={Landmark}
                       title={`${loan.product_name || "Loan"} ${loan.masked_number}`}
                       sub={`${loan.provider_name} does not share the due date or EMI amount through this verification`}
                       badge={<Badge>Date not shared</Badge>}
-                      action={<Button size="sm" variant="secondary" onClick={() => openPay(loan)}>Pay now</Button>} />
+                      action={<PayButton loan={loan} variant="secondary" />} />
                   ))}
                 </ul>
                 {dues.undated.length > 0 && (

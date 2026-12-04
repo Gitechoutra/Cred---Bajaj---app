@@ -3,7 +3,7 @@ Customer registration with email verification, email + password login, session r
 app unlock (MPIN or biometric) and logout.
 
 Flow:
-  /register          name, mobile, email, password → the account is saved and a 5-digit code is
+  /register          name, mobile, email, password → the account is saved and a 6-digit code is
                      emailed to the registered address; returns a challenge_id.
   /register/resend   challenge_id → a new code to the same address (the previous code stops working).
   /register/verify   challenge_id + code → the email is verified and the session starts
@@ -64,7 +64,7 @@ from . import logger, router
 
 # A sign-up verification can be resumed (resend / verify) for this long after the code was first sent.
 VERIFICATION_MAX_AGE = timedelta(minutes=30)
-CODE_SENT_MESSAGE = 'A 5-digit verification code has been sent to your registered email address.'
+CODE_SENT_MESSAGE = 'A 6-digit verification code has been sent to your registered email address.'
 
 
 def user_payload(user):
@@ -220,7 +220,7 @@ def _email_unavailable():
 
 @router.post('/register', status_code=201, summary='Register',
              description='Create a customer account: full_name, mobile_number, email, password, confirm_password. '
-                         'A 5-digit code is emailed to the address and a challenge_id is returned; the account '
+                         'A 6-digit code is emailed to the address and a challenge_id is returned; the account '
                          'is usable once the code is verified on /register/verify.',
              dependencies=[rate_limit('5 per minute'), rate_limit('20 per hour')])
 def register(request: Request, payload: Optional[RegisterIn] = None):
@@ -259,7 +259,7 @@ def register(request: Request, payload: Optional[RegisterIn] = None):
         sent, err = _start_verification(user, request)
         if err:
             return err
-        sent['message'] = 'Account created. Enter the 5-digit code sent to your email to verify it.'
+        sent['message'] = 'Account created. Enter the 6-digit code sent to your email to verify it.'
         return ok(sent, 201)
     except IntegrityError:
         db.session.rollback()
@@ -373,7 +373,7 @@ def register_verify(payload: Optional[CodeVerifyIn] = None):
 @router.post('/login', summary='Login (email + password)',
              description='Check email + password and start the session (refresh token in an httpOnly cookie + '
                          'access token). No code is sent. A wrong email and a wrong password get the same answer. '
-                         'If the account has not verified its email yet, a new 5-digit code is emailed instead and '
+                         'If the account has not verified its email yet, a new 6-digit code is emailed instead and '
                          'the response is 403 EMAIL_NOT_VERIFIED with a challenge_id for /register/verify.',
              dependencies=[rate_limit('10 per minute'), rate_limit('10 per 15 minutes', key_func=_email_rate_key)])
 def login(request: Request, payload: Optional[LoginIn] = None):
@@ -408,7 +408,7 @@ def login(request: Request, payload: Optional[LoginIn] = None):
                 return err
             audit('LOGIN_EMAIL_UNVERIFIED', user.user_id, 'LOGIN', status='FAILED')
             sent.pop('message', None)
-            return fail('Verify your email address to finish creating your account. We have sent a 5-digit '
+            return fail('Verify your email address to finish creating your account. We have sent a 6-digit '
                         'code to it.', 403, code='EMAIL_NOT_VERIFIED', **sent)
 
         now = utcnow()

@@ -1,4 +1,4 @@
-# LendEase — full stack: MySQL + FastAPI backend + nginx-served frontend.
+# Kredo — full stack: MySQL + FastAPI backend + nginx-served frontend.
 #
 #   1. cp .env.example .env                    (Compose settings: DB passwords, port)
 #   2. cp backend/.env.example backend/.env    (app secrets, Cashfree keys, SMTP, Admin/Support)
@@ -9,7 +9,7 @@
 # Values below override backend/.env where the container setup needs something different
 # (database host, public origin).
 
-name: lendease
+name: kredo
 
 services:
   db:
@@ -17,7 +17,7 @@ services:
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-Money}
-      MYSQL_USER: ${MYSQL_USER:-lendease}
+      MYSQL_USER: ${MYSQL_USER:-kredo}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
@@ -39,7 +39,7 @@ services:
       - path: ./backend/.env
         required: true
     environment:
-      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-lendease}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE:-Money}
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-kredo}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE:-Money}
       AUTO_CREATE_TABLES: "false"
       FRONTEND_URL: ${PUBLIC_URL:-http://localhost:8080}
       CORS_ORIGINS: ${PUBLIC_URL:-http://localhost:8080}

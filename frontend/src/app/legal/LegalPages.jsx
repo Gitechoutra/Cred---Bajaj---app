@@ -25,7 +25,7 @@ function LegalLayout({ title, intro, children }) {
     <div className="min-h-dvh bg-page text-fg flex flex-col">
       <header className="border-b border-line bg-surface">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link to="/" aria-label="LendEase home"><Logo size="sm" /></Link>
+          <Link to="/" aria-label="Kredo home"><Logo size="sm" /></Link>
           <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg">
             <ArrowLeft className="w-4 h-4" aria-hidden /> Home
           </Link>

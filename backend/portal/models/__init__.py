@@ -16,3 +16,5 @@ from .loan_link_attempts import LoanLinkAttempts              # noqa: F401
 from .loan_payments import LoanPayments                       # noqa: F401
 from .qr_payments import QrPayments                           # noqa: F401
 from .password_resets import PasswordResets                     # noqa: F401
+from .tracked_loans import TrackedLoans, TrackedLoanPayments      # noqa: F401
+from .bill_pay import BillCategories, Billers, SavedBillers, BillPayments   # noqa: F401

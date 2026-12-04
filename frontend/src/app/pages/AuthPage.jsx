@@ -7,11 +7,11 @@ import { OtpInput } from "../components/OtpInput";
 import { Banner, Button, Field, inputCls } from "../components/ui";
 import { validateEmail, validateLoginOtp, validateMobile, validateName, validatePassword } from "../utils/validation";
 
-const CODE_LENGTH = 5;
+const CODE_LENGTH = 6;          // the server also sends code_length; that value wins
 
 const JOURNEY = [
   { icon: UserRound, title: "Create your account", text: "Your details, email and a password." },
-  { icon: MailCheck, title: "Verify your email", text: "A 5-digit code, once, when you sign up. Then just your password." },
+  { icon: MailCheck, title: "Verify your email", text: "A 6-digit code, once, when you sign up. Then just your password." },
   { icon: CreditCard, title: "Link your credit card", text: "Choose your bank and confirm with an OTP." },
   { icon: Fingerprint, title: "Secure the app", text: "4-digit MPIN, plus fingerprint or Face ID." },
   { icon: LayoutDashboard, title: "Pay your EMIs", text: "With your linked credit card." },
@@ -34,7 +34,7 @@ function PasswordInput({ fieldProps, error, value, onChange, autoComplete, place
   );
 }
 
-/** Registration (details + password → 5-digit code sent to the registered email, which verifies it
+/** Registration (details + password → 6-digit code sent to the registered email, which verifies it
  *  and signs the user in) and sign-in (email + password only). An account that never finished
  *  verifying its email is sent to the code screen when it signs in. */
 export function AuthPage() {
@@ -162,7 +162,7 @@ export function AuthPage() {
     setOtp("");
     if (r.ok) {
       setChallenge(r.data);
-      setCodeNote({ tone: "success", text: "A new 5-digit code has been sent. Earlier codes no longer work." });
+      setCodeNote({ tone: "success", text: "A new 6-digit code has been sent. Earlier codes no longer work." });
       startCooldown(r.data.resend_after ?? 60);
       return;
     }
@@ -179,7 +179,7 @@ export function AuthPage() {
       {/* Brand panel — journey preview instead of illustrations */}
       <aside className="hidden lg:flex relative overflow-hidden bg-ink-950 text-white p-12 xl:p-16 flex-col justify-between">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(60%_50%_at_10%_0%,rgb(0_245_184/0.22),transparent_70%),radial-gradient(50%_40%_at_100%_100%,rgb(0_145_112/0.25),transparent_70%)]" />
-        <div className="relative"><Link to="/" aria-label="LendEase home"><Logo inverse /></Link></div>
+        <div className="relative"><Link to="/" aria-label="Kredo home"><Logo inverse /></Link></div>
         <div className="relative max-w-md">
           <h2 className="text-4xl xl:text-[44px] font-extrabold leading-[1.1] tracking-tight">
             Your credit cards,<br /><span className="text-mint-500">linked and secured.</span>
@@ -213,7 +213,7 @@ export function AuthPage() {
       {/* Form */}
       <main className="flex flex-col px-4 sm:px-8 py-8 sm:py-12 lg:justify-center brand-glow lg:bg-none">
         <div className="w-full max-w-[440px] mx-auto">
-          <Link to="/" aria-label="LendEase home" className="lg:hidden inline-block mb-10"><Logo /></Link>
+          <Link to="/" aria-label="Kredo home" className="lg:hidden inline-block mb-10"><Logo /></Link>
 
           {step === "details" ? (
             <>
@@ -221,7 +221,7 @@ export function AuthPage() {
                 {mode === "register" ? "Create your account" : "Welcome back"}
               </h1>
               <p className="text-muted mt-2">
-                {mode === "register" ? "Start with a few details and choose a password. We'll email you a 5-digit code to verify your address."
+                {mode === "register" ? "Start with a few details and choose a password. We'll email you a 6-digit code to verify your address."
                   : "Sign in with your email and password."}
               </p>
 
@@ -298,7 +298,7 @@ export function AuthPage() {
               </button>
               <h1 className="text-[28px] sm:text-3xl font-extrabold tracking-tight text-fg mt-5">Verify your email</h1>
               <p className="text-muted mt-2">
-                A 5-digit verification code has been sent to your registered email address
+                A 6-digit verification code has been sent to your registered email address
                 {challenge?.email ? <> <span className="font-semibold text-fg">{challenge.email}</span></> : null}.
                 It's valid for 5 minutes. You only need to do this once.
               </p>
@@ -312,10 +312,10 @@ export function AuthPage() {
               )}
 
               <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="mt-7">
-                <OtpInput value={otp} length={CODE_LENGTH} onChange={(v) => { setOtp(v); setErrors({}); }} onComplete={verify}
-                  disabled={busy} error={errors.otp} autoFocus label="5-digit verification code" />
+                <OtpInput value={otp} length={challenge?.code_length || CODE_LENGTH} onChange={(v) => { setOtp(v); setErrors({}); }} onComplete={verify}
+                  disabled={busy} error={errors.otp} autoFocus label="6-digit verification code" />
                 <p className="min-h-6 mt-2 text-[13px] text-danger-fg" role="alert">{errors.otp}</p>
-                <Button type="submit" size="lg" className="w-full mt-3" loading={busy} disabled={otp.length !== CODE_LENGTH}>
+                <Button type="submit" size="lg" className="w-full mt-3" loading={busy} disabled={otp.length !== (challenge?.code_length || CODE_LENGTH)}>
                   Verify and continue
                 </Button>
               </form>

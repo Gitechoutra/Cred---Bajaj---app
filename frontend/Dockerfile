@@ -1,4 +1,4 @@
-# LendEase web app: build with Vite, serve with nginx (which also proxies /v1 to the API)
+# Kredo web app: build with Vite, serve with nginx (which also proxies /v1 to the API)
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./

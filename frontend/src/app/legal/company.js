@@ -4,8 +4,8 @@
  * Have the legal pages reviewed by a lawyer.
  */
 export const COMPANY = {
-  brand: "LendEase",
-  legalName: "",              // registered business name, e.g. "LendEase Technologies Private Limited"
+  brand: "Kredo",
+  legalName: "",              // registered business name, e.g. "Kredo Technologies Private Limited"
   address: "",                // registered office address
   supportEmail: "",           // e.g. "support@yourdomain.com"
   supportPhone: "",           // e.g. "+91 98765 43210"

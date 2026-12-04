@@ -28,6 +28,8 @@ from portal.helpers.auth import Auth, auth_required, clear_refresh_cookie, revok
 from portal.helpers.email import email_configured, send_email, send_password_reset_email
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.validators import PASSWORD_MAX, Validator, validate_email, validate_password
+from portal.models.bill_pay import BillPayments, SavedBillers
+from portal.models.tracked_loans import TrackedLoanPayments, TrackedLoans
 from portal.models.base import new_public_id, utcnow
 from portal.models.card_link_attempts import CardLinkAttempts
 from portal.models.email_verifications import EmailVerifications
@@ -309,6 +311,13 @@ def erase_customer(user):
         # Only the last 4 digits remain, for the receipts of past payments.
         card.status, card.is_primary, card.identifiers = LinkedCardStatus.REMOVED, False, None
         card.gateway_token_id = card.gateway_token_saved_at = None
+    # Self-tracked loans are the customer's own notes, not payment records: erase them.
+    TrackedLoanPayments.query.filter(TrackedLoanPayments.user_id == uid).delete(synchronize_session=False)
+    TrackedLoans.query.filter(TrackedLoans.user_id == uid).delete(synchronize_session=False)
+    # Saved billers go; bill payment records stay (law), without the account details.
+    BillPayments.query.filter(BillPayments.user_id == uid).update(
+        {'saved_biller_id': None, 'details_encrypted': None}, synchronize_session=False)
+    SavedBillers.query.filter(SavedBillers.user_id == uid).delete(synchronize_session=False)
     for loan in LoanAccounts.query.filter_by(user_id=uid):
         loan.status, loan.customer_ref_encrypted = LoanLinkStatus.UNLINKED, None
     revoke_all_sessions(uid, 'ACCOUNT_DELETED')

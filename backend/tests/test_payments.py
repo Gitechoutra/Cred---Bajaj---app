@@ -294,7 +294,7 @@ def test_failed_webhook_then_alert(app, sent_otps, cashfree, monkeypatch):
     oid = _session(c, token, loan).json()['response']['checkout']['order_id']
     _webhook(c, _event(cashfree, cashfree.pay(oid, status='FAILED'), 'PAYMENT_FAILED_WEBHOOK'))
     from portal.models.loan_payments import LoanPayments
-    assert LoanPayments.query.one().status == 'FAILED' and mails == ['LendEase: Payment failed']
+    assert LoanPayments.query.one().status == 'FAILED' and mails == ['Kredo: Payment failed']
 
 
 def test_signature_matches_cashfree_algorithm():
@@ -385,7 +385,7 @@ def test_history_status_filter_and_payment_alert(app, sent_otps, cashfree, monke
     oid = _session(c, token, loan).json()['response']['checkout']['order_id']
     cashfree.pay(oid)
     _verify(c, token, oid)
-    assert mails == ['LendEase: Payment successful']
+    assert mails == ['Kredo: Payment successful']
     assert c.get('/v1/payments?status=SUCCESS', headers=auth(token)).json()['response']['total'] == 1
     assert c.get('/v1/payments?status=FAILED', headers=auth(token)).json()['response']['total'] == 0
 

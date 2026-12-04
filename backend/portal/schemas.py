@@ -45,7 +45,7 @@ class ChallengeIn(RequestBody):
 
 
 class CodeVerifyIn(ChallengeIn):
-    otp: Any = _f('The 5-digit code emailed to the registered address', '12345')
+    otp: Any = _f('The 6-digit code emailed to the registered address', '123456')
 
 
 class UnlockIn(RequestBody):
@@ -134,3 +134,66 @@ class ScanPaymentIn(RequestBody):
     merchant_code: Any = _f('Merchant category code from the QR')
     amount: Any = _f('Amount from the QR, if any', '250.00')
     note: Any = _f('Note from the QR')
+
+
+# ── Tracked loans / EMI calculator ──────────────────────────────────────────
+
+class EmiCalculateIn(RequestBody):
+    principal: Any = _f('Loan amount in rupees', '500000')
+    annual_rate: Any = _f('Interest rate per year, % (reducing balance)', '10.5')
+    tenure_months: Any = _f('Tenure in months', 60)
+    first_emi_date: Any = _f('First EMI date, YYYY-MM-DD (default: a month from today)', '2027-01-05')
+    emi_amount: Any = _f('Optional: the EMI on your loan statement (calculated when omitted)')
+
+
+class TrackedLoanIn(EmiCalculateIn):
+    category: Any = _f('LOAN or EMI (a purchase on EMI)', 'LOAN')
+    product_key: Any = _f('Loan type: personal, home, car, mobile, laptop …', 'personal')
+    lender_name: Any = _f('Bank / NBFC name', 'HDFC Bank')
+    nickname: Any = _f('Optional label', 'Wedding loan')
+    account_last4: Any = _f('Optional: last 4 characters of the loan account number', '4821')
+    emis_paid: Any = _f('EMIs already paid before you started tracking', 0)
+
+
+class TrackedLoanPatchIn(EmiCalculateIn):
+    lender_name: Any = _f('Bank / NBFC name')
+    nickname: Any = _f('Optional label')
+    account_last4: Any = _f('Last 4 characters of the loan account number')
+
+
+class TrackedPaymentIn(RequestBody):
+    kind: Any = _f('EMI or PREPAYMENT', 'EMI')
+    count: Any = _f('EMI only: how many unpaid instalments to mark paid (default 1)', 1)
+    amount: Any = _f('PREPAYMENT only: amount in rupees', '50000')
+    paid_on: Any = _f('Payment date, YYYY-MM-DD (default: today)', '2026-12-03')
+    note: Any = _f('Optional note', 'Paid via NetBanking')
+
+
+# ── Bills & Payments ────────────────────────────────────────────────────────
+
+class BillFetchIn(RequestBody):
+    category: Any = _f('Bill category code (GET /bills/catalogue)', 'ELECTRICITY')
+    biller: Any = _f('Biller code (GET /bills/billers)', 'ELECTRICITY:BESCOM')
+    details: Any = _f("The category's form fields", {'state': 'Karnataka', 'account': '1234567890'})
+
+
+class SavedBillerIn(BillFetchIn):
+    nickname: Any = _f('Optional label', 'Home electricity')
+    is_favourite: Any = _f('Favourite (true / false)', True)
+    amount: Any = _f('Usual amount (rent, subscription)')
+    frequency: Any = _f('MONTHLY | QUARTERLY | HALF_YEARLY | YEARLY (reminder)')
+    next_due_date: Any = _f('Next due date YYYY-MM-DD (reminder)')
+
+
+class BillPaymentIn(BillFetchIn):
+    amount: Any = _f('Amount in rupees', '1450.00')
+    bill_token: Any = _f('From POST /bills/fetch (required for FETCH bills)')
+    plan_id: Any = _f('From POST /bills/plans (PLANS bills)')
+    saved_biller_id: Any = _f('Pay a saved biller')
+    save: Any = _f('Save this biller after paying (true / false)', False)
+    nickname: Any = _f('Nickname when saving')
+    idempotency_key: Any = _f('Unique key per payment attempt (16–64 chars)')
+
+
+class BillVerifyIn(RequestBody):
+    order_id: Any = _f('The Cashfree order id (transaction ID)')

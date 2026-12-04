@@ -14,8 +14,8 @@ export function validateMobile(v) {
 
 export const validateOtp = (v) => (/^\d{6}$/.test(String(v || "")) ? "" : "Enter the 6-digit code.");
 
-/** The 5-digit code emailed at sign-in. */
-export const validateLoginOtp = (v) => (/^\d{5}$/.test(String(v || "")) ? "" : "Enter the 5-digit code.");
+/** The 6-digit code emailed when a new account verifies its email. */
+export const validateLoginOtp = (v) => (/^\d{6}$/.test(String(v || "")) ? "" : "Enter the 6-digit code.");
 
 /** A new password: 8–128 characters with at least one letter and one number. */
 export function validatePassword(v) {

@@ -1,5 +1,5 @@
 """
-LendEase backend — FastAPI application factory.
+Kredo backend — FastAPI application factory.
 
     from portal import create_app
     app = create_app()          # app.py does this; run with `python app.py` or uvicorn app:app
@@ -18,7 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import database as db  # noqa: F401  (`from portal import db` → db.session, db.create_all, ...)
 
 API_PREFIX = '/v1'
-DESCRIPTION = ('Backend API for LendEase — registration, loan linking, app security, cards and EMI payments. '
+DESCRIPTION = ('Backend API for Kredo — registration, loan linking, app security, cards and EMI payments. '
                'Every response is an envelope: {"bool": true|false, "status": <http code>, "response": {...}}.')
 
 TAGS = [

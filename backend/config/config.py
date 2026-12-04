@@ -16,7 +16,7 @@ def _bool(name, default=False):
 
 
 class BaseConfig:
-    APP_NAME = os.getenv('APP_NAME', 'LendEase')
+    APP_NAME = os.getenv('APP_NAME', 'Kredo')
     APP_ENV = 'DEV'
     DEBUG = False
     TESTING = False
@@ -91,7 +91,7 @@ class BaseConfig:
 
     # ── Sign-up: a one-time code to the registered email verifies a new account ──
     # Login itself is email + password only. (The older LOGIN_OTP_* variable names still work.)
-    SIGNUP_OTP_LENGTH = 5
+    SIGNUP_OTP_LENGTH = 6
     SIGNUP_OTP_TTL_SECONDS = int(os.getenv('SIGNUP_OTP_TTL_SECONDS') or os.getenv('LOGIN_OTP_TTL_SECONDS') or 300)
     SIGNUP_OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv('SIGNUP_OTP_RESEND_COOLDOWN_SECONDS')
                                              or os.getenv('LOGIN_OTP_RESEND_COOLDOWN_SECONDS') or 60)
@@ -105,7 +105,7 @@ class BaseConfig:
 
     # ── WebAuthn (fingerprint / Face ID) ──────────────────────────────────
     WEBAUTHN_RP_ID = os.getenv('WEBAUTHN_RP_ID', 'localhost')
-    WEBAUTHN_RP_NAME = os.getenv('WEBAUTHN_RP_NAME', 'LendEase')
+    WEBAUTHN_RP_NAME = os.getenv('WEBAUTHN_RP_NAME', 'Kredo')
     WEBAUTHN_ORIGIN = os.getenv('WEBAUTHN_ORIGIN', 'http://localhost:3000')
 
     # ── Field encryption (provider references / tokens) ───────────────────
@@ -148,6 +148,10 @@ class BaseConfig:
     # loan-repayment biller). Until one is configured, live-mode payments are refused.
     LOAN_SETTLEMENT_PROVIDER = os.getenv('LOAN_SETTLEMENT_PROVIDER', '').strip().lower()
     PAYMENT_CONVENIENCE_FEE_INR = os.getenv('PAYMENT_CONVENIENCE_FEE_INR', '0.00')
+    # Bills & Payments: the BBPS / payout adapter that pays billers (providers/bill_pay). Empty = none,
+    # so bill payment is unavailable (bills can still be saved and tracked).
+    BILLPAY_PROVIDER = os.getenv('BILLPAY_PROVIDER', '').strip().lower()
+    BILL_PAYMENT_FEE_INR = os.getenv('BILL_PAYMENT_FEE_INR', '0.00')
     MIN_EMI_PAYMENT_INR = os.getenv('MIN_EMI_PAYMENT_INR', '1.00')
     MAX_EMI_PAYMENT_INR = os.getenv('MAX_EMI_PAYMENT_INR', '500000')
 
@@ -178,6 +182,8 @@ class TestingConfig(BaseConfig):
     CASHFREE_NOTIFY_URL = ''
     CASHFREE_RETURN_URL = ''
     PAYMENT_CONVENIENCE_FEE_INR = '0.00'
+    BILLPAY_PROVIDER = ''
+    BILL_PAYMENT_FEE_INR = '0.00'
     DATA_ENCRYPTION_KEY = 'mW1eJ7cRk6yQx2Yp0w5S3qQyQ9pM8aV1hB4nD6fG2jA='
     # Fixed staff credentials for tests (never the developer's .env values).
     ADMIN_EMAIL = 'admin@test.local'

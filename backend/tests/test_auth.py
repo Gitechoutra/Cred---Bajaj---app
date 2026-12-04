@@ -1,4 +1,4 @@
-"""Registration with an emailed 5-digit verification code, email + password login (no code),
+"""Registration with an emailed 6-digit verification code, email + password login (no code),
 sessions, MPIN unlock."""
 
 import logging
@@ -22,7 +22,7 @@ def _resend(c, challenge_id, **extra):
 
 
 def _wrong(code):
-    return '00000' if code != '00000' else '11111'
+    return '000000' if code != '000000' else '111111'
 
 
 def _challenge(challenge_id):
@@ -56,8 +56,8 @@ def test_registration_emails_a_code_and_starts_no_session(app, sent_otps, caplog
     body = r.json()['response']
     code = sent_otps['signup:' + EMAIL]
     assert body['challenge_id'] and body['email'] == 'as•••@example.com'
-    assert body['code_length'] == 5 and body['expires_in'] == 300 and body['resend_after'] == 60
-    assert len(code) == 5 and code.isdigit()
+    assert body['code_length'] == 6 and body['expires_in'] == 300 and body['resend_after'] == 60
+    assert len(code) == 6 and code.isdigit()
     assert sent_otps['signup_sends'] == [EMAIL]                             # only the registered address
     assert code not in r.text and code not in caplog.text                  # never in the response or logs
     assert 'access_token' not in body
@@ -119,7 +119,7 @@ def test_console_provider_shows_the_code_in_development(app):
     """Without SMTP (EMAIL_PROVIDER=console, never allowed in PROD) the code is shown on screen."""
     c = app.test_client()
     body = sign_up(c).json()['response']
-    assert body['dev_console_otp'] is True and len(body['dev_otp']) == 5
+    assert body['dev_console_otp'] is True and len(body['dev_otp']) == 6
     assert _verify(c, body['challenge_id'], body['dev_otp']).status_code == 200
 
 
@@ -269,7 +269,7 @@ def test_one_users_code_cannot_verify_another(app, sent_otps):
 
 
 def test_code_is_bound_to_the_verification_not_just_the_digits(app, sent_otps):
-    """The same 5 digits on a different verification of the same user do not match (HMAC keyed by challenge)."""
+    """The same 6 digits on a different verification of the same user do not match (HMAC keyed by challenge)."""
     from portal.routes.authentication.routes import _code_hash
     c = app.test_client()
     cid1 = _signup_cid(c)
@@ -303,7 +303,7 @@ def test_resend_only_ever_goes_to_the_registered_email(app, sent_otps):
     _age(cid, seconds=61)
     assert _resend(c, cid, email='attacker@example.com').status_code == 200
     _age(cid, seconds=61)
-    _verify(c, cid, '00000', email='attacker@example.com')
+    _verify(c, cid, '000000', email='attacker@example.com')
     assert set(sent_otps['signup_sends']) == {EMAIL}
     assert 'signup:attacker@example.com' not in sent_otps
 
@@ -360,7 +360,7 @@ def test_smtp_failure_is_reported_and_can_be_retried(app, sent_otps):
     assert 'access_token' not in body
     assert Users.query.filter_by(email=EMAIL).one().email_verified_at is None
     cid = body['challenge_id']
-    assert _verify(c, cid, '12345').json()['response']['code'] == 'OTP_NOT_SENT'
+    assert _verify(c, cid, '123456').json()['response']['code'] == 'OTP_NOT_SENT'
     sent_otps['smtp_down'] = False
     assert _resend(c, cid).status_code == 200          # no cooldown after a failed send
     assert _verify(c, cid, sent_otps['signup:' + EMAIL]).status_code == 200
@@ -398,14 +398,14 @@ def test_signup_email_is_html_with_the_code_and_warning(app, monkeypatch):
         def send_message(self, m): sent.append(m)
 
     app.config.update(EMAIL_PROVIDER='smtp', SMTP_HOST='smtp.example.com', SMTP_PORT=587, SMTP_USERNAME='u',
-                      SMTP_PASSWORD='p', MAIL_FROM='from@example.com', SMTP_FROM_NAME='LendEase')
+                      SMTP_PASSWORD='p', MAIL_FROM='from@example.com', SMTP_FROM_NAME='Kredo')
     try:
         monkeypatch.setattr(smtplib, 'SMTP', FakeSMTP)
         assert email_helper.send_signup_code_email('asha@example.com', '04821', 'Asha Rao')['success'] is True
     finally:
         app.config.update(EMAIL_PROVIDER='console', SMTP_HOST='', SMTP_USERNAME='', SMTP_PASSWORD='', MAIL_FROM='')
     msg = sent[0]
-    assert msg['To'] == 'asha@example.com' and 'LendEase' in msg['From'] and '04821' in msg['Subject']
+    assert msg['To'] == 'asha@example.com' and 'Kredo' in msg['From'] and '04821' in msg['Subject']
     html = msg.get_body(('html',)).get_content()
     text = msg.get_body(('plain',)).get_content()
     for part in (html, text):

@@ -45,7 +45,7 @@ export function StaffLoginPage() {
     <div className="min-h-dvh relative overflow-hidden bg-ink-950 flex flex-col">
       <div aria-hidden className="absolute inset-0 bg-[radial-gradient(55%_45%_at_15%_0%,rgb(0_245_184/0.18),transparent_70%),radial-gradient(45%_40%_at_100%_100%,rgb(0_145_112/0.22),transparent_70%)]" />
       <header className="relative max-w-5xl w-full mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-        <Link to="/" aria-label="LendEase home"><Logo inverse size="sm" /></Link>
+        <Link to="/" aria-label="Kredo home"><Logo inverse size="sm" /></Link>
         <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-400 hover:text-white">
           <ArrowLeft className="w-4 h-4" aria-hidden /> Back to site
         </Link>

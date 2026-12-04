@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ───────────────────────────────────────────────────────────────────────────
-   LendEase design tokens.
+   Kredo design tokens.
    1) Brand palette  → raw, theme-independent colours (bg-mint-600, text-gold-500 …)
    2) Semantic tokens → what components use (bg-surface, text-muted, border-line …),
       redefined for dark mode below. Components never hard-code hex values.

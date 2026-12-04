@@ -12,7 +12,7 @@ import { PageHeader } from "./AppShell";
 
 /**
  * Scanner: reads a UPI QR (camera or image), shows who is being paid, and hands the
- * payment to a UPI app on the device. LendEase does not move UPI money itself — that
+ * payment to a UPI app on the device. Kredo does not move UPI money itself — that
  * needs NPCI approval as a UPI app — so it records the hand-off, never a result.
  */
 export function ScannerPage() {
@@ -173,8 +173,8 @@ export function ScannerPage() {
           <RecentPayees version={historyVersion} />
           <div className="flex items-start gap-2 text-xs text-muted leading-relaxed">
             <Info className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
-            <span>LendEase reads the QR and opens your UPI app (Google Pay, PhonePe, BHIM…) to complete the payment. UPI
-              payments inside LendEase would need NPCI approval as a UPI app and aren't enabled. To pay your loan EMI, use
+            <span>Kredo reads the QR and opens your UPI app (Google Pay, PhonePe, BHIM…) to complete the payment. UPI
+              payments inside Kredo would need NPCI approval as a UPI app and aren't enabled. To pay your loan EMI, use
               Pay now on Home.</span>
           </div>
         </div>
@@ -274,7 +274,7 @@ function ScanResult({ result, onScanAgain, onHandedOff }) {
           <div className="space-y-3">
             <p className="flex items-center gap-2 font-bold text-fg"><Link2 className="w-4 h-4 text-accent" aria-hidden /> This QR contains a link</p>
             <p className="text-sm text-fg break-all font-mono bg-surface rounded-xl p-3 border border-line">{result.url}</p>
-            <Banner tone="warn" icon={AlertTriangle}>Only open links you trust. LendEase never asks for your MPIN, OTP or card details on other sites.</Banner>
+            <Banner tone="warn" icon={AlertTriangle}>Only open links you trust. Kredo never asks for your MPIN, OTP or card details on other sites.</Banner>
             <a href={result.url} target="_blank" rel="noopener noreferrer nofollow"
               className="flex items-center justify-center gap-2 w-full h-12 rounded-[var(--radius-control)] border border-line-strong bg-surface text-sm font-semibold text-fg hover:bg-surface-2">
               Open {result.host} <ExternalLink className="w-3.5 h-3.5" aria-hidden />

@@ -10,29 +10,36 @@ import { useApp } from "./AppContext";
 import { PageHeader } from "./AppShell";
 import { LoanCard } from "./LoanCard";
 import { PaymentList } from "./PaymentList";
+import { PayButton, TrackLoanModal } from "./TrackedLoans";
+import { loadAllLoans, loanHref, loanName } from "../../utils/tracked";
 
 /** Loans: all active loans; each opens its detail page. */
 export function LoansPage() {
   const { api } = useAuth();
-  const { openPay, version, lendersAvailable, reload } = useApp();
+  const { version, lendersAvailable, reload } = useApp();
   const toast = useToast();
   const [loans, setLoans] = useState(null);
   const [error, setError] = useState("");
   const [linking, setLinking] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
-    const r = await api("/loans");
-    if (r.ok) { setLoans(r.data.loans); setError(""); } else setError(r.message);
+    const r = await loadAllLoans(api);
+    if (r.ok) { setLoans(r.loans.filter((l) => !l.tracked || l.category === "LOAN")); setError(""); } else setError(r.message);
   }, [api]);
   useEffect(() => { load(); }, [load, version]);
 
   return (
     <>
-      <PageHeader back={{ to: "/dashboard", label: "Home" }} title="Loans" text="Your linked loans. Open a loan for its details and payments."
-        action={lendersAvailable && <Button size="sm" variant="secondary" onClick={() => setLinking(true)}><Plus className="w-4 h-4" aria-hidden />Link a loan</Button>} />
+      <PageHeader back={{ to: "/dashboard", label: "Home" }} title="Loans" text="Your loans with their EMIs, dues and repayments. Open a loan for its schedule and payments."
+        action={<div className="flex gap-2">
+          {lendersAvailable && <Button size="sm" variant="secondary" onClick={() => setLinking(true)}>Link with lender</Button>}
+          <Button size="sm" onClick={() => setAdding(true)}><Plus className="w-4 h-4" aria-hidden />Add loan</Button>
+        </div>} />
       {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner>
         : loans === null ? <Skeleton className="h-28" />
-        : loans.length === 0 ? <EmptyState icon={Landmark} title="No loans linked" text="Link your loan to see it here." />
+        : loans.length === 0 ? <EmptyState icon={Landmark} title="No loans yet" text="Add a loan with its amount, interest rate and tenure. Kredo calculates the EMI, schedule and dues for you."
+          action={<Button onClick={() => setAdding(true)}><Plus className="w-4 h-4" aria-hidden />Add loan</Button>} />
         : (
           <Card className="p-2 sm:p-3">
             <ul className="divide-y divide-line">
@@ -41,27 +48,29 @@ export function LoansPage() {
                 const emi = emiStatus(l);
                 return (
                   <li key={l.loan_id} className="flex flex-wrap sm:flex-nowrap items-center gap-3 p-3">
-                    <Link to={`/dashboard/loans/${l.loan_id}`} className="flex items-center gap-3 min-w-0 flex-1 rounded-xl">
+                    <Link to={loanHref(l)} className="flex items-center gap-3 min-w-0 flex-1 rounded-xl">
                       <span className="w-12 h-12 rounded-2xl bg-accent-soft flex items-center justify-center shrink-0"><Landmark className="w-5 h-5 text-accent" aria-hidden /></span>
                       <span className="min-w-0">
-                        <span className="block font-bold text-fg truncate">{l.product_name || "Loan"} <span className="text-muted font-medium tabular">{l.masked_number}</span></span>
+                        <span className="block font-bold text-fg truncate">{loanName(l)} <span className="text-muted font-medium tabular">{l.masked_number}</span></span>
+                        <span className="block text-xs text-muted truncate">{l.provider_name}{l.tracked ? " · Tracked by you" : ""}</span>
                         <span className="block text-xs text-muted truncate">
                           Outstanding {fmtINR(l.payable_balance ?? l.outstanding_balance)} · EMI {fmtINR(l.emi_amount)} · Due {fmtDate(l.next_due_date)}
                         </span>
                         <span className="flex flex-wrap gap-1.5 mt-1.5">
                           {st && <Badge tone={st.tone}>{st.label}</Badge>}
-                          <Badge tone={emi.tone}>{emi.label}</Badge>
+                          {l.loan_status !== "CLOSED" && <Badge tone={emi.tone}>{emi.label}</Badge>}
                         </span>
                       </span>
                       <ChevronRight className="w-4 h-4 text-subtle ml-auto shrink-0" aria-hidden />
                     </Link>
-                    <Button size="sm" onClick={() => openPay(l)}>{l.open_payment_id ? "Status" : "Pay now"}</Button>
+                    <PayButton loan={l} />
                   </li>
                 );
               })}
             </ul>
           </Card>
         )}
+      {adding && <TrackLoanModal kind="loan" onClose={() => setAdding(false)} />}
       {linking && (
         <ModalShell title="Link a loan" wide onClose={() => setLinking(false)}>
           <LoanLinker onLinked={() => { setLinking(false); toast("success", "Loan verified and linked."); reload(); }} />

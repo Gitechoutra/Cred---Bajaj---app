@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { motion } from "motion/react";
-import { ArrowRight, CalendarClock, Info } from "lucide-react";
+import { ArrowRight, CalendarClock, Info, Plus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { daysUntil, fmtDate, fmtINR } from "../../utils/format";
 import { dueLabel, emiStatus } from "../../utils/loans";
@@ -10,28 +10,37 @@ import { useApp } from "./AppContext";
 import { PageHeader } from "./AppShell";
 import { CountUp, DueRing } from "./HomeWidgets";
 import { PaymentList } from "./PaymentList";
+import { PayButton, TrackLoanModal } from "./TrackedLoans";
+import { loadAllLoans, loanHref, loanName } from "../../utils/tracked";
 
 /** EMIs: every active EMI with amount, due date and payment status; view or pay. */
 export function EmisPage() {
   const { api } = useAuth();
-  const { openPay, version } = useApp();
+  const { version } = useApp();
   const [loans, setLoans] = useState(null);
   const [error, setError] = useState("");
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
-    const r = await api("/loans");
-    if (r.ok) { setLoans(r.data.loans.filter((l) => l.loan_status !== "CLOSED")); setError(""); } else setError(r.message);
+    const r = await loadAllLoans(api);
+    if (r.ok) {
+      setLoans(r.loans.filter((l) => l.loan_status !== "CLOSED")
+        .sort((a, b) => (a.next_due_date || "9999").localeCompare(b.next_due_date || "9999")));
+      setError("");
+    } else setError(r.message);
   }, [api]);
   useEffect(() => { load(); }, [load, version]);
 
-  const undated = loans?.some((l) => !l.next_due_date || !l.emi_amount);
+  const undated = loans?.some((l) => !l.tracked && (!l.next_due_date || !l.emi_amount));
 
   return (
     <>
-      <PageHeader back={{ to: "/dashboard", label: "Home" }} title="EMIs" text="Your active EMIs, when they're due and whether they're paid." />
+      <PageHeader back={{ to: "/dashboard", label: "Home" }} title="EMIs" text="Your active EMIs, when they're due and whether they're paid."
+        action={<Button size="sm" onClick={() => setAdding(true)}><Plus className="w-4 h-4" aria-hidden />Add EMI</Button>} />
       {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner>
         : loans === null ? <div className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-24" />)}</div>
-        : loans.length === 0 ? <EmptyState icon={CalendarClock} title="No active EMIs" text="Link a loan to see its EMIs here." />
+        : loans.length === 0 ? <EmptyState icon={CalendarClock} title="No active EMIs" text="Add a loan or a purchase on EMI (phone, laptop, appliance…) to track its EMIs here."
+          action={<Button onClick={() => setAdding(true)}><Plus className="w-4 h-4" aria-hidden />Add EMI</Button>} />
         : (
           <div className="space-y-3">
             {loans.map((l) => {
@@ -44,8 +53,8 @@ export function EmisPage() {
                       <CalendarClock className="w-5 h-5 text-accent" aria-hidden />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold text-fg truncate">{l.product_name || "Loan"} <span className="text-muted font-medium tabular">{l.masked_number}</span></p>
-                      <p className="text-sm text-muted">{l.provider_name}</p>
+                      <p className="font-bold text-fg truncate">{loanName(l)} <span className="text-muted font-medium tabular">{l.masked_number}</span></p>
+                      <p className="text-sm text-muted">{l.provider_name}{l.tracked && l.instalments_total ? ` · EMI ${l.instalments_paid + 1} of ${l.instalments_total}` : ""}</p>
                     </div>
                     <Badge tone={st.tone}>{st.label}</Badge>
                   </div>
@@ -54,10 +63,10 @@ export function EmisPage() {
                     <div><dt className="text-xs text-muted">Due date</dt><dd className="font-semibold text-fg">{fmtDate(l.next_due_date)}</dd>
                       {days !== null && <dd className="text-xs text-muted">{dueLabel(days)}</dd>}</div>
                     <div className="col-span-2 sm:col-span-1 flex sm:justify-end items-end gap-2">
-                      <Link to={`/dashboard/emis/${l.loan_id}`} className="inline-flex items-center h-9 px-3.5 rounded-xl text-sm font-semibold text-muted hover:text-fg hover:bg-surface-2">
+                      <Link to={loanHref(l, "emi")} className="inline-flex items-center h-9 px-3.5 rounded-xl text-sm font-semibold text-muted hover:text-fg hover:bg-surface-2">
                         View
                       </Link>
-                      <Button size="sm" onClick={() => openPay(l)}>{l.open_payment_id ? "Status" : "Pay EMI"}</Button>
+                      <PayButton loan={l} label="Pay EMI" />
                     </div>
                   </dl>
                 </Card>
@@ -71,6 +80,7 @@ export function EmisPage() {
             )}
           </div>
         )}
+      {adding && <TrackLoanModal kind="emi" title="Add an EMI" onClose={() => setAdding(false)} />}
     </>
   );
 }
@@ -108,7 +118,7 @@ export function EmiDetailPage() {
                   {loan.next_due_date ? `Due ${fmtDate(loan.next_due_date)} · ${dueLabel(days)}` : "Due date not shared by your lender"}
                 </p>
               </div>
-              <span className="rounded-full bg-surface p-1"><DueRing days={days} tone={st.tone} size={72} /></span>
+              <span className="rounded-full bg-surface p-1 shrink-0"><DueRing days={days} tone={st.tone} size={72} /></span>
             </div>
             <div className="relative flex flex-wrap items-center gap-3 mt-7">
               <Button size="lg" onClick={() => openPay(loan)}>{loan.open_payment_id ? "Payment status" : "Pay EMI"}</Button>

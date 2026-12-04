@@ -98,7 +98,7 @@ export function ForgotPasswordPage() {
   return (
     <div className="min-h-dvh bg-page brand-glow flex flex-col">
       <header className="max-w-5xl w-full mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-        <Link to="/" aria-label="LendEase home"><Logo size="sm" /></Link>
+        <Link to="/" aria-label="Kredo home"><Logo size="sm" /></Link>
         <Link to="/welcome?mode=signin" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg">
           <ArrowLeft className="w-4 h-4" aria-hidden /> Back to sign in
         </Link>

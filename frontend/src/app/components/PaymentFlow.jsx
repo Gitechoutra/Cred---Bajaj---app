@@ -9,7 +9,7 @@ import { Badge, Banner, Button, Field, Row, inputCls } from "./ui";
 
 /**
  * amount → review (server quote: fee + total) → pay → status. Paying opens Cashfree's secure
- * checkout pop-up (credit cards), where the card is entered — never in LendEase.
+ * checkout pop-up (credit cards), where the card is entered — never in Kredo.
  * The status shown at the end is always the server's, which it gets from Cashfree
  * server-to-server — never from the checkout pop-up alone.
  */
@@ -113,7 +113,7 @@ export function PaymentFlow({ loan, payment, onFinished }) {
     }
     let result;
     try {
-      // Cashfree's secure pop-up: the card is entered there, never in LendEase.
+      // Cashfree's secure pop-up: the card is entered there, never in Kredo.
       result = await cashfree.checkout({ paymentSessionId: co.payment_session_id, redirectTarget: "_modal" });
     } catch {
       result = { error: true };
@@ -203,7 +203,7 @@ export function PaymentFlow({ loan, payment, onFinished }) {
           </div>
           <p className="text-xs text-muted leading-relaxed">
             Next, Cashfree's secure window opens: enter your {card ? `${card.provider.short_name} card ${card.masked_number}` : "card"} there
-            and confirm the OTP from your bank. LendEase never sees your card number or CVV. The payment is confirmed only
+            and confirm the OTP from your bank. Kredo never sees your card number or CVV. The payment is confirmed only
             after we verify it with Cashfree.
           </p>
           <div className="flex gap-2">

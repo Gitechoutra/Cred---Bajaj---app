@@ -32,11 +32,11 @@ describe("validation mirrors the server rules", () => {
     expect(validatePassword("")).not.toBe("");
   });
 
-  it("login code: exactly 5 digits", () => {
-    expect(validateLoginOtp("04821")).toBe("");
-    expect(validateLoginOtp("4821")).not.toBe("");
-    expect(validateLoginOtp("048210")).not.toBe("");
-    expect(validateLoginOtp("abcde")).not.toBe("");
+  it("sign-up code: exactly 6 digits", () => {
+    expect(validateLoginOtp("048213")).toBe("");
+    expect(validateLoginOtp("04821")).not.toBe("");
+    expect(validateLoginOtp("0482130")).not.toBe("");
+    expect(validateLoginOtp("abcdef")).not.toBe("");
   });
 
   it("loan identifier uses the provider's pattern", () => {

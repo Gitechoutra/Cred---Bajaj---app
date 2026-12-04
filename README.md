@@ -1,6 +1,6 @@
-# LendEase
+# Kredo
 
-Register (name, mobile, email, password) → sign in with email + password → 5-digit code emailed to the
+Register (name, mobile, email, password) → sign in with email + password → 6-digit code emailed to the
 registered address → choose bank → last 4 digits → OTP → credit card linked → MPIN (+ optional biometrics)
 → registration complete → dashboard → pay linked loans with the linked card.
 
@@ -50,7 +50,7 @@ that needs a bank / Account Aggregator integration. The full card number and CVV
 ## Sign-up and sign-in
 
 1. `POST /v1/authentication/register` saves the account (password stored as a salted scrypt hash) and emails a
-   random 5-digit code to the registered address; it returns a `challenge_id` — never the code. No session yet.
+   random 6-digit code to the registered address; it returns a `challenge_id` — never the code. No session yet.
 2. `POST /v1/authentication/register/verify` with `challenge_id` + code verifies the email and starts the session
    (httpOnly refresh cookie + access token). `POST /v1/authentication/register/resend` sends a new code.
 3. Later, `POST /v1/authentication/login` with email + password starts the session directly — no code. A wrong
@@ -124,7 +124,7 @@ stored encrypted.
 1. `POST /v1/payments/quote` → fee and total. `POST /v1/payments/session` creates a Cashfree order (our order id =
    the receipt number, e.g. `LE2612021530…`) and returns its `payment_session_id`.
 2. The browser opens Cashfree's secure pop-up with the JS SDK (`https://sdk.cashfree.com/js/v3/cashfree.js`,
-   `checkout({ paymentSessionId, redirectTarget: "_modal" })`). Card details are entered there, never in LendEase.
+   `checkout({ paymentSessionId, redirectTarget: "_modal" })`). Card details are entered there, never in Kredo.
 3. When the pop-up closes, `POST /v1/payments/verify { order_id }` makes the **server** fetch the order's payments
    from Cashfree and only then updates the status. Closing without paying cancels (`/payments/{id}/cancel`) unless
    Cashfree saw a real attempt. If checkout has to leave the page (some in-app browsers), Cashfree returns the

@@ -4,7 +4,10 @@ import { animate, motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, CalendarClock, ChevronRight, CreditCard, Landmark, ReceiptText } from "lucide-react";
 import { daysUntil, fmtDate } from "../../utils/format";
 import { emiStatus, repaymentProgress } from "../../utils/loans";
-import { Badge, Button, ModalShell, Skeleton } from "../../components/ui";
+import { loanHref, loanName } from "../../utils/tracked";
+import { TrackLoanForm } from "./TrackedLoans";
+import { Badge, Button, ModalShell, Skeleton, useToast } from "../../components/ui";
+import { useApp } from "./AppContext";
 
 const EASE = [0.22, 1, 0.36, 1];
 const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
@@ -127,15 +130,15 @@ export function LoanTile({ loan }) {
   const overdue = loan.loan_status === "OVERDUE";
   return (
     <motion.li variants={item} whileHover={{ y: -3 }}>
-      <Link to={`/dashboard/loans/${loan.loan_id}`} className={compact}>
+      <Link to={loanHref(loan)} className={compact}>
         <span aria-hidden className={`absolute inset-x-0 top-0 h-0.5 ${overdue ? "bg-danger" : "bg-[linear-gradient(90deg,#00C594,#00F5B8)]"}`} />
         <div className="flex items-center gap-3">
           <span className="w-10 h-10 rounded-xl bg-[linear-gradient(135deg,#00614B,#003A2D)] flex items-center justify-center shrink-0">
             <Landmark className="w-[18px] h-[18px] text-mint-300" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block font-bold text-sm text-fg truncate group-hover:text-accent transition-colors">{loan.product_name || "Loan"}</span>
-            <span className="block text-xs text-muted truncate">{loan.provider_name} · <span className="tabular">{loan.masked_number}</span></span>
+            <span className="block font-bold text-sm text-fg truncate group-hover:text-accent transition-colors">{loanName(loan)}</span>
+            <span className="block text-xs text-muted truncate">{loan.provider_name}{loan.masked_number && <> · <span className="tabular">{loan.masked_number}</span></>}</span>
           </span>
           <ChevronRight className="w-4 h-4 text-subtle group-hover:text-accent group-hover:translate-x-0.5 transition-transform shrink-0" aria-hidden />
         </div>
@@ -172,7 +175,7 @@ export function DueRing({ days, tone, size = 48 }) {
   }
   const fill = days < 0 ? 1 : Math.min(1, Math.max(0.04, (30 - Math.min(days, 30)) / 30));
   return (
-    <span style={{ width: size, height: size }} className="relative shrink-0" aria-hidden>
+    <span style={{ width: size, height: size }} className="relative shrink-0 block" aria-hidden>
       <svg viewBox="0 0 48 48" className="w-full h-full -rotate-90">
         <circle cx="24" cy="24" r={r} fill="none" stroke="var(--le-surface-2)" strokeWidth="4.5" />
         <motion.circle cx="24" cy="24" r={r} fill="none" stroke={RING_TONE[tone]} strokeWidth="4.5" strokeLinecap="round"
@@ -193,13 +196,13 @@ export function EmiTile({ loan }) {
   const days = daysUntil(loan.next_due_date);
   return (
     <motion.li variants={item} whileHover={{ y: -3 }}>
-      <Link to={`/dashboard/emis/${loan.loan_id}`} className={`${compact} !flex-row items-center`}>
+      <Link to={loanHref(loan, "emi")} className={`${compact} !flex-row items-center`}>
         <span aria-hidden className="absolute left-0 top-3 bottom-3 w-1 rounded-r-full" style={{ background: RING_TONE[st.tone] }} />
         <DueRing days={days} tone={st.tone} />
         <span className="min-w-0 flex-1">
-          <span className="block font-bold text-sm text-fg truncate group-hover:text-accent transition-colors">{loan.product_name || "Loan"}</span>
+          <span className="block font-bold text-sm text-fg truncate group-hover:text-accent transition-colors">{loanName(loan)}</span>
           <span className="block text-xs text-muted truncate">
-            <span className="tabular">{loan.masked_number}</span> · {loan.next_due_date ? fmtDate(loan.next_due_date) : "Date not shared"}
+            {loan.masked_number ? <><span className="tabular">{loan.masked_number}</span> · </> : `${loan.provider_name} · `}{loan.next_due_date ? fmtDate(loan.next_due_date) : "Date not shared"}
           </span>
           <Badge tone={st.tone} className="mt-1.5">{st.label}</Badge>
         </span>
@@ -257,13 +260,22 @@ function ProductTile({ kind, product, onOpen }) {
   );
 }
 
-/** All products as an animated grid. One loan opens its detail page; several open a
- *  picker; none explains it and offers linking. */
+/** All products as an animated grid. One loan opens its page; several open a picker
+ *  (with "Add another"); none opens the EMI calculator, from which the loan can be tracked. */
 export function ProductGrid({ kind, groups, canLink }) {
   const navigate = useNavigate();
+  const toast = useToast();
+  const { reload } = useApp();
   const [sheet, setSheet] = useState(null);
-  const base = kind === "loan" ? "/dashboard/loans" : "/dashboard/emis";
-  const open = (p) => (p.loans.length === 1 ? navigate(`${base}/${p.loans[0].loan_id}`) : setSheet(p));
+  const [adding, setAdding] = useState(false);
+  const open = (p) => {
+    if (p.loans.length === 1) return navigate(loanHref(p.loans[0], kind));
+    setAdding(p.loans.length === 0);
+    setSheet(p);
+  };
+  const close = () => { setSheet(null); setAdding(false); };
+  const saved = (loan, msg) => { toast("success", msg); close(); reload(); navigate(`/dashboard/tracked/${loan.id}`); };
+  const noun = kind === "loan" ? "loan" : "EMI";
   return (
     <>
       <motion.ul variants={list} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.1 }}
@@ -271,25 +283,22 @@ export function ProductGrid({ kind, groups, canLink }) {
         {groups.map((p) => <ProductTile key={p.key} kind={kind} product={p} onOpen={open} />)}
       </motion.ul>
       {sheet && (
-        <ModalShell title={`${sheet.emoji}  ${sheet.name}`} onClose={() => setSheet(null)}
-          subtitle={sheet.loans.length ? `You have ${sheet.loans.length}. Choose one to see details${kind === "loan" ? " and pay" : " and pay the EMI"}.` : undefined}>
-          {sheet.loans.length ? (
-            <motion.ul variants={list} initial="hidden" animate="show" className="space-y-3">
-              {[...sheet.loans].sort(byDue).map((l) => (kind === "loan" ? <LoanTile key={l.loan_id} loan={l} /> : <EmiTile key={l.loan_id} loan={l} />))}
-            </motion.ul>
+        <ModalShell wide={adding} title={`${sheet.emoji}  ${sheet.name}`} onClose={close}
+          subtitle={adding ? (sheet.loans.length ? `Add another ${sheet.name.toLowerCase()}.`
+              : `Calculate your EMI, then track the ${noun} to get due-date reminders, the EMI schedule and interest figures.`)
+            : `You have ${sheet.loans.length}. Choose one to see details${kind === "loan" ? " and pay" : " and pay the EMI"}.`}>
+          {adding ? (
+            <TrackLoanForm kind={kind} productKey={sheet.key} onCancel={sheet.loans.length ? () => setAdding(false) : close} onSaved={saved} />
           ) : (
-            <div className="flex flex-col items-center text-center py-4">
-              <motion.span aria-hidden className="text-6xl" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1, y: [0, -6, 0] }}
-                transition={{ scale: { type: "spring", stiffness: 260, damping: 14 }, y: { duration: 2, repeat: Infinity, ease: "easeInOut", delay: 0.4 } }}>
-                {sheet.emoji}
-              </motion.span>
-              <p className="font-bold text-fg mt-4">No {sheet.name} {kind === "loan" ? "linked" : "running"}</p>
-              <p className="text-sm text-muted mt-1 max-w-xs">
-                {kind === "loan" ? "If you have this loan, link it to track it and pay EMIs here."
-                  : "EMIs appear here once you link the loan they belong to."}
-              </p>
-              {canLink && <Button className="mt-5" onClick={() => navigate("/dashboard/loans")}>Link a loan</Button>}
-            </div>
+            <>
+              <motion.ul variants={list} initial="hidden" animate="show" className="space-y-3">
+                {[...sheet.loans].sort(byDue).map((l) => (kind === "loan" ? <LoanTile key={l.loan_id} loan={l} /> : <EmiTile key={l.loan_id} loan={l} />))}
+              </motion.ul>
+              <div className="flex flex-wrap gap-2 mt-5">
+                <Button variant="secondary" className="flex-1" onClick={() => setAdding(true)}>Add another {noun}</Button>
+                {canLink && <Button variant="ghost" onClick={() => navigate("/dashboard/loans")}>Link with lender</Button>}
+              </div>
+            </>
           )}
         </ModalShell>
       )}

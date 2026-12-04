@@ -80,7 +80,7 @@ function ScanHistory() {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted mt-4">These payments are completed in your UPI app, so LendEase doesn't know their final status.</p>
+      <p className="text-xs text-muted mt-4">These payments are completed in your UPI app, so Kredo doesn't know their final status.</p>
     </>
   );
 }

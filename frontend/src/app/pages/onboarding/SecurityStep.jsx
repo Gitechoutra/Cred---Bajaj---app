@@ -39,7 +39,7 @@ export function SecurityStep({ onboarding }) {
           </div>
           {mpinSet ? (
             <Banner tone="success" icon={CheckCircle2} title="Your MPIN is set">
-              You'll use it to unlock LendEase. You can change it later from the dashboard.
+              You'll use it to unlock Kredo. You can change it later from the dashboard.
             </Banner>
           ) : (
             <MpinCreator compact onSaved={() => setMpinSet(true)} />

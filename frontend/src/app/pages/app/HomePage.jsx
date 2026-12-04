@@ -9,6 +9,8 @@ import { Badge, Banner, Button, Card, Skeleton } from "../../components/ui";
 import { useApp } from "./AppContext";
 import { EMI_TYPES, LOAN_TYPES, OTHER_EMI, OTHER_LOAN, groupByProduct } from "../../utils/products";
 import { BillsTile, CardsTile, ProductGrid, item, list } from "./HomeWidgets";
+import { loadAllLoans, loanName } from "../../utils/tracked";
+import { BillsHomeSection } from "./BillsHome";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -27,8 +29,8 @@ export function HomePage() {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    const [l, c, o, p] = await Promise.all([api("/loans"), api("/cards"), api("/payments?status=OPEN&per_page=50"), api("/payments?per_page=4")]);
-    if (l.ok) { setLoans(l.data.loans); setError(""); } else setError(l.message);
+    const [l, c, o, p] = await Promise.all([loadAllLoans(api), api("/cards"), api("/payments?status=OPEN&per_page=50"), api("/payments?per_page=4")]);
+    if (l.ok) { setLoans(l.loans); setError(""); } else setError(l.message);
     setCards(c.ok ? c.data.cards : []);
     setOpenPayments(o.ok ? o.data.payments : []);
     setRecent(p.ok ? p.data.payments : []);
@@ -36,10 +38,11 @@ export function HomePage() {
   useEffect(() => { load(); }, [load, version]);
 
   const first = (user.full_name || "").split(" ")[0];
-  const s = loans ? summarize(loans) : null;
+  const s = loans ? summarize(loans.filter((l) => l.loan_status !== "CLOSED")) : null;
   const active = loans?.filter((l) => l.loan_status !== "CLOSED") || [];
   const pending = loans && openPayments ? classifyDues(loans).pending.length + openPayments.length : null;
   const byDue = (a, b) => (a.next_due_date || "9999").localeCompare(b.next_due_date || "9999");
+  const loanItems = active.filter((l) => !l.tracked || l.category === "LOAN");
   const pendingEmis = [...active].filter((l) => emiStatus(l).label !== "Paid").sort(byDue);
 
   return (
@@ -64,14 +67,14 @@ export function HomePage() {
       <motion.section aria-label="Summary" variants={list} initial="hidden" animate="show" className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 mb-10">
         <SummaryTile icon={IndianRupee} label="Total outstanding" loading={!s}
           value={s && fmtINR(s.totalOutstanding)}
-          note={s && (s.totalOutstanding === null ? "Not shared by your lender"
+          note={s && (s.count === 0 ? "No loans yet" : s.totalOutstanding === null ? "Not shared by your lender"
             : s.unreported ? `${plural(s.unreported, "loan")} not reported` : `Across ${plural(s.count, "loan")}`)} />
         <SummaryTile icon={Wallet} label="Upcoming EMI" loading={!s}
           value={s && fmtINR(s.upcomingEmi)}
-          note={s && (s.nextLoan ? `${s.nextLoan.product_name || "Loan"} ${s.nextLoan.masked_number}` : "Not shared by your lender")} />
+          note={s && (s.nextLoan ? `${loanName(s.nextLoan)} ${s.nextLoan.masked_number}`.trim() : s.count ? "Not shared by your lender" : "Add a loan to see it here")} />
         <SummaryTile icon={CalendarClock} label="Next due date" loading={!s}
           value={s && fmtDate(s.nextDueDate)}
-          note={s && (s.nextDueDate ? dueLabel(s.nextDueInDays) : "Not shared by your lender")}
+          note={s && (s.nextDueDate ? dueLabel(s.nextDueInDays) : s.count ? "Not shared by your lender" : "No EMIs due")}
           tone={s?.nextDueInDays !== null && s?.nextDueInDays < 0 ? "danger" : undefined} />
       </motion.section>
 
@@ -87,9 +90,9 @@ export function HomePage() {
       {/* Loans */}
       <section aria-labelledby="loans-h" className="mb-10">
         <SectionHead id="loans-h" title="Loans" to="/dashboard/loans" link="All loans"
-          meta={loans && active.length > 0 && `${plural(active.length, "loan")} to clear`} />
+          meta={loans && loanItems.length > 0 && `${plural(loanItems.length, "loan")} to clear`} />
         {loans === null ? <GridSkeleton />
-          : <ProductGrid kind="loan" groups={groupByProduct(active, LOAN_TYPES, OTHER_LOAN)} canLink={lendersAvailable} />}
+          : <ProductGrid kind="loan" groups={groupByProduct(loanItems, LOAN_TYPES, OTHER_LOAN)} canLink={lendersAvailable} />}
       </section>
 
       {/* EMIs */}
@@ -99,6 +102,9 @@ export function HomePage() {
         {loans === null ? <GridSkeleton />
           : <ProductGrid kind="emi" groups={groupByProduct(active, EMI_TYPES, OTHER_EMI)} canLink={lendersAvailable} />}
       </section>
+
+      {/* Bills & Payments */}
+      <BillsHomeSection />
 
       <Card className="p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3 mb-3">

@@ -111,15 +111,17 @@ def idempotency_uuid(user_public_id, key):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f'lendease:{user_public_id}:{key}'))
 
 
-def return_url_for(order_id):
-    base = config.get('CASHFREE_RETURN_URL') or f"{config['FRONTEND_URL']}/dashboard/payment-return"
+def return_url_for(order_id, return_path=None):
+    base = (f"{config['FRONTEND_URL']}{return_path}" if return_path
+            else config.get('CASHFREE_RETURN_URL') or f"{config['FRONTEND_URL']}/dashboard/payment-return")
     sep = '&' if '?' in base else '?'
     return f'{base}{sep}order_id={quote(order_id)}'
 
 
-def create_order(*, order_id, amount: Decimal, customer_id, phone, email, name, note, tags, idempotency_key):
+def create_order(*, order_id, amount: Decimal, customer_id, phone, email, name, note, tags, idempotency_key,
+                 return_path=None):
     """Create a Cashfree order. Returns the OrderEntity (incl. payment_session_id)."""
-    meta = {'return_url': return_url_for(order_id)}
+    meta = {'return_url': return_url_for(order_id, return_path)}
     if config.get('CASHFREE_NOTIFY_URL'):
         meta['notify_url'] = config['CASHFREE_NOTIFY_URL']
     if config.get('CASHFREE_PAYMENT_METHODS'):
@@ -139,6 +141,12 @@ def create_order(*, order_id, amount: Decimal, customer_id, phone, email, name, 
         'order_tags': {k: str(v)[:255] for k, v in (tags or {}).items()},
     }
     return _request('POST', '/orders', idempotency_key=idempotency_key, json=body)
+
+
+def create_refund(order_id, *, refund_id, amount: Decimal, note):
+    """Refund (part of) a paid order. Idempotent on refund_id at Cashfree."""
+    return _request('POST', f'/orders/{quote(order_id)}/refunds',
+                    json={'refund_id': refund_id, 'refund_amount': float(amount), 'refund_note': note[:100]})
 
 
 def fetch_order(order_id):

@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "LendEase API",
+    "name": "Kredo API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "LendEase backend (/v1). Development: SMS_PROVIDER=console and EMAIL_PROVIDER=console return `dev_otp` in the response. Swagger UI: {{base_url}}/doc/"
+    "description": "Kredo backend (/v1). Development: SMS_PROVIDER=console and EMAIL_PROVIDER=console return `dev_otp` in the response. Swagger UI: {{base_url}}/doc/"
   },
   "variable": [
     {
@@ -83,7 +83,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "Correct credentials email a 5-digit code to the registered address and return challenge_id (saved to the collection).",
+            "description": "Correct credentials email a 6-digit code to the registered address and return challenge_id (saved to the collection).",
             "url": {
               "raw": "{{base_url}}/authentication/login",
               "host": [
@@ -162,7 +162,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "Replace otp with the 5-digit code from the email. Starts the session and returns the access token.",
+            "description": "Replace otp with the 6-digit code from the email. Starts the session and returns the access token.",
             "url": {
               "raw": "{{base_url}}/authentication/login/verify",
               "host": [

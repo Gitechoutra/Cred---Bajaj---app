@@ -1,0 +1,1054 @@
+"""
+Bills & Payments.
+
+Catalogue
+  GET    /catalogue                  groups → categories (form fields, amount limits, availability)
+  GET    /billers?category=&state=   billers of a category (electricity: per state)
+Bill details (bill-payment provider)
+  POST   /fetch                      fetch the bill for an account → amount due, due date, bill_token
+  POST   /plans                      recharge plans (prepaid mobile, DTH)
+Saved billers
+  GET    /saved                      saved bills with due-date status
+  POST   /saved                      save a biller
+  PATCH  /saved/{id}                 edit (nickname, favourite, details, reminder)
+  DELETE /saved/{id}
+  POST   /saved/{id}/paid-elsewhere  move the reminder to the next cycle (no payment recorded)
+  GET    /overview                   upcoming / pending bills and recent payments
+Payments (Cashfree collects; the bill-payment provider pays the biller)
+  POST   /payments/review            validate and price a payment (nothing is created)
+  POST   /payments/session           create the Cashfree order → payment_session_id
+  POST   /payments/verify            after checkout: confirm with Cashfree, then pay the biller
+  GET    /payments                   history (status = PAID | PROCESSING | FAILED | CANCELLED, category, q)
+  GET    /payments/{id}              receipt (open payments are reconciled on read)
+  POST   /payments/{id}/cancel       checkout closed without paying
+
+A payment is PAID only after Cashfree confirmed the collection server-to-server (verify,
+webhook or reconcile) AND the provider confirmed the biller was paid. A failed biller
+payment is refunded. Without a bill-payment provider no session can be created, so no money
+is ever collected for a bill that cannot be paid.
+"""
+
+import base64
+import hashlib
+import hmac
+import json
+import secrets
+import time
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
+from typing import Optional
+
+from fastapi import Depends, Request
+from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
+
+from portal import db
+from portal.helpers import cashfree as cf
+from portal.helpers.audit import audit
+from portal.helpers.auth import Auth, auth_required, step_required
+from portal.helpers.bill_catalogue import CATEGORIES, CATEGORY_BY_CODE, GROUPS
+from portal.helpers.bill_forms import (
+    account_of, clean, next_cycle, next_due_from_day, parse_amount, validate_details,
+)
+from portal.helpers.emi import today_ist
+from portal.helpers.encryption import blind_index, decrypt, encrypt
+from portal.helpers.onboarding import STEPS
+from portal.helpers.responses import fail, ok, server_error
+from portal.helpers.validators import money, validate_idempotency_key
+from portal.models.base import iso, utcnow
+from portal.models.bill_pay import (
+    BillCategories, BillPayments, Billers, FulfilmentStatus, RefundStatus, SavedBillers,
+)
+from portal.models.loan_payments import PaymentStatus
+from portal.providers.bill_pay import registry
+from portal.providers.bill_pay.base import BillPayNotConfigured, BillProviderError
+from portal.ratelimit import rate_limit
+from portal.schemas import BillFetchIn, BillPaymentIn, BillVerifyIn, SavedBillerIn, body_dict
+from portal.settings import config
+
+from . import logger, router
+
+CENT = Decimal('0.01')
+TOKEN_TTL = 30 * 60                       # a fetched bill may be paid within 30 minutes
+RECONCILE_INTERVAL = timedelta(seconds=10)
+RESUME_WINDOW = timedelta(minutes=15)
+MAX_SAVED = 100
+RETURN_PATH = '/dashboard/bill-pay/return'
+
+
+# ── configuration ───────────────────────────────────────────────────────────
+
+def gateway_config():
+    """Cashfree for bill collection (the loan-settlement rule of /payments does not apply here:
+    a bill is paid to the biller by the bill-payment provider)."""
+    configured = bool(config.get('CASHFREE_APP_ID') and config.get('CASHFREE_SECRET_KEY'))
+    env = cf.environment()
+    return {'configured': configured, 'environment': env if configured else None,
+            'mode': ('live' if env == 'production' else 'test') if configured else None}
+
+
+def availability(category_code):
+    """Can this category be paid right now? {'live', 'reason'}."""
+    if registry.get_provider(category_code) is None:
+        return {'live': False, 'reason': BillPayNotConfigured.user_message}
+    if not gateway_config()['configured']:
+        return {'live': False, 'reason': 'The payment gateway (Cashfree) is not configured yet.'}
+    return {'live': True, 'reason': None}
+
+
+def _fee():
+    return Decimal(config.get('BILL_PAYMENT_FEE_INR') or '0').quantize(CENT)
+
+
+# ── helpers ─────────────────────────────────────────────────────────────────
+
+def _category(code):
+    cat = CATEGORY_BY_CODE.get(str(code or '').upper())
+    if cat is None:
+        return None
+    row = BillCategories.query.filter_by(code=cat['code'], is_active=True).first()
+    return cat if row else None
+
+
+def _has_biller_field(cat):
+    return any(f['type'] == 'biller' for f in cat['fields'])
+
+
+def _biller(cat, code):
+    """The biller for a request: the chosen one, or the category's only biller (rent, fees)."""
+    q = Billers.query.filter_by(category_code=cat['code'], is_active=True)
+    if not _has_biller_field(cat):
+        return q.order_by(Billers.sort_order).first()
+    return q.filter_by(code=str(code or '')[:60]).first() if code else None
+
+
+def _resolve(user, body):
+    """Validate category / biller / details. Returns (cat, biller, details, errors)."""
+    cat = _category(body.get('category'))
+    if cat is None:
+        return None, None, None, {'category': 'Choose a bill type.'}
+    biller = _biller(cat, body.get('biller'))
+    errors = {}
+    if biller is None:
+        errors['biller'] = f"Choose the {next((f['label'].lower() for f in cat['fields'] if f['type'] == 'biller'), 'biller')}."
+    amount = parse_amount(body.get('amount')) if body.get('amount') not in (None, '') else None
+    details, errs = validate_details(cat['code'], body.get('details'), biller, amount)
+    errors.update(errs)
+    return cat, biller, details, errors
+
+
+def _invalid(errors, status=400):
+    return fail(next(iter(errors.values())), status, code='VALIDATION_ERROR', errors=errors)
+
+
+def _provider_error(e):
+    return fail(e.user_message, e.http_status, code=e.code)
+
+
+def _hash(cat, biller, details):
+    value, label = account_of(cat['code'], details)
+    return blind_index(f"bill:{cat['code']}:{biller.code if biller else ''}:{value.upper()}"), label
+
+
+def _ds(d):
+    return d.isoformat() if d else None
+
+
+# ── fetched-bill tokens (the server's own record of what the biller said is due) ──
+
+def _sign(payload):
+    raw = base64.urlsafe_b64encode(json.dumps(payload, separators=(',', ':')).encode()).decode().rstrip('=')
+    mac = hmac.new(f"bill-token:{config['SECRET_KEY']}".encode(), raw.encode(), hashlib.sha256).hexdigest()[:40]
+    return f'{raw}.{mac}'
+
+
+def _unsign(token):
+    try:
+        raw, mac = str(token).rsplit('.', 1)
+        good = hmac.new(f"bill-token:{config['SECRET_KEY']}".encode(), raw.encode(), hashlib.sha256).hexdigest()[:40]
+        if not hmac.compare_digest(good, mac):
+            return None
+        data = json.loads(base64.urlsafe_b64decode(raw + '=' * (-len(raw) % 4)))
+        return data if isinstance(data, dict) and data.get('exp', 0) > time.time() else None
+    except (ValueError, TypeError):
+        return None
+
+
+# ── serialisers ─────────────────────────────────────────────────────────────
+
+def serialize_category(cat):
+    return {'code': cat['code'], 'group': cat['group'], 'name': cat['name'], 'emoji': cat['emoji'],
+            'flow': cat['flow'], 'fields': cat['fields'], 'account_key': cat['account_key'],
+            'min_amount': cat['amount'][0], 'max_amount': cat['amount'][1],
+            'amount_entered': bool(cat.get('amount_entered')), 'recurring': bool(cat.get('recurring')),
+            'presets': cat.get('presets'), **availability(cat['code'])}
+
+
+def serialize_biller(b):
+    return {'code': b.code, 'name': b.name, 'state': b.state, 'account_label': b.account_label,
+            'account_pattern': b.account_pattern, 'account_hint': b.account_hint}
+
+
+def _due_state(d, today=None):
+    if d is None:
+        return None
+    days = (d - (today or today_ist())).days
+    return 'OVERDUE' if days < 0 else 'DUE_TODAY' if days == 0 else 'DUE_SOON' if days <= 7 else 'UPCOMING'
+
+
+def serialize_saved(s, details=False):
+    cat = CATEGORY_BY_CODE.get(s.category_code, {})
+    out = {
+        'id': s.public_id, 'category': s.category_code, 'category_name': cat.get('name'), 'emoji': cat.get('emoji'),
+        'group': cat.get('group'), 'biller': s.biller_code, 'biller_name': s.biller_name, 'nickname': s.nickname,
+        'account_label': s.account_label, 'is_favourite': bool(s.is_favourite), 'amount': money(s.amount),
+        'frequency': s.frequency, 'next_due_date': _ds(s.next_due_date), 'due_state': _due_state(s.next_due_date),
+        'last_paid_at': iso(s.last_paid_at), 'created_at': iso(s.created_at),
+    }
+    if details:
+        try:
+            out['details'] = json.loads(decrypt(s.details_encrypted) or '{}')
+        except Exception:                                          # noqa: BLE001  (key rotated / corrupt)
+            out['details'] = {}
+    return out
+
+
+def display_status(p):
+    if p.status == PaymentStatus.CANCELLED:
+        return 'CANCELLED'
+    if p.status == PaymentStatus.FAILED or p.fulfilment_status == FulfilmentStatus.FAILED:
+        return 'FAILED'
+    if p.status == PaymentStatus.SUCCESS and p.fulfilment_status == FulfilmentStatus.SUCCESS:
+        return 'PAID'
+    if p.status == PaymentStatus.CREATED:
+        return 'AWAITING_PAYMENT'
+    return 'PROCESSING'
+
+
+def serialize_payment(p):
+    cat = CATEGORY_BY_CODE.get(p.category_code, {})
+    return {
+        'payment_id': p.public_id, 'transaction_id': p.receipt_number, 'receipt_number': p.receipt_number,
+        'category': p.category_code, 'category_name': cat.get('name'), 'emoji': cat.get('emoji'),
+        'biller_name': p.biller_name, 'account_label': p.account_label, 'saved_biller_id': p.saved_biller.public_id if p.saved_biller else None,
+        'plan_description': p.plan_description, 'bill_ref': p.bill_ref,
+        'amount': money(p.amount), 'fee': money(p.fee), 'total': money(p.total), 'currency': p.currency,
+        'state': display_status(p), 'status': p.status, 'fulfilment_status': p.fulfilment_status,
+        'fulfilment_ref': p.fulfilment_ref, 'fulfilment_message': p.fulfilment_message,
+        'refund_status': p.refund_status, 'refund_ref': p.refund_ref,
+        'provider': p.provider, 'provider_mode': p.provider_mode, 'provider_order_id': p.provider_order_id,
+        'provider_payment_id': p.provider_payment_id, 'payment_method': p.payment_method,
+        'failure_reason': p.failure_reason, 'created_at': iso(p.created_at), 'completed_at': iso(p.completed_at),
+        'fulfilled_at': iso(p.fulfilled_at),
+    }
+
+
+# ── catalogue ───────────────────────────────────────────────────────────────
+
+@router.get('/catalogue', summary='Bill categories',
+            description='Groups and their bill categories, each with its form fields, amount limits, flow '
+                        '(PLANS | FETCH | AMOUNT) and whether live payment is available.')
+def catalogue(auth: Auth = Depends(auth_required)):
+    active = {c.code for c in BillCategories.query.filter_by(is_active=True)}
+    groups = []
+    for code, name, emoji, _ in sorted(GROUPS, key=lambda g: g[3]):
+        cats = [serialize_category(c) for c in sorted(CATEGORIES, key=lambda c: c['sort'])
+                if c['group'] == code and c['code'] in active]
+        if cats:
+            groups.append({'code': code, 'name': name, 'emoji': emoji, 'categories': cats})
+    return ok({'groups': groups, 'gateway': gateway_config(), 'fee': money(_fee())})
+
+
+@router.get('/billers', summary='Billers of a category', description='Query: category (required), state (optional).')
+def billers(request: Request, auth: Auth = Depends(auth_required)):
+    cat = _category(request.query_params.get('category'))
+    if cat is None:
+        return fail('Unknown bill category.', 404, code='NOT_FOUND')
+    q = Billers.query.filter_by(category_code=cat['code'], is_active=True)
+    state = clean(request.query_params.get('state'))[:60]
+    if state:
+        q = q.filter_by(state=state)
+    rows = q.order_by(Billers.sort_order, Billers.name).all()
+    out = {'billers': [serialize_biller(b) for b in rows]}
+    if cat['code'] == 'ELECTRICITY' and not state:
+        out['states'] = sorted({b.state for b in rows if b.state})
+    return ok(out)
+
+
+# ── fetch / plans ───────────────────────────────────────────────────────────
+
+@router.post('/fetch', summary='Fetch a bill',
+             description='Ask the biller (through the bill-payment provider) for the bill on an account. '
+                         'Body: category, biller, details. Returns the amount due, due date and a bill_token '
+                         'that the payment must carry. 503 BILLPAY_NOT_CONFIGURED when no provider is integrated.',
+             dependencies=[rate_limit('20 per minute')])
+def fetch_bill(payload: Optional[BillFetchIn] = None, auth: Auth = Depends(auth_required)):
+    try:
+        body = body_dict(payload)
+        cat, biller, details, errors = _resolve(auth.user, body)
+        if errors:
+            return _invalid(errors)
+        if cat['flow'] != 'FETCH':
+            return fail('This bill type does not need a bill fetch.', 400, code='NOT_SUPPORTED')
+        try:
+            provider = registry.require_provider(cat['code'])
+            if not biller.provider_biller_id:
+                raise BillPayNotConfigured()
+            bill = registry.valid_bill(provider.fetch_bill(category=cat['code'], biller_id=biller.provider_biller_id,
+                                                           details=details))
+        except BillProviderError as e:
+            return _provider_error(e)
+        acct_hash, label = _hash(cat, biller, details)
+        token = _sign({'u': auth.user.public_id, 'c': cat['code'], 'b': biller.code, 'h': acct_hash,
+                       'a': str(bill.amount), 'r': bill.bill_ref, 'p': bill.partial_allowed,
+                       'm': str(bill.min_amount) if bill.min_amount is not None else None,
+                       'd': _ds(bill.due_date), 'exp': int(time.time()) + TOKEN_TTL})
+        return ok({'bill': {'amount': money(bill.amount), 'customer_name': bill.customer_name,
+                            'due_date': _ds(bill.due_date), 'bill_date': _ds(bill.bill_date),
+                            'bill_number': bill.bill_number, 'partial_allowed': bill.partial_allowed,
+                            'min_amount': money(bill.min_amount), 'extra': bill.extra,
+                            'biller_name': biller.name, 'account_label': label},
+                   'bill_token': token})
+    except Exception:
+        return server_error(logger, 'bills/fetch')
+
+
+@router.post('/plans', summary='Recharge plans',
+             description='Plans for prepaid mobile / DTH from the bill-payment provider. Body: category, biller, details.',
+             dependencies=[rate_limit('20 per minute')])
+def plans(payload: Optional[BillFetchIn] = None, auth: Auth = Depends(auth_required)):
+    try:
+        body = body_dict(payload)
+        cat, biller, details, errors = _resolve(auth.user, body)
+        if errors:
+            return _invalid(errors)
+        if cat['flow'] != 'PLANS':
+            return fail('This bill type has no plans.', 400, code='NOT_SUPPORTED')
+        try:
+            provider = registry.require_provider(cat['code'])
+            if not biller.provider_biller_id:
+                raise BillPayNotConfigured()
+            items = registry.valid_plans(provider.list_plans(category=cat['code'], biller_id=biller.provider_biller_id,
+                                                             details=details))
+        except BillProviderError as e:
+            return _provider_error(e)
+        return ok({'plans': [{'plan_id': p.plan_id, 'amount': money(p.amount), 'validity': p.validity,
+                              'description': p.description, 'category': p.category} for p in items]})
+    except Exception:
+        return server_error(logger, 'bills/plans')
+
+
+# ── saved billers ───────────────────────────────────────────────────────────
+
+def _reminder(cat, details, body, errors):
+    """(amount, frequency, next_due_date) for a saved biller."""
+    amount = None
+    if body.get('amount') not in (None, ''):
+        amount = parse_amount(body.get('amount'))
+        lo, hi = cat['amount']
+        if amount is None or not lo <= amount <= hi:
+            errors['amount'] = f'Enter an amount between ₹{lo:,} and ₹{hi:,}.'
+    if cat['code'] == 'RENT':
+        return amount, 'MONTHLY', next_due_from_day(int(details['due_day'])) if details.get('due_day') else None
+    if cat['code'] == 'SUBSCRIPTION':
+        nd = date.fromisoformat(details['next_renewal']) if details.get('next_renewal') else None
+        return amount, details.get('frequency'), nd
+    freq = str(body.get('frequency') or '').upper() or None
+    if freq and freq not in ('MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY'):
+        errors['frequency'] = 'Choose how often this bill repeats.'
+    nd = None
+    if body.get('next_due_date'):
+        try:
+            nd = date.fromisoformat(str(body['next_due_date'])[:10])
+            if not today_ist() - timedelta(days=90) <= nd <= today_ist() + timedelta(days=731):
+                raise ValueError
+        except ValueError:
+            errors['next_due_date'] = 'Choose a due date within the next 2 years.'
+    return amount, freq, nd
+
+
+def _nickname(body, errors):
+    v = clean(body.get('nickname'))[:61]
+    if len(v) > 60:
+        errors['nickname'] = 'Keep the nickname under 60 characters.'
+    return v or None
+
+
+def _save_biller(user, cat, biller, details, body, errors):
+    """Create or update the saved biller for this account. Caller commits."""
+    acct_hash, label = _hash(cat, biller, details)
+    amount, freq, nd = _reminder(cat, details, body, errors)
+    nickname = _nickname(body, errors)
+    if errors:
+        return None
+    s = SavedBillers.query.filter_by(user_id=user.user_id, category_code=cat['code'], account_hash=acct_hash).first()
+    if s is None:
+        if SavedBillers.query.filter_by(user_id=user.user_id).count() >= MAX_SAVED:
+            errors['_'] = f'You can save up to {MAX_SAVED} billers. Delete one you no longer need.'
+            return None
+        s = SavedBillers(user_id=user.user_id, category_code=cat['code'], account_hash=acct_hash)
+        db.session.add(s)
+    s.biller_code, s.biller_name, s.account_label = biller.code, biller.name, label
+    s.details_encrypted = encrypt(json.dumps(details, default=str))
+    s.nickname = nickname or s.nickname
+    s.amount = amount if amount is not None else s.amount
+    s.frequency, s.next_due_date = freq or s.frequency, nd or s.next_due_date
+    if 'is_favourite' in body:
+        s.is_favourite = bool(body.get('is_favourite'))
+    return s
+
+
+@router.get('/saved', summary='Saved billers',
+            description='Saved bills, favourites first. Query: q (search), category, due (OVERDUE | UPCOMING).')
+def saved_list(request: Request, auth: Auth = Depends(auth_required)):
+    q = SavedBillers.query.filter_by(user_id=auth.user.user_id)
+    cat = (request.query_params.get('category') or '').upper()
+    if cat:
+        q = q.filter(SavedBillers.category_code == cat)
+    rows = q.order_by(SavedBillers.is_favourite.desc(), SavedBillers.next_due_date.is_(None),
+                      SavedBillers.next_due_date, SavedBillers.created_at.desc()).all()
+    out = [serialize_saved(s) for s in rows]
+    term = clean(request.query_params.get('q')).lower()
+    if term:
+        out = [s for s in out if term in ' '.join(str(s[k] or '') for k in
+                                                  ('nickname', 'biller_name', 'account_label', 'category_name')).lower()]
+    return ok({'billers': out})
+
+
+@router.post('/saved', summary='Save a biller', status_code=201,
+             description='Body: category, biller, details (the form), optional nickname, is_favourite, amount, '
+                         'frequency, next_due_date (reminder).', dependencies=[rate_limit('30 per minute')])
+def saved_create(payload: Optional[SavedBillerIn] = None, auth: Auth = Depends(auth_required)):
+    try:
+        body = body_dict(payload)
+        cat, biller, details, errors = _resolve(auth.user, body)
+        if errors:
+            return _invalid(errors)
+        if SavedBillers.query.filter_by(user_id=auth.user.user_id, category_code=cat['code'],
+                                        account_hash=_hash(cat, biller, details)[0]).first():
+            return fail('This biller is already saved.', 409, code='DUPLICATE')
+        s = _save_biller(auth.user, cat, biller, details, body, errors)
+        if errors:
+            return fail(errors['_'], 400, code='LIMIT_REACHED') if '_' in errors else _invalid(errors)
+        db.session.commit()
+        audit('BILLER_SAVED', auth.user.user_id, 'SAVED_BILLER', s.public_id, details={'category': cat['code']})
+        return ok({'biller': serialize_saved(s, details=True), 'message': 'Biller saved.'}, 201)
+    except IntegrityError:
+        db.session.rollback()
+        return fail('This biller is already saved.', 409, code='DUPLICATE')
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'bills/saved-create')
+
+
+def _own_saved(auth, sid):
+    return SavedBillers.query.filter_by(public_id=str(sid)[:32], user_id=auth.user.user_id).first()
+
+
+@router.get('/saved/{saved_id}', summary='One saved biller', description='Including its form details.')
+def saved_get(saved_id: str, auth: Auth = Depends(auth_required)):
+    s = _own_saved(auth, saved_id)
+    return ok({'biller': serialize_saved(s, details=True)}) if s else fail('Biller not found.', 404, code='NOT_FOUND')
+
+
+@router.patch('/saved/{saved_id}', summary='Edit a saved biller',
+              description='Any of: nickname, is_favourite, amount, frequency, next_due_date, biller + details.',
+              dependencies=[rate_limit('30 per minute')])
+def saved_patch(saved_id: str, payload: Optional[SavedBillerIn] = None, auth: Auth = Depends(auth_required)):
+    try:
+        s = _own_saved(auth, saved_id)
+        if s is None:
+            return fail('Biller not found.', 404, code='NOT_FOUND')
+        body = body_dict(payload)
+        cat = CATEGORY_BY_CODE[s.category_code]
+        recurring_from_form = cat['code'] in ('RENT', 'SUBSCRIPTION')
+        errors = {}
+        if 'details' in body or 'biller' in body:
+            current = json.loads(decrypt(s.details_encrypted) or '{}')
+            merged = {**current, **(body.get('details') if isinstance(body.get('details'), dict) else {})}
+            biller = _biller(cat, body.get('biller') or s.biller_code)
+            if biller is None:
+                return _invalid({'biller': 'Choose the biller.'})
+            details, errs = validate_details(cat['code'], merged, biller)
+            if errs:
+                return _invalid(errs)
+            acct_hash, label = _hash(cat, biller, details)
+            clash = SavedBillers.query.filter(SavedBillers.user_id == auth.user.user_id,
+                                              SavedBillers.category_code == cat['code'],
+                                              SavedBillers.account_hash == acct_hash,
+                                              SavedBillers.saved_biller_id != s.saved_biller_id).first()
+            if clash:
+                return fail('Another saved biller already has these details.', 409, code='DUPLICATE')
+            s.biller_code, s.biller_name, s.account_label, s.account_hash = biller.code, biller.name, label, acct_hash
+            s.details_encrypted = encrypt(json.dumps(details, default=str))
+            if recurring_from_form:                          # rent day / renewal date live in the form
+                _, s.frequency, s.next_due_date = _reminder(cat, details, {}, errors)
+        if 'nickname' in body:
+            s.nickname = _nickname(body, errors)
+        if 'is_favourite' in body:
+            s.is_favourite = bool(body.get('is_favourite'))
+        if 'amount' in body:
+            s.amount = _reminder(cat, {}, {'amount': body.get('amount')}, errors)[0]
+        if not recurring_from_form and ('frequency' in body or 'next_due_date' in body):
+            _, freq, nd = _reminder(cat, {}, body, errors)
+            if 'frequency' in body:
+                s.frequency = freq
+            if 'next_due_date' in body:
+                s.next_due_date = nd
+        if errors:
+            db.session.rollback()
+            return _invalid(errors)
+        db.session.commit()
+        return ok({'biller': serialize_saved(s, details=True), 'message': 'Biller updated.'})
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'bills/saved-patch')
+
+
+@router.delete('/saved/{saved_id}', summary='Delete a saved biller',
+               description='Past payments to it stay in your history.', dependencies=[rate_limit('30 per minute')])
+def saved_delete(saved_id: str, auth: Auth = Depends(auth_required)):
+    try:
+        s = _own_saved(auth, saved_id)
+        if s is None:
+            return fail('Biller not found.', 404, code='NOT_FOUND')
+        BillPayments.query.filter_by(saved_biller_id=s.saved_biller_id).update({'saved_biller_id': None})
+        pid = s.public_id
+        db.session.delete(s)
+        db.session.commit()
+        audit('BILLER_DELETED', auth.user.user_id, 'SAVED_BILLER', pid)
+        return ok({'message': 'Biller deleted.'})
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'bills/saved-delete')
+
+
+def _advance(s, paid_on=None):
+    """After a payment (or 'paid elsewhere'): move the reminder to the next cycle."""
+    s.last_paid_at = utcnow()
+    if s.next_due_date is None:
+        return
+    if not s.frequency:
+        s.next_due_date = None
+        return
+    s.next_due_date = next_cycle(s.next_due_date, s.frequency)
+    while s.next_due_date < (paid_on or today_ist()) - timedelta(days=31):
+        s.next_due_date = next_cycle(s.next_due_date, s.frequency)
+
+
+@router.post('/saved/{saved_id}/paid-elsewhere', summary='Paid outside Kredo',
+             description='Marks the current due as handled elsewhere: the reminder moves to the next cycle '
+                         '(or is cleared for a one-off bill). No payment is recorded.',
+             dependencies=[rate_limit('30 per minute')])
+def saved_paid_elsewhere(saved_id: str, auth: Auth = Depends(auth_required)):
+    try:
+        s = _own_saved(auth, saved_id)
+        if s is None:
+            return fail('Biller not found.', 404, code='NOT_FOUND')
+        if s.next_due_date is None:
+            return fail('This biller has no due date to move.', 400, code='NO_DUE_DATE')
+        _advance(s)
+        db.session.commit()
+        return ok({'biller': serialize_saved(s), 'message': 'Reminder moved to the next due date.'
+                   if s.next_due_date else 'Reminder cleared.'})
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'bills/paid-elsewhere')
+
+
+@router.get('/overview', summary='Bills overview',
+            description='Pending (overdue / due today) and upcoming saved bills, payments in progress, '
+                        'recent paid and failed payments, and counts for the dashboard.')
+def overview(auth: Auth = Depends(auth_required)):
+    uid = auth.user.user_id
+    saved = [serialize_saved(s) for s in SavedBillers.query.filter_by(user_id=uid).all()]
+    dated = sorted([s for s in saved if s['next_due_date']], key=lambda s: s['next_due_date'])
+    pending = [s for s in dated if s['due_state'] in ('OVERDUE', 'DUE_TODAY')]
+    upcoming = [s for s in dated if s['due_state'] in ('DUE_SOON', 'UPCOMING')]
+    pays = BillPayments.query.filter(BillPayments.user_id == uid, BillPayments.status != PaymentStatus.CANCELLED) \
+        .order_by(BillPayments.created_at.desc()).limit(100).all()
+    ser = [serialize_payment(p) for p in pays]
+    return ok({
+        'pending': pending, 'upcoming': upcoming,
+        'processing': [p for p in ser if p['state'] == 'PROCESSING'],
+        'recent_paid': [p for p in ser if p['state'] == 'PAID'][:5],
+        'recent_failed': [p for p in ser if p['state'] == 'FAILED'][:5],
+        'counts': {'saved': len(saved), 'favourites': sum(1 for s in saved if s['is_favourite']),
+                   'pending': len(pending), 'upcoming': len(upcoming),
+                   'processing': sum(1 for p in ser if p['state'] == 'PROCESSING'),
+                   'paid': sum(1 for p in ser if p['state'] == 'PAID'),
+                   'failed': sum(1 for p in ser if p['state'] == 'FAILED')},
+        'by_category': {c: sum(1 for s in saved if s['category'] == c) for c in {s['category'] for s in saved}},
+    })
+
+
+# ── payment validation ──────────────────────────────────────────────────────
+
+def _validate_payment(user, body, provider=None):
+    """Shared by /payments/review and /payments/session.
+    Returns (ctx dict, error response)."""
+    cat, biller, details, errors = _resolve(user, body)
+    if errors:
+        return None, _invalid(errors)
+    lo, hi = (Decimal(x) for x in cat['amount'])
+    amount = parse_amount(body.get('amount'))
+    if amount is None or amount <= 0:
+        return None, _invalid({'amount': 'Enter the amount to pay.'})
+    acct_hash, label = _hash(cat, biller, details)
+    bill_ref, plan_id, plan_desc, due = None, None, None, None
+
+    if cat['flow'] == 'FETCH':
+        t = _unsign(body.get('bill_token'))
+        if not t or t.get('u') != user.public_id or t.get('c') != cat['code'] or t.get('b') != biller.code \
+                or t.get('h') != acct_hash:
+            return None, fail('Fetch the bill again before paying (bill details expired or changed).', 400,
+                              code='BILL_FETCH_REQUIRED')
+        bill_ref, due_amt = t['r'], Decimal(t['a'])
+        due = t.get('d')
+        if cat.get('amount_entered'):
+            pass                                                   # FASTag: any recharge in range
+        elif t.get('p'):
+            min_amt = Decimal(t['m']) if t.get('m') else Decimal('1')
+            if amount < min_amt:
+                return None, _invalid({'amount': f'Pay at least ₹{min_amt:,.2f}.'})
+        elif amount != due_amt:
+            return None, _invalid({'amount': f'This biller accepts only the full amount due (₹{due_amt:,.2f}).'})
+    if not lo <= amount <= hi:
+        return None, _invalid({'amount': f'Enter an amount between ₹{lo:,.0f} and ₹{hi:,.0f}.'})
+    if cat['flow'] == 'PLANS' and body.get('plan_id'):
+        plan_id = clean(body.get('plan_id'))[:80]
+        if provider is not None:
+            try:
+                plan = next((p for p in registry.valid_plans(provider.list_plans(
+                    category=cat['code'], biller_id=biller.provider_biller_id, details=details)) if p.plan_id == plan_id), None)
+            except BillProviderError as e:
+                return None, _provider_error(e)
+            if plan is None:
+                return None, _invalid({'plan_id': 'That plan is no longer available. Choose another.'})
+            if plan.amount != amount:
+                return None, _invalid({'amount': f'This plan costs ₹{plan.amount:,.2f}.'})
+            plan_desc = f'{plan.validity + " · " if plan.validity else ""}{plan.description}'[:255]
+    return {'cat': cat, 'biller': biller, 'details': details, 'amount': amount, 'hash': acct_hash, 'label': label,
+            'bill_ref': bill_ref, 'plan_id': plan_id, 'plan_desc': plan_desc, 'due': due}, None
+
+
+@router.post('/payments/review', summary='Review a bill payment',
+             description='Validates the payment and returns what will be charged. Creates nothing.',
+             dependencies=[rate_limit('30 per minute')])
+def payment_review(payload: Optional[BillPaymentIn] = None, auth: Auth = Depends(step_required(*STEPS))):
+    try:
+        body = body_dict(payload)
+        ctx, err = _validate_payment(auth.user, body)
+        if err:
+            return err
+        fee = _fee()
+        return ok({'category': ctx['cat']['code'], 'category_name': ctx['cat']['name'], 'biller_name': ctx['biller'].name,
+                   'account_label': ctx['label'], 'amount': money(ctx['amount']), 'fee': money(fee),
+                   'total': money(ctx['amount'] + fee), 'due_date': ctx['due'], 'currency': 'INR',
+                   **availability(ctx['cat']['code']), 'mode': gateway_config()['mode']})
+    except Exception:
+        return server_error(logger, 'bills/review')
+
+
+# ── gateway truth → bill state ──────────────────────────────────────────────
+
+def _entity_amount(entity):
+    try:
+        return Decimal(str(entity.get('payment_amount'))).quantize(CENT)
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+
+
+def apply_gateway_payment(txn, entity, via):
+    """Same rules as EMI payments: order id, amount and currency must match; SUCCESS is terminal."""
+    if str(entity.get('order_id') or '') != txn.provider_order_id:
+        raise ValueError('order mismatch')
+    status = entity.get('payment_status')
+    if status in (cf.SUCCESS, cf.PENDING):
+        if _entity_amount(entity) != Decimal(txn.total).quantize(CENT) or (entity.get('payment_currency') or 'INR') != txn.currency:
+            raise ValueError('amount mismatch')
+    if txn.status == PaymentStatus.SUCCESS:
+        return txn
+    pid = str(entity.get('cf_payment_id') or '')[:64] or None
+    method = (entity.get('payment_group') or '')[:30] or None
+    if status == cf.SUCCESS:
+        if pid and BillPayments.query.filter(BillPayments.provider_payment_id == pid,
+                                             BillPayments.bill_payment_id != txn.bill_payment_id).first():
+            raise ValueError('payment id already used')
+        txn.status, txn.provider_payment_id, txn.payment_method = PaymentStatus.SUCCESS, pid, method
+        txn.completed_at, txn.failure_reason = utcnow(), None
+    elif status == cf.PENDING:
+        txn.status = PaymentStatus.PENDING
+        txn.provider_payment_id = txn.provider_payment_id or pid
+        txn.payment_method = method or txn.payment_method
+    elif status == cf.FAILED and txn.status in PaymentStatus.OPEN + [PaymentStatus.CANCELLED]:
+        txn.status = PaymentStatus.FAILED
+        txn.provider_payment_id = txn.provider_payment_id or pid
+        txn.payment_method = method or txn.payment_method
+        err = entity.get('error_details') or {}
+        txn.failure_reason = (entity.get('payment_message') or err.get('error_description') or 'The payment was declined.')[:255]
+    txn.verified_via, txn.last_reconciled_at = via, utcnow()
+    return txn
+
+
+def _pick(items):
+    real = [i for i in items if i.get('payment_status') != cf.NOT_ATTEMPTED]
+    for wanted in (cf.SUCCESS, cf.PENDING):
+        hit = next((i for i in real if i.get('payment_status') == wanted), None)
+        if hit:
+            return hit
+    real.sort(key=lambda i: str(i.get('payment_completion_time') or i.get('payment_time') or ''), reverse=True)
+    return real[0] if real else None
+
+
+def reconcile_gateway(txn, source='RECONCILE'):
+    pick = _pick(cf.fetch_order_payments(txn.provider_order_id))
+    if pick:
+        apply_gateway_payment(txn, pick, source)
+    else:
+        txn.last_reconciled_at = utcnow()
+    return bool(pick) and pick.get('payment_status') in (cf.SUCCESS, cf.PENDING, cf.FAILED)
+
+
+def _refund(txn):
+    try:
+        r = cf.create_refund(txn.provider_order_id, refund_id=f'RF{txn.receipt_number}'[:40], amount=txn.total,
+                             note=f'Bill payment failed at the biller ({txn.receipt_number})')
+        txn.refund_status, txn.refund_ref = RefundStatus.REQUESTED, str((r or {}).get('cf_refund_id') or f'RF{txn.receipt_number}')[:64]
+    except cf.CashfreeError as e:
+        txn.refund_status = RefundStatus.FAILED
+        logger.error(f'[bills/refund] refund for {txn.receipt_number} failed: {e}')
+
+
+def _apply_result(txn, result):
+    txn.fulfilment_status = result.status if result.status in ('SUCCESS', 'FAILED') else FulfilmentStatus.PENDING
+    txn.fulfilment_ref = result.provider_ref or txn.fulfilment_ref
+    txn.fulfilment_message = result.message
+    if result.status == 'SUCCESS':
+        txn.fulfilled_at = utcnow()
+        if txn.saved_biller:
+            _advance(txn.saved_biller)
+    elif result.status == 'FAILED' and txn.refund_status == RefundStatus.NONE:
+        _refund(txn)
+
+
+def fulfil(txn):
+    """Pay the biller once Cashfree confirmed the money. Claims the payment atomically so the biller is
+    never paid twice, even if verify, the webhook and a reconcile race."""
+    if txn.status != PaymentStatus.SUCCESS or txn.fulfilment_status != FulfilmentStatus.NOT_STARTED:
+        return
+    claimed = BillPayments.query.filter_by(bill_payment_id=txn.bill_payment_id,
+                                           fulfilment_status=FulfilmentStatus.NOT_STARTED) \
+        .update({'fulfilment_status': FulfilmentStatus.PENDING}, synchronize_session=False)
+    db.session.commit()
+    if claimed != 1:
+        db.session.refresh(txn)
+        return
+    db.session.refresh(txn)
+    provider = registry.get_provider(txn.category_code)
+    biller = Billers.query.filter_by(code=txn.biller_code).first()
+    if provider is None or biller is None or not biller.provider_biller_id:
+        # Nothing was sent to a biller: release the claim so the next check retries.
+        txn.fulfilment_status = FulfilmentStatus.NOT_STARTED
+        txn.fulfilment_message = 'Waiting for the bill-payment provider — this is retried automatically.'
+        return
+    txn.fulfilment_provider = provider.name[:30]
+    try:
+        details = json.loads(decrypt(txn.details_encrypted) or '{}')
+        result = registry.valid_result(provider.pay(
+            txn_ref=txn.receipt_number, category=txn.category_code, biller_id=biller.provider_biller_id,
+            details=details, amount=Decimal(txn.amount), bill_ref=txn.bill_ref, plan_id=txn.plan_id))
+    except BillProviderError as e:
+        # Unknown outcome: stay PENDING and ask the provider by txn_ref later (pay() is idempotent).
+        txn.fulfilment_message = e.user_message[:255]
+        logger.warning(f'[bills/fulfil] {txn.receipt_number}: {e.__class__.__name__}')
+        return
+    _apply_result(txn, result)
+
+
+def reconcile_fulfilment(txn):
+    if txn.fulfilment_status != FulfilmentStatus.PENDING:
+        return
+    provider = registry.get_provider(txn.category_code)
+    if provider is None:
+        return
+    try:
+        _apply_result(txn, registry.valid_result(provider.status(txn_ref=txn.receipt_number)))
+    except BillProviderError as e:
+        logger.warning(f'[bills/status] {txn.receipt_number}: {e.__class__.__name__}')
+
+
+def handle_gateway_webhook(order_id, payment, event):
+    """Called by /payments/webhook (already signature-verified) for orders that are bill payments."""
+    txn = BillPayments.query.filter_by(provider_order_id=order_id).first()
+    if txn is None:
+        return False
+    try:
+        apply_gateway_payment(txn, {**payment, 'order_id': order_id}, 'WEBHOOK')
+        db.session.commit()
+        fulfil(txn)
+        db.session.commit()
+        audit('BILL_PAYMENT_WEBHOOK', txn.user_id, 'BILL_PAYMENT', txn.public_id,
+              details={'event': event, 'state': display_status(txn)})
+    except ValueError as ve:
+        db.session.rollback()
+        logger.error(f'[bills/webhook] rejected {event}: {ve}')
+    return True
+
+
+# ── payment session / verify ────────────────────────────────────────────────
+
+def _blocking(user, acct_hash, bill_ref):
+    """An unresolved payment for the same account (or the same fetched bill already paid)."""
+    now = utcnow()
+    for p in BillPayments.query.filter(BillPayments.user_id == user.user_id, BillPayments.account_hash == acct_hash,
+                                       or_(BillPayments.status.in_(PaymentStatus.OPEN),
+                                           (BillPayments.status == PaymentStatus.SUCCESS) &
+                                           (BillPayments.fulfilment_status.in_([FulfilmentStatus.NOT_STARTED,
+                                                                                FulfilmentStatus.PENDING])))).all():
+        if p.status in PaymentStatus.OPEN and (p.last_reconciled_at is None or now - p.last_reconciled_at > RECONCILE_INTERVAL):
+            try:
+                reconcile_gateway(p)
+            except (cf.CashfreeError, ValueError):
+                return p, 'PAYMENT_IN_PROGRESS'          # cannot prove it is safe to start another
+        if p.status == PaymentStatus.CREATED and now - p.created_at >= RESUME_WINDOW:
+            p.status = PaymentStatus.CANCELLED              # abandoned checkout
+            continue
+        if p.status in PaymentStatus.OPEN or p.status == PaymentStatus.SUCCESS:
+            return p, 'PAYMENT_IN_PROGRESS'                 # collecting, or paying the biller
+    if bill_ref and BillPayments.query.filter_by(user_id=user.user_id, account_hash=acct_hash, bill_ref=bill_ref,
+                                                 status=PaymentStatus.SUCCESS,
+                                                 fulfilment_status=FulfilmentStatus.SUCCESS).first():
+        return None, 'ALREADY_PAID'
+    return None, None
+
+
+def _checkout(txn, cfg, session_id):
+    return {'payment': serialize_payment(txn),
+            'checkout': {'provider': 'CASHFREE', 'environment': cfg['environment'], 'order_id': txn.provider_order_id,
+                         'payment_session_id': session_id, 'amount': money(txn.total), 'currency': txn.currency},
+            'mode': cfg['mode']}
+
+
+@router.post('/payments/session', summary='Start a bill payment', status_code=201,
+             description='Creates the Cashfree order for a bill payment. Body: category, biller, details, amount, '
+                         'idempotency_key; bill_token (FETCH bills), plan_id (PLANS), saved_biller_id, save, nickname. '
+                         'Refused (503) when the bill-payment provider or the gateway is not configured.',
+             dependencies=[rate_limit('10 per minute')])
+def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depends(step_required(*STEPS))):
+    try:
+        user = auth.user
+        body = body_dict(payload)
+        cat = _category(body.get('category'))
+        if cat is None:
+            return _invalid({'category': 'Choose a bill type.'})
+        provider = registry.get_provider(cat['code'])
+        if provider is None:
+            return fail(BillPayNotConfigured.user_message, 503, code='BILLPAY_NOT_CONFIGURED')
+        cfg = gateway_config()
+        if not cfg['configured']:
+            return fail('The payment gateway (Cashfree) is not configured yet.', 503, code='PAYMENT_NOT_CONFIGURED')
+        key, e = validate_idempotency_key(body.get('idempotency_key'))
+        if e:
+            return _invalid({'idempotency_key': e})
+        ctx, err = _validate_payment(user, body, provider)
+        if err:
+            return err
+        if not ctx['biller'].provider_biller_id:
+            return fail(BillPayNotConfigured.user_message, 503, code='BILLPAY_NOT_CONFIGURED')
+
+        existing = BillPayments.query.filter_by(user_id=user.user_id, idempotency_key=key).first()
+        if existing:
+            if existing.account_hash != ctx['hash'] or Decimal(existing.amount) != ctx['amount']:
+                return fail('This request key was already used for a different payment.', 409, code='IDEMPOTENCY_CONFLICT')
+            session_id = None
+            if existing.status == PaymentStatus.CREATED:
+                try:
+                    order = cf.fetch_order(existing.provider_order_id)
+                except cf.CashfreeError as ce:
+                    return fail(str(ce), 502, code='PAYMENT_PROVIDER_ERROR')
+                if order.get('order_status') == 'ACTIVE':
+                    session_id = order.get('payment_session_id')
+            return ok(_checkout(existing, cfg, session_id))
+
+        blocking, why = _blocking(user, ctx['hash'], ctx['bill_ref'])
+        if why == 'ALREADY_PAID':
+            db.session.commit()
+            return fail('This bill has already been paid.', 409, code='ALREADY_PAID')
+        if blocking is not None:
+            db.session.commit()
+            return fail('A payment for this bill is still being processed. Wait for it to finish before paying again.',
+                        409, code='PAYMENT_IN_PROGRESS', payment_id=blocking.public_id)
+
+        saved = None
+        if body.get('saved_biller_id'):
+            saved = SavedBillers.query.filter_by(public_id=str(body['saved_biller_id'])[:32], user_id=user.user_id).first()
+        if body.get('save') and saved is None:
+            errs = {}
+            saved = _save_biller(user, ctx['cat'], ctx['biller'], ctx['details'], {'nickname': body.get('nickname')}, errs)
+            if errs:
+                saved = None                                       # saving is optional: never blocks paying
+            else:
+                db.session.flush()
+
+        fee = _fee()
+        order_id = f'BP{utcnow():%y%m%d%H%M%S}{secrets.token_hex(4).upper()}'   # also the transaction ID
+        txn = BillPayments(
+            user_id=user.user_id, saved_biller_id=saved.saved_biller_id if saved else None,
+            category_code=ctx['cat']['code'], biller_code=ctx['biller'].code, biller_name=ctx['biller'].name,
+            account_label=ctx['label'], details_encrypted=encrypt(json.dumps(ctx['details'], default=str)),
+            account_hash=ctx['hash'], bill_ref=ctx['bill_ref'], plan_id=ctx['plan_id'], plan_description=ctx['plan_desc'],
+            amount=ctx['amount'], fee=fee, total=ctx['amount'] + fee, currency='INR', provider='CASHFREE',
+            provider_mode=cfg['mode'], provider_order_id=order_id, idempotency_key=key, receipt_number=order_id)
+        db.session.add(txn)
+        db.session.flush()
+        try:
+            order = cf.create_order(
+                order_id=order_id, amount=txn.total, customer_id=user.public_id,
+                phone=(user.mobile_number or '')[-10:], email=user.email, name=user.full_name,
+                note=f"{ctx['cat']['name']} · {ctx['biller'].name} {ctx['label']}",
+                tags={'payment_ref': txn.public_id, 'purpose': 'BILL', 'category': ctx['cat']['code']},
+                idempotency_key=cf.idempotency_uuid(user.public_id, 'bill:' + key), return_path=RETURN_PATH)
+        except cf.CashfreeError as ce:
+            db.session.rollback()
+            return fail(str(ce), 502, code='PAYMENT_PROVIDER_ERROR')
+        try:
+            order_amount = Decimal(str(order.get('order_amount'))).quantize(CENT)
+        except (InvalidOperation, TypeError, ValueError):
+            order_amount = None
+        if order.get('order_id') != order_id or order_amount != txn.total or not order.get('payment_session_id'):
+            db.session.rollback()
+            logger.error('[bills/session] Cashfree returned an unexpected order')
+            return fail('Payment provider returned an unexpected order.', 502, code='PAYMENT_PROVIDER_ERROR')
+        db.session.commit()
+        audit('BILL_PAYMENT_SESSION', user.user_id, 'BILL_PAYMENT', txn.public_id,
+              details={'category': ctx['cat']['code'], 'amount': str(ctx['amount'])})
+        return ok(_checkout(txn, cfg, order['payment_session_id']), 201)
+    except IntegrityError:
+        db.session.rollback()
+        return fail('Duplicate payment request.', 409, code='IDEMPOTENCY_CONFLICT')
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'bills/session')
+
+
+@router.post('/payments/verify', summary='Verify a bill payment',
+             description='After checkout: confirms the collection with Cashfree (server-to-server), then pays the '
+                         'biller through the bill-payment provider. Body: order_id.',
+             dependencies=[rate_limit('20 per minute')])
+def payment_verify(payload: Optional[BillVerifyIn] = None, auth: Auth = Depends(auth_required)):
+    try:
+        order_id = str(body_dict(payload).get('order_id') or '')[:64]
+        txn = BillPayments.query.filter_by(provider_order_id=order_id, user_id=auth.user.user_id).first() if order_id else None
+        if txn is None:
+            return fail('Payment not found.', 404, code='NOT_FOUND')
+        if txn.status != PaymentStatus.SUCCESS:
+            try:
+                reconcile_gateway(txn, 'API_FETCH')
+            except cf.CashfreeError:
+                db.session.rollback()
+                return ok({'payment': serialize_payment(txn), 'message': 'Confirmation is pending with the payment provider.'}, 202)
+            except ValueError as ve:
+                db.session.rollback()
+                logger.error(f'[bills/verify] gateway data mismatch: {ve}')
+                return fail('Payment details did not match this order.', 400, code='PAYMENT_MISMATCH')
+            db.session.commit()
+        fulfil(txn)
+        reconcile_fulfilment(txn)
+        db.session.commit()
+        audit('BILL_PAYMENT_VERIFY', auth.user.user_id, 'BILL_PAYMENT', txn.public_id, details={'state': display_status(txn)})
+        state = display_status(txn)
+        return ok({'payment': serialize_payment(txn)}, 202 if state in ('PROCESSING', 'AWAITING_PAYMENT') else 200)
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'bills/verify')
+
+
+@router.get('/payments', summary='Bill payment history',
+            description='Newest first. Query: state (PAID | PROCESSING | FAILED | CANCELLED), category, q, page, per_page (≤ 50).')
+def payment_history(request: Request, auth: Auth = Depends(auth_required)):
+    def _int(name, default):
+        try:
+            return int(request.query_params.get(name, default))
+        except (TypeError, ValueError):
+            return default
+    page, per_page = max(_int('page', 1), 1), min(max(_int('per_page', 20), 1), 50)
+    q = BillPayments.query.filter(BillPayments.user_id == auth.user.user_id)
+    state = (request.query_params.get('state') or '').upper()
+    S, F = PaymentStatus, FulfilmentStatus
+    if state == 'PAID':
+        q = q.filter(BillPayments.status == S.SUCCESS, BillPayments.fulfilment_status == F.SUCCESS)
+    elif state == 'FAILED':
+        q = q.filter(or_(BillPayments.status == S.FAILED, BillPayments.fulfilment_status == F.FAILED))
+    elif state == 'PROCESSING':
+        q = q.filter(or_(BillPayments.status == S.PENDING,
+                         (BillPayments.status == S.SUCCESS) & BillPayments.fulfilment_status.in_([F.NOT_STARTED, F.PENDING])))
+    elif state == 'CANCELLED':
+        q = q.filter(BillPayments.status == S.CANCELLED)
+    else:
+        q = q.filter(BillPayments.status != S.CANCELLED)
+    cat = (request.query_params.get('category') or '').upper()
+    if cat:
+        q = q.filter(BillPayments.category_code == cat)
+    term = clean(request.query_params.get('q'))[:60]
+    if term:
+        like = f'%{term}%'
+        q = q.filter(or_(BillPayments.biller_name.ilike(like), BillPayments.account_label.ilike(like),
+                         BillPayments.receipt_number.ilike(like)))
+    items, total, pages = db.paginate(q.order_by(BillPayments.created_at.desc()), page, per_page)
+    return ok({'payments': [serialize_payment(p) for p in items], 'page': page, 'pages': pages, 'total': total})
+
+
+def _own_payment(auth, pid):
+    return BillPayments.query.filter_by(public_id=str(pid)[:32], user_id=auth.user.user_id).first()
+
+
+@router.get('/payments/{payment_id}', summary='Bill payment receipt',
+            description='One bill payment. Open payments are reconciled with Cashfree and the provider on read.',
+            dependencies=[rate_limit('60 per minute')])
+def payment_get(payment_id: str, auth: Auth = Depends(auth_required)):
+    try:
+        txn = _own_payment(auth, payment_id)
+        if txn is None:
+            return fail('Payment not found.', 404, code='NOT_FOUND')
+        if (txn.status in PaymentStatus.OPEN and utcnow() - txn.created_at < timedelta(days=2)
+                and (txn.last_reconciled_at is None or utcnow() - txn.last_reconciled_at > RECONCILE_INTERVAL)):
+            try:
+                reconcile_gateway(txn)
+                db.session.commit()
+            except (cf.CashfreeError, ValueError) as e:
+                db.session.rollback()
+                logger.warning(f'[bills/get] reconcile skipped: {e.__class__.__name__}')
+        fulfil(txn)
+        reconcile_fulfilment(txn)
+        db.session.commit()
+        return ok({'payment': serialize_payment(txn)})
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'bills/get')
+
+
+@router.post('/payments/{payment_id}/cancel', summary='Cancel a bill payment',
+             description='Checkout was closed: cancelled only if Cashfree saw no real attempt.',
+             dependencies=[rate_limit('20 per minute')])
+def payment_cancel(payment_id: str, auth: Auth = Depends(auth_required)):
+    try:
+        txn = _own_payment(auth, payment_id)
+        if txn is None:
+            return fail('Payment not found.', 404, code='NOT_FOUND')
+        if txn.status == PaymentStatus.CREATED:
+            try:
+                had_attempt = reconcile_gateway(txn, 'CANCEL')
+            except (cf.CashfreeError, ValueError):
+                db.session.rollback()
+                return fail('Could not confirm the payment status with the provider. Please check again shortly.',
+                            503, code='PAYMENT_PROVIDER_ERROR', payment=serialize_payment(txn))
+            if not had_attempt and txn.status == PaymentStatus.CREATED:
+                txn.status = PaymentStatus.CANCELLED
+            db.session.commit()
+            fulfil(txn)
+            db.session.commit()
+        return ok({'payment': serialize_payment(txn)})
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'bills/cancel')

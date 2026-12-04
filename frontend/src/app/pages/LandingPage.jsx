@@ -35,7 +35,7 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { icon: MailCheck, title: "Create your account", text: "Your name, mobile, email and a password. Verify your email once with a 5-digit code." },
+  { icon: MailCheck, title: "Create your account", text: "Your name, mobile, email and a password. Verify your email once with a 6-digit code." },
   { icon: CreditCard, title: "Link a credit card", text: "Choose your bank, enter the last 4 digits and confirm with an OTP." },
   { icon: Fingerprint, title: "Secure the app", text: "Set a 4-digit MPIN and, if your device supports it, fingerprint or Face ID." },
   { icon: Wallet, title: "Pay your EMIs", text: "Choose the amount, pay with your linked card and get a receipt instantly." },
@@ -51,16 +51,16 @@ const SECURITY = [
 ];
 
 const FAQS = [
-  ["Is LendEase a bank or a lender?",
-    "No. LendEase helps you keep track of your loans and pay EMIs with the credit cards you already have. Your loan stays with your lender and your card with your bank."],
+  ["Is Kredo a bank or a lender?",
+    "No. Kredo helps you keep track of your loans and pay EMIs with the credit cards you already have. Your loan stays with your lender and your card with your bank."],
   ["Do I have to share my card number?",
-    "No. To link a card you only enter its last 4 digits and confirm an OTP sent to your registered mobile. When you pay, the card details are entered in Cashfree's secure checkout, never in LendEase."],
+    "No. To link a card you only enter its last 4 digits and confirm an OTP sent to your registered mobile. When you pay, the card details are entered in Cashfree's secure checkout, never in Kredo."],
   ["Which banks are supported?",
     "Credit cards from 32 Indian banks and card issuers can be linked today, including SBI Card, HDFC Bank, ICICI Bank, Axis Bank, Kotak and American Express."],
   ["Which lenders can I link?",
     "Lender integrations are being added. Each lender must confirm that a loan belongs to you before it appears in the app, so a loan number alone is never enough."],
   ["Do I need a code every time I sign in?",
-    "No. You verify your email once with a 5-digit code when you create your account. After that, you sign in with your email and password, and the app itself is protected by your MPIN."],
+    "No. You verify your email once with a 6-digit code when you create your account. After that, you sign in with your email and password, and the app itself is protected by your MPIN."],
 ];
 
 function ThemeToggle() {
@@ -205,7 +205,7 @@ export function LandingPage() {
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-40 bg-page/85 backdrop-blur-md border-b border-line/70">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link to="/" aria-label="LendEase home"><Logo size="sm" /></Link>
+          <Link to="/" aria-label="Kredo home"><Logo size="sm" /></Link>
           <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
             {NAV.map(([label, href]) => (
               <a key={href} href={href} className="px-3 py-2 rounded-lg text-sm font-medium text-muted hover:text-fg hover:bg-surface-2 transition-colors">{label}</a>
@@ -247,7 +247,7 @@ export function LandingPage() {
                 Pay your EMIs with the <span className="text-accent">credit card</span> you already have.
               </h1>
               <p className="mt-5 text-base sm:text-lg leading-relaxed text-muted max-w-xl">
-                LendEase brings your credit cards and loan EMIs together. Link a card with a quick OTP, pay EMIs in a
+                Kredo brings your credit cards and loan EMIs together. Link a card with a quick OTP, pay EMIs in a
                 few taps and keep every receipt — all behind your MPIN or fingerprint.
               </p>
               <div className="mt-8 flex flex-col xs:flex-row gap-3">
@@ -322,7 +322,7 @@ export function LandingPage() {
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28 grid lg:grid-cols-[0.9fr_1.1fr] gap-12 items-start">
             <div>
               <SectionHeading inverse center={false} eyebrow="Security" title="Your money moves. Your data doesn't."
-                text="Security is not a setting in LendEase — it is how every part of the app is built." />
+                text="Security is not a setting in Kredo — it is how every part of the app is built." />
               <div className="mt-8 flex gap-3">
                 {[[LockKeyhole, "MPIN lock"], [Fingerprint, "Biometrics"], [KeyRound, "Hashed secrets"]].map(([Icon, label]) => (
                   <span key={label} className="flex-1 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-center">
@@ -393,7 +393,7 @@ export function LandingPage() {
         </div>
         <div className="border-t border-line">
           <p className="max-w-6xl mx-auto px-4 sm:px-6 py-5 text-xs text-subtle">
-            © {year} LendEase. LendEase is not a bank or a lender. Card payments are processed by Cashfree Payments.
+            © {year} Kredo. Kredo is not a bank or a lender. Card payments are processed by Cashfree Payments.
           </p>
         </div>
       </footer>
