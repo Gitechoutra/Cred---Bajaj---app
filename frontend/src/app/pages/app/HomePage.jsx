@@ -8,7 +8,7 @@ import { classifyDues, dueLabel, emiStatus, summarize } from "../../utils/loans"
 import { Banner, Button, Card, Skeleton } from "../../components/ui";
 import { useApp } from "./AppContext";
 import { EMI_TYPES, LOAN_TYPES, OTHER_EMI, OTHER_LOAN, groupByProduct } from "../../utils/products";
-import { BillsTile, CardsTile, ProductGrid, item, list } from "./HomeWidgets";
+import { BillsTile, CardsTile, ProductGrid, TransferTile, item, list } from "./HomeWidgets";
 import { loadAllLoans, loanName } from "../../utils/tracked";
 import { BillsHomeSection } from "./BillsHome";
 import { ActivityRow } from "./ActivityList";
@@ -82,9 +82,10 @@ export function HomePage() {
       {/* Money transfer */}
       <section aria-labelledby="mt-h" className="mb-10">
         <h2 id="mt-h" className="text-lg font-bold text-fg mb-4">Money transfer</h2>
-        <motion.div variants={list} initial="hidden" animate="show" className="grid grid-cols-1 xs:grid-cols-2 gap-3 sm:gap-4 max-w-[760px]">
+        <motion.div variants={list} initial="hidden" animate="show" className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           <BillsTile pending={pending} />
           <CardsTile cards={cards} />
+          <TransferTile />
         </motion.div>
       </section>
 

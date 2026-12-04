@@ -7,6 +7,7 @@ import { emiStatus, repaymentProgress } from "../../utils/loans";
 import { loanHref, loanName } from "../../utils/tracked";
 import { TrackLoanForm } from "./TrackedLoans";
 import { Badge, Button, ModalShell, Skeleton, useToast } from "../../components/ui";
+import { useAuth } from "../../context/AuthContext";
 import { useApp } from "./AppContext";
 
 const EASE = [0.22, 1, 0.36, 1];
@@ -67,6 +68,34 @@ export function BillsTile({ pending }) {
             </p>
           )}
           <p className="text-xs text-white/55 mt-1 truncate">{pending ? "Clear them before the due date" : "You're all caught up"}</p>
+        </div>
+      </Link>
+    </motion.div>
+  );
+}
+
+/** Transfer to self: credit card → own bank account (the /card-transfers service). Shows availability. */
+export function TransferTile() {
+  const { api } = useAuth();
+  const [cfg, setCfg] = useState(null);
+  useEffect(() => { api("/card-transfers/config").then((r) => setCfg(r.ok ? r.data : { available: false })); }, [api]);
+  return (
+    <motion.div variants={item} whileHover={{ y: -3 }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="h-full">
+      <Link to="/dashboard/self-transfer" className={`${tileBase} bg-surface border border-line shadow-[var(--shadow-card)] hover:border-mint-600/50 transition-colors`}>
+        <div className="relative flex items-start justify-between">
+          <span className="w-11 h-11 rounded-xl bg-accent-soft flex items-center justify-center">
+            <Landmark className="w-5 h-5 text-accent" aria-hidden />
+          </span>
+          <ArrowUpRight className="w-4 h-4 text-subtle group-hover:text-accent transition-colors" aria-hidden />
+        </div>
+        <div className="relative min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Transfer to self</p>
+          <p className="text-lg font-extrabold tracking-tight text-fg mt-0.5 leading-tight">Card → your bank</p>
+          {cfg === null ? <Skeleton className="h-4 w-36 mt-1" /> : (
+            <p className={`text-xs mt-1 truncate ${cfg.available ? "text-muted" : "text-warning-fg font-semibold"}`}>
+              {cfg.available ? "To your own verified bank account" : "Not available yet"}
+            </p>
+          )}
         </div>
       </Link>
     </motion.div>

@@ -25,7 +25,7 @@ export const TRANSFER_STATE = {
 };
 const OPEN = ["CREATED", "PROCESSING"];
 
-function useTransferConfig() {
+export function useTransferConfig() {
   const { api } = useAuth();
   const [cfg, setCfg] = useState(null);
   useEffect(() => {
@@ -116,7 +116,7 @@ export function OtherBillsPage() {
   );
 }
 
-function TransferRow({ t }) {
+export function TransferRow({ t }) {
   const st = TRANSFER_STATE[t.status] || TRANSFER_STATE.PROCESSING;
   return (
     <li>
@@ -135,14 +135,15 @@ function TransferRow({ t }) {
 
 /* ── Pay / Transfer dialog ──────────────────────────────────────────────── */
 
-function TransferDialog({ bill, cfg, onClose }) {
+/** Also opened from Home → Transfer to self, where there is no bill (`bill` is null). */
+export function TransferDialog({ bill = null, cfg, onClose }) {
   const { api } = useAuth();
   const navigate = useNavigate();
   const [cards, setCards] = useState(null);
   const [banks, setBanks] = useState(null);
   const [cardId, setCardId] = useState("");
   const [bankId, setBankId] = useState("");
-  const [amount, setAmount] = useState(bill.amount ? String(Number(bill.amount)) : "");
+  const [amount, setAmount] = useState(bill?.amount ? String(Number(bill.amount)) : "");
   const [adding, setAdding] = useState(false);
   const [review, setReview] = useState(null);
   const [errors, setErrors] = useState({});
@@ -167,7 +168,7 @@ function TransferDialog({ bill, cfg, onClose }) {
     loadBanks();
   }, [api, loadBanks]);
 
-  const body = { card_id: cardId, bank_account_id: bankId, amount: amount.trim(), saved_biller_id: bill.id };
+  const body = { card_id: cardId, bank_account_id: bankId, amount: amount.trim(), ...(bill ? { saved_biller_id: bill.id } : {}) };
 
   const doReview = async () => {
     setBusy(true); setErrors({}); setNotice("");
@@ -190,7 +191,8 @@ function TransferDialog({ bill, cfg, onClose }) {
   };
 
   return (
-    <ModalShell title="Pay / Transfer" subtitle={`${bill.nickname || bill.biller_name} · ${bill.category_name}`} onClose={onClose} busy={busy}>
+    <ModalShell title={bill ? "Pay / Transfer" : "Transfer to self"} onClose={onClose} busy={busy}
+      subtitle={bill ? `${bill.nickname || bill.biller_name} · ${bill.category_name}` : "From your credit card to your own bank account"}>
       {!available ? (
         <div className="space-y-4">
           <Banner tone="warn" icon={AlertTriangle} title="Not available">{cfg?.reason}</Banner>

@@ -1,8 +1,9 @@
 """
-One activity feed for History, Search and Home: EMI payments (Cashfree), bill payments,
+One activity feed for History, Search and Home: EMI payments (Cashfree), bill payments, credit card →
+own bank transfers,
 payments recorded on tracked loans and UPI codes handed to a UPI app — newest first.
 
-    GET /activity?kind=EMI|BILL|RECORDED|UPI&page=1&per_page=20
+    GET /activity?kind=EMI|BILL|TRANSFER|RECORDED|UPI&page=1&per_page=20
 """
 
 from datetime import datetime, time
@@ -15,6 +16,7 @@ from portal.helpers.responses import ok, server_error
 from portal.helpers.validators import money
 from portal.models.base import iso
 from portal.models.bill_pay import BillPayments
+from portal.models.card_transfers import CardTransfers
 from portal.models.loan_payments import LoanPayments, PaymentStatus
 from portal.models.qr_payments import QrPayments
 from portal.models.tracked_loans import TrackedLoanPayments, TrackedLoans
@@ -23,7 +25,7 @@ from portal.routes.tracked.routes import PRODUCTS
 
 from . import logger, router
 
-KINDS = ('EMI', 'BILL', 'RECORDED', 'UPI')
+KINDS = ('EMI', 'BILL', 'TRANSFER', 'RECORDED', 'UPI')
 EMI_STATUS = {'SUCCESS': ('Successful', 'success'), 'FAILED': ('Failed', 'danger'), 'PENDING': ('Pending', 'warning'),
               'CREATED': ('Awaiting payment', 'neutral')}
 BILL_STATUS = {'PAID': ('Paid', 'success'), 'FAILED': ('Failed', 'danger'), 'PROCESSING': ('Processing', 'warning'),
@@ -48,6 +50,20 @@ def _bill(p):
             'title': p.biller_name or cat.get('name', 'Bill'), 'subtitle': f"{cat.get('name', 'Bill')} · {p.account_label}",
             'amount': money(p.total), 'status': state, 'status_label': label, 'tone': tone,
             'href': f'/dashboard/bill-pay/payments/{p.public_id}', 'ref': p.receipt_number}
+
+
+TRANSFER_STATUS = {'SUCCESS': ('Transferred', 'success'), 'FAILED': ('Failed', 'danger'),
+                   'PROCESSING': ('Processing', 'warning'), 'CREATED': ('Awaiting authorisation', 'neutral')}
+
+
+def _transfer(t):
+    label, tone = TRANSFER_STATUS.get(t.status, ('Processing', 'warning'))
+    bank = t.bank_account
+    return {'id': f'xfer:{t.public_id}', 'kind': 'TRANSFER', 'at': t.created_at, 'emoji': '🏦',
+            'title': f"To {bank.bank_name or bank.ifsc} •••• {bank.last4}" if bank else 'Transfer to self',
+            'subtitle': f"Card •••• {t.card.last4} → your bank · {t.txn_ref}" if t.card else f'Transfer to self · {t.txn_ref}',
+            'amount': money(t.total), 'status': t.status, 'status_label': label, 'tone': tone,
+            'href': f'/dashboard/bill-pay/transfers/{t.public_id}', 'ref': t.txn_ref}
 
 
 def _recorded(p, loan):
@@ -86,6 +102,8 @@ def activity(request: Request, auth: Auth = Depends(auth_required)):
                     LoanPayments.created_at, lambda rows: [_emi(p) for p in rows]),
             'BILL': (BillPayments.query.filter(BillPayments.user_id == uid, BillPayments.status != PaymentStatus.CANCELLED),
                      BillPayments.created_at, lambda rows: [_bill(p) for p in rows]),
+            'TRANSFER': (CardTransfers.query.filter(CardTransfers.user_id == uid, CardTransfers.status != 'CANCELLED'),
+                         CardTransfers.created_at, lambda rows: [_transfer(t) for t in rows]),
             'RECORDED': (TrackedLoanPayments.query.join(TrackedLoans).filter(TrackedLoanPayments.user_id == uid)
                          .add_entity(TrackedLoans), TrackedLoanPayments.paid_on,
                          lambda rows: [_recorded(p, loan) for p, loan in rows]),

@@ -81,6 +81,7 @@ export const router = createBrowserRouter([
       { path: "bill-pay", lazy: app("BillPayPage", "BillPay") },                       // Bills & Payments
       { path: "bill-pay/return", lazy: app("BillReturnPage", "BillPay") },             // Cashfree return_url (bills)
       { path: "bill-pay/payments/:paymentId", lazy: app("BillPaymentPage", "BillPay") },
+      { path: "self-transfer", lazy: app("SelfTransferPage", "SelfTransfer") },         // Home → Transfer to self (same service)
       { path: "bill-pay/other", lazy: app("OtherBillsPage", "OtherBills") },              // Other Bills → Pay / Transfer
       { path: "bill-pay/transfers/return", lazy: app("TransferReturnPage", "OtherBills") },
       { path: "bill-pay/transfers/:transferId", lazy: app("TransferReceiptPage", "OtherBills") },

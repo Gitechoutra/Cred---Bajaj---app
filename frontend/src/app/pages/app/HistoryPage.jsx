@@ -33,6 +33,7 @@ export function HistoryPage() {
           { key: "all", label: "All activity" },
           { key: "payments", label: "EMI payments" },
           { key: "bills", label: "Bills" },
+          { key: "transfers", label: "Transfers" },
           { key: "scan", label: "Scan & pay" },
         ]} />
         {tab === "payments" && (
@@ -51,6 +52,8 @@ export function HistoryPage() {
         {tab === "all" ? <ActivityList version={version} emptyText="Payments, bills, recorded EMIs and scans appear here." />
           : tab === "bills" ? <ActivityList kind="BILL" version={version} emptyTitle="No bill payments yet"
               emptyText="Bills you pay from Bills & Payments appear here with their receipts." />
+          : tab === "transfers" ? <ActivityList kind="TRANSFER" version={version} emptyTitle="No transfers yet"
+              emptyText="Transfers from your credit card to your bank account appear here." />
           : tab === "payments"
           ? <PaymentList key={status} status={status} version={version} pageSize={15}
               emptyTitle={status ? "No payments match this filter" : "No payments yet"}

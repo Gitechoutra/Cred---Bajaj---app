@@ -27,6 +27,7 @@ const ACTIONS = [
   { label: "Biometric unlock", keywords: "biometrics fingerprint face id security", to: "/dashboard/settings#security", icon: Fingerprint },
   { label: "Signed-in devices", keywords: "devices sessions sign out logout security", to: "/dashboard/settings#security", icon: Smartphone },
   { label: "Notifications", keywords: "notifications alerts email reminders due", to: "/dashboard/settings#notifications", icon: Bell },
+  { label: "Transfer to self", keywords: "transfer self bank account card to bank money send move", to: "/dashboard/self-transfer", icon: Landmark },
   { label: "Help & support", keywords: "help support contact complaint issue ticket problem refund", to: "/dashboard/help", icon: LifeBuoy },
 ];
 
