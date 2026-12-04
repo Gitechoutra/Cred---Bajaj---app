@@ -36,7 +36,9 @@ def ensure_database(url=None):
     u = make_url(url or config['SQLALCHEMY_DATABASE_URI'])
     if not u.drivername.startswith('mysql') or not u.database:
         return False
-    server = create_engine(u.set(database=None), pool_pre_ping=True)
+    # Connect to the server without selecting a database. (URL.set(database=None) means "unchanged" in
+    # SQLAlchemy 2.x, so clear the field on the NamedTuple directly.)
+    server = create_engine(u._replace(database=None), pool_pre_ping=True)
     try:
         with server.connect() as conn:
             exists = conn.execute(text('SELECT 1 FROM information_schema.schemata WHERE schema_name = :n'),

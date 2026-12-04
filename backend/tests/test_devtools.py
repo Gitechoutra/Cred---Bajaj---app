@@ -67,3 +67,17 @@ def test_placeholder_password_is_reported_not_guessed(paths):
 def test_ensure_database_is_a_no_op_for_sqlite():
     from portal.migrate import ensure_database
     assert ensure_database('sqlite:///:memory:') is False
+
+
+def test_ensure_database_connects_to_the_server_not_the_missing_database(monkeypatch):
+    """A fresh clone has no database yet: the CREATE DATABASE connection must not select it."""
+    import portal.migrate as m
+    seen = {}
+
+    def fake_engine(url, **_):
+        seen['url'] = url
+        raise RuntimeError('stop')                                  # no real server needed
+    monkeypatch.setattr(m, 'create_engine', fake_engine)
+    with pytest.raises(RuntimeError):
+        m.ensure_database('mysql+pymysql://root:pw@localhost:3306/brand_new_db')
+    assert seen['url'].database is None and seen['url'].host == 'localhost'
