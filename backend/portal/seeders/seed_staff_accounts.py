@@ -37,6 +37,8 @@ def _sync_role(role, email_key, password_key, name_key):
     from portal.helpers.auth import revoke_all_sessions
 
     raw_email, password = config.get(email_key) or '', config.get(password_key) or ''
+    if password.strip().upper().startswith('CHANGE_ME'):            # .env.example placeholder = not set yet
+        password = ''
     if not raw_email or not password:
         logger.info(f'[staff] {role}: {email_key} / {password_key} not set — skipped')
         return 'skipped'

@@ -104,6 +104,7 @@ def test_admin_and_support_cannot_share_an_email(app):
 
 @pytest.mark.parametrize('values', [
     {'ADMIN_EMAIL': ''}, {'ADMIN_PASSWORD': ''}, {'ADMIN_EMAIL': 'not-an-email'}, {'ADMIN_PASSWORD': 'short'},
+    {'ADMIN_PASSWORD': 'CHANGE_ME'},                                # the .env.example placeholder
 ])
 def test_missing_or_invalid_env_values_are_skipped(app, values):
     before = (staff('ADMIN')[0].email, staff('ADMIN')[0].password_hash)
