@@ -240,9 +240,14 @@ def load_config(name=None):
 def validate_config(c):
     """Fail fast on missing or unsafe secrets instead of running insecurely."""
     problems = []
-    if not c.get('SECRET_KEY') or str(c.get('SECRET_KEY')).startswith('change-me'):
+    # Template placeholders ('change-me...') are refused in PROD only, so an existing development .env keeps
+    # working after a pull; `python manage.py doctor` flags them and `init-env` replaces them.
+    prod = c['APP_ENV'] == 'PROD'
+    def _placeholder(v):
+        return prod and str(v or '').startswith('change-me')
+    if not c.get('SECRET_KEY') or _placeholder(c.get('SECRET_KEY')):
         problems.append('APP_SECRET_KEY')
-    if len(c.get('JWT_SECRET_KEY') or '') < 32 or str(c.get('JWT_SECRET_KEY')).startswith('change-me'):
+    if len(c.get('JWT_SECRET_KEY') or '') < 32 or _placeholder(c.get('JWT_SECRET_KEY')):
         problems.append('JWT_SECRET_KEY (min 32 chars)')
     if len(c.get('MPIN_PEPPER') or '') < 32:
         problems.append('MPIN_PEPPER (min 32 chars)')
