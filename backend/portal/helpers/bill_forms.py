@@ -145,6 +145,8 @@ def account_of(category_code, details):
         value = details.get('payee_upi') or f"{details.get('payee_account', '')}/{details.get('payee_ifsc', '')}"
         upi = details.get('payee_upi')
         shown = f"UPI {mask_handle(upi)}" if upi else f"A/c ••{details.get('payee_account', '')[-4:]}"
+        if category_code == 'MAINTENANCE':            # one society account is paid for many flats
+            return f"{value}/{details.get('flat_number', '')}", f"{details.get('society_name', 'Society')} · {shown}"
         return value, f"{details.get('landlord_name', 'Landlord')} · {shown}"
     value = str(details.get(key) or '')
     if key in ('apple_id',) or '@' in value:

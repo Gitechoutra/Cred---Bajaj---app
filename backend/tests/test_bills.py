@@ -145,9 +145,14 @@ def test_catalogue_lists_every_group_and_category(app, sent_otps):
     groups = {g['code']: [x['code'] for x in g['categories']] for g in body['groups']}
     assert groups == {
         'TELECOM': ['MOBILE_PREPAID', 'MOBILE_POSTPAID', 'DTH', 'CABLE_TV', 'APPLE_STORE', 'BROADBAND'],
-        'UTILITIES': ['ELECTRICITY', 'CREDIT_CARD', 'LOAN_REPAYMENT', 'LPG'],
-        'VEHICLE': ['FASTAG', 'ECHALLAN'], 'RENT': ['RENT'], 'EDUCATION': ['EDUCATION'], 'SUBSCRIPTIONS': ['SUBSCRIPTION']}
+        'UTILITIES': ['ELECTRICITY', 'CREDIT_CARD', 'LOAN_REPAYMENT', 'LPG', 'WATER', 'PIPED_GAS'],
+        'VEHICLE': ['FASTAG', 'ECHALLAN'], 'RENT': ['RENT', 'MAINTENANCE'], 'EDUCATION': ['EDUCATION'],
+        'SUBSCRIPTIONS': ['SUBSCRIPTION'], 'INSURANCE_TAX': ['INSURANCE', 'PROPERTY_TAX']}
     cats = [x for g in body['groups'] for x in g['categories']]
+    # Home grid: every category has its own place and short name; payee categories pay a bank account / UPI ID
+    assert sorted(x['tile'] for x in cats) == list(range(1, 21))
+    assert {x['code'] for x in cats if x['payee']} == {'RENT', 'EDUCATION', 'MAINTENANCE'}
+    assert next(x for x in cats if x['code'] == 'LOAN_REPAYMENT')['short_name'] == 'Loan EMI'
     assert all(x['live'] is False and 'not available' in x['reason'] for x in cats)     # no provider integrated
     rent = next(x for x in cats if x['code'] == 'RENT')
     assert [f['key'] for f in rent['fields']][:2] == ['landlord_name', 'payee_type']
@@ -477,3 +482,24 @@ def test_account_deletion_erases_saved_billers_keeps_payment_record(app, sent_ot
     assert r.status_code == 200, r.json()
     assert SavedBillers.query.count() == 0
     assert BillPayments.query.count() == 1 and BillPayments.query.first().details_encrypted is None
+
+
+def test_new_categories_and_saved_payee_details(app, sent_otps):
+    """Water / gas / insurance / property tax have billers; a society-maintenance payee is saved encrypted,
+    shown masked, and only the form's own fields are kept (no card data can ever be stored)."""
+    c, token = register(app, sent_otps)
+    for cat in ('WATER', 'PIPED_GAS', 'INSURANCE', 'PROPERTY_TAX', 'MAINTENANCE'):
+        billers = _ok(c.get(f'/v1/bills/billers?category={cat}', headers=auth(token)))['billers']
+        assert billers, cat
+    details = {'society_name': 'Green Meadows CHS', 'flat_number': 'B-1204', 'payee_type': 'BANK',
+               'payee_account': '123456789012', 'payee_ifsc': 'HDFC0001234', 'cvv': '123', 'otp': '654321', 'pin': '1234'}
+    r = c.post('/v1/bills/saved', json={'category': 'MAINTENANCE', 'biller': 'MAINTENANCE:MAINTENANCE', 'details': details,
+                                        'nickname': 'Society'}, headers=auth(token))
+    assert r.status_code == 201, r.json()
+    s = r.json()['response']['biller']
+    assert s['account_label'] == 'Green Meadows CHS · A/c ••9012' and s['payee'] is True
+    full = _ok(c.get(f"/v1/bills/saved/{s['id']}", headers=auth(token)))['biller']
+    assert not {'cvv', 'otp', 'pin'} & set(full['details'])
+    from portal.models.bill_pay import SavedBillers
+    row = SavedBillers.query.filter_by(public_id=s['id']).one()
+    assert '123456789012' not in row.details_encrypted and 'B-1204' not in row.details_encrypted

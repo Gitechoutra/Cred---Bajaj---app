@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { motion } from "motion/react";
-import { AlertTriangle, ArrowLeft, Info, RefreshCw, Save, Search } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Info, Lock, Pencil, RefreshCw, Save, Search } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtINR } from "../../utils/format";
 import { newIdempotencyKey } from "../../utils/validation";
@@ -17,6 +17,8 @@ import { categoryHref, useBillCatalogue } from "./billData";
 
 const FREQ = [["", "Doesn't repeat"], ["MONTHLY", "Every month"], ["QUARTERLY", "Every 3 months"], ["HALF_YEARLY", "Every 6 months"], ["YEARLY", "Every year"]];
 const UPPER = ["vehicle", "ifsc", "pan", "ref", "account"];
+// Typed twice so a mistyped account number is caught before money is sent. Never sent or stored.
+const CONFIRM_FIELD = { key: "payee_account_confirm", label: "Re-enter account number", type: "bank_account", required: true };
 const MONTHLY_BILLS = ["MOBILE_POSTPAID", "BROADBAND", "CABLE_TV", "ELECTRICITY", "CREDIT_CARD", "LOAN_REPAYMENT"];
 
 /* ── one form field ─────────────────────────────────────────────────────── */
@@ -167,6 +169,7 @@ export function BillCategoryPage() {
   const [nickname, setNickname] = useState("");
   const [remind, setRemind] = useState({ next_due_date: "", frequency: "" });
   const [review, setReview] = useState(null);
+  const [confirmAcct, setConfirmAcct] = useState("");      // "Re-enter account number" — checked here, never sent
   const [busy, setBusy] = useState("");
   const [banner, setBanner] = useState("");
   const idem = useRef(null);
@@ -197,12 +200,16 @@ export function BillCategoryPage() {
       init.biller = `CREDIT_CARD:${params.get("issuer")}`;
       init.card_last4 = params.get("last4");
     }
-    if (!savedId) { setValues(init); return; }
+    // Payees (rent, fees, maintenance) are paid to a bank account unless the user picks UPI; their details
+    // are offered to be saved (encrypted on the server) so the next transfer is one tap.
+    if (cat.payee) { init.payee_type = "BANK"; setSave(true); }
+    if (!savedId) { setValues(init); setConfirmAcct(""); return; }
     api(`/bills/saved/${savedId}`).then((r) => {
       if (!r.ok) { setBanner(r.message); return; }
       const s = r.data.biller;
       setSaved(s);
       setValues({ ...init, ...s.details, ...(s.biller ? { biller: s.biller } : {}) });
+      setConfirmAcct(s.details?.payee_account || "");
       setNickname(s.nickname || "");
       setRemind({ next_due_date: s.next_due_date || "", frequency: s.frequency || "" });
       if (s.amount) setAmount(Number(s.amount).toFixed(2));
@@ -227,8 +234,13 @@ export function BillCategoryPage() {
   };
   const fullValues = () => ({ ...values, ...(hasBillerField ? {} : { biller: biller?.code }) });
   const base = () => ({ category: cat.code, biller: fullValues().biller, details: detailsFrom(cat, values) });
+  const needsConfirm = cat.fields.some((f) => f.key === "payee_account") && fullValues().payee_type === "BANK";
   const checkForm = () => {
     const e = validateForm(cat, fullValues(), { biller, amount });
+    const acct = String(values.payee_account || "").replace(/\s/g, "");
+    if (needsConfirm && acct && !e.payee_account && confirmAcct.replace(/\s/g, "") !== acct) {
+      e.payee_account_confirm = confirmAcct ? "The account numbers don't match." : "Re-enter the account number.";
+    }
     setErrors(e);
     return !Object.keys(e).length;
   };
@@ -310,7 +322,12 @@ export function BillCategoryPage() {
     );
   }
 
-  const visible = cat.fields.filter((f) => !f.required_if || fullValues()[f.required_if[0]] === f.required_if[1]);
+  const visible = cat.fields.filter((f) => !f.required_if || fullValues()[f.required_if[0]] === f.required_if[1])
+    .flatMap((f) => (f.key === "payee_account" ? [f, CONFIRM_FIELD] : [f]));
+  // "Continue" with saved details: show them as a summary and ask only for the amount. Any problem with the
+  // saved details (an error from the server) opens the full form again.
+  const compact = !!saved && !editing && !Object.values(errors).some(Boolean);
+  const isTransfer = !!cat.payee;
   const shownPlans = plans?.filter((p) => !planQ || `${p.amount} ${p.description} ${p.validity}`.toLowerCase().includes(planQ.toLowerCase()));
   const canAmount = cat.flow === "AMOUNT" || cat.flow === "PLANS" || (cat.flow === "FETCH" && bill);
 
@@ -324,27 +341,27 @@ export function BillCategoryPage() {
       )}
       {cat.code === "LOAN_REPAYMENT" && !editing && <MyLoans />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
+      <div className={`grid grid-cols-1 gap-6 items-start ${compact ? "max-w-2xl" : "lg:grid-cols-[minmax(0,1fr)_360px]"}`}>
         <Card className="p-5 sm:p-6">
           {banner && <div className="mb-4"><Banner tone="error">{banner}</Banner></div>}
           {review ? (
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
-              <h2 className="text-lg font-bold text-fg">Review payment</h2>
+              <h2 className="text-lg font-bold text-fg">{isTransfer ? "Review transfer" : "Review payment"}</h2>
               <div className="rounded-2xl border border-mint-600/30 bg-accent-soft p-4">
-                <Row k="Bill" v={`${cat.emoji} ${review.category_name}`} />
-                <Row k="Biller" v={review.biller_name} />
-                <Row k="Account" v={review.account_label} />
+                <Row k={isTransfer ? "For" : "Bill"} v={`${cat.emoji} ${review.category_name}`} />
+                {!isTransfer && <Row k="Biller" v={review.biller_name} />}
+                <Row k={isTransfer ? "To" : "Account"} v={review.account_label} />
                 {plan && <Row k="Plan" v={`${plan.validity ? `${plan.validity} · ` : ""}${plan.description}`} />}
                 {review.due_date && <Row k="Due date" v={fmtDate(review.due_date)} />}
                 <Row k="Amount" v={<span className="tabular">{fmtINR(review.amount)}</span>} />
                 <Row k="Convenience fee" v={<span className="tabular">{fmtINR(review.fee)}</span>} />
                 <div className="border-t border-mint-600/20 mt-1.5 pt-1.5"><Row k="Total" strong v={<span className="tabular text-lg">{fmtINR(review.total)}</span>} /></div>
-                <Row k="Pay with" v={`Cashfree secure checkout${review.mode === "test" ? " (sandbox)" : ""}`} />
+                <Row k="Pay with" v={`${isTransfer ? "Your credit card · " : ""}Cashfree secure checkout${review.mode === "test" ? " (sandbox)" : ""}`} />
               </div>
               {!saved && (
                 <label className="flex items-start gap-3 text-sm text-fg cursor-pointer">
                   <input type="checkbox" className="mt-1 w-4 h-4 accent-[var(--le-accent)]" checked={save} onChange={(e) => setSave(e.target.checked)} />
-                  <span>Save this biller for next time{save && (
+                  <span>{isTransfer ? "Save these details securely for next time" : "Save this biller for next time"}{save && (
                     <input className={`${inputCls()} !h-10 mt-2 text-sm`} placeholder="Nickname (optional)" maxLength={60} value={nickname} onChange={(e) => setNickname(e.target.value)} />
                   )}</span>
                 </label>
@@ -353,32 +370,54 @@ export function BillCategoryPage() {
               {!review.live && <Banner tone="warn">{review.reason}</Banner>}
               <p className="text-xs text-muted leading-relaxed">
                 Cashfree's secure window opens next — card, UPI and net-banking details are entered there, never in Kredo.
-                Your bill is marked paid only after Cashfree confirms the payment and the biller accepts it.
+                {isTransfer
+                  ? "Choose your credit card there. The transfer is marked done only after Cashfree confirms the card payment and the payout partner confirms the money reached this account."
+                  : "Your bill is marked paid only after Cashfree confirms the payment and the biller accepts it."}
               </p>
               <div className="flex gap-2">
                 <Button variant="secondary" className="flex-1" onClick={() => setReview(null)} disabled={checkout.busy}><ArrowLeft className="w-4 h-4" aria-hidden />Edit</Button>
-                <Button className="flex-[2]" onClick={pay} loading={checkout.busy} disabled={!review.live}>Confirm and pay {fmtINR(review.total)}</Button>
+                <Button className="flex-[2]" onClick={pay} loading={checkout.busy} disabled={!review.live}>{isTransfer ? "Transfer" : "Confirm and pay"} {fmtINR(review.total)}</Button>
               </div>
             </motion.div>
           ) : (
             <form noValidate onSubmit={(e) => { e.preventDefault(); if (canAmount) goReview(); else if (cat.flow === "FETCH") fetchBill(); }} className="space-y-4">
-              {cat.code === "CREDIT_CARD" && (
+              {cat.code === "CREDIT_CARD" && !compact && (
                 <LinkedCardPicker selected={values.card_last4}
                   onPick={(c) => {
                     setValues((x) => ({ ...x, biller: cardBillerCode(c), card_last4: c.last4 }));
                     setErrors({}); setBill(null); setReview(null); setBanner("");
                   }} />
               )}
+              {compact ? (
+                <div className="rounded-2xl border border-line bg-surface-2/60 p-4">
+                  <div className="flex items-start gap-3">
+                    <span aria-hidden className="w-11 h-11 rounded-xl bg-surface flex items-center justify-center text-2xl shrink-0 shadow-[var(--shadow-card)]">{cat.emoji}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-semibold uppercase tracking-wider text-muted">{isTransfer ? "Paying to" : "Saved details"}</span>
+                      <span className="block text-base font-bold text-fg truncate">{saved.nickname || saved.biller_name}</span>
+                      <span className="block text-sm text-muted truncate">{saved.account_label}{values.payee_ifsc ? ` · ${values.payee_ifsc}` : ""}</span>
+                    </span>
+                    <Button size="sm" variant="secondary" onClick={() => navigate(categoryHref(cat.code, `?saved=${saved.id}&edit=1`))}>
+                      <Pencil className="w-3.5 h-3.5" aria-hidden />Edit details
+                    </Button>
+                  </div>
+                  <p className="flex items-center gap-1.5 text-xs text-muted mt-3"><Lock className="w-3 h-3" aria-hidden />Saved securely — encrypted, account number masked. Kredo never stores your card number, CVV, PIN or OTP.</p>
+                </div>
+              ) : (
               <div className="grid sm:grid-cols-2 gap-4">
                 {visible.filter((f) => f.type !== "biller" || hasBillerField).map((f) => (
                   <div key={f.key} className={["text", "account", "biller"].includes(f.type) && f.key !== "academic_term" && f.key !== "institution_name" ? "sm:col-span-2" : ""}>
-                    {f.type === "biller" && !billers ? <Skeleton className="h-[74px]" /> : (
+                    {f.type === "biller" && !billers ? <Skeleton className="h-[74px]" /> : f === CONFIRM_FIELD ? (
+                      <FormField f={f} value={confirmAcct} error={errors.payee_account_confirm} values={values}
+                        onChange={(v) => { setConfirmAcct(v.replace(/[^\d]/g, "")); setErrors((x) => ({ ...x, payee_account_confirm: "" })); setReview(null); }} />
+                    ) : (
                       <FormField f={f} value={values[f.key]} error={errors[f.key]} onChange={set(f.key)}
                         billers={billers || []} states={states} biller={biller} values={values} />
                     )}
                   </div>
                 ))}
               </div>
+              )}
 
               {/* Fetched bill */}
               {cat.flow === "FETCH" && bill && (
@@ -432,7 +471,7 @@ export function BillCategoryPage() {
               {/* Amount */}
               {canAmount && (
                 <div>
-                  <Field label={cat.code === "FASTAG" ? "Recharge amount (₹)" : cat.flow === "PLANS" ? "Amount (₹) — or choose a plan" : "Amount (₹)"} error={amountErr}
+                  <Field label={cat.code === "FASTAG" ? "Recharge amount (₹)" : cat.flow === "PLANS" ? "Amount (₹) — or choose a plan" : isTransfer ? "Amount to transfer (₹)" : "Amount (₹)"} error={amountErr}
                     hint={bill?.bill.partial_allowed ? "You can pay the full amount, the minimum due or any amount in between." : `₹${cat.min_amount.toLocaleString("en-IN")} – ₹${cat.max_amount.toLocaleString("en-IN")}`}>
                     {(p) => <input {...p} inputMode="decimal" className={`${inputCls(amountErr)} text-lg font-bold tabular`} placeholder="0.00"
                       value={amount} readOnly={!!bill && !bill.bill.partial_allowed && !cat.amount_entered}
@@ -459,7 +498,7 @@ export function BillCategoryPage() {
                 {cat.flow === "PLANS" && !plans && (
                   <Button variant="secondary" className="flex-1" onClick={loadPlans} loading={busy === "plans"} disabled={!cat.live}>Browse plans</Button>
                 )}
-                {canAmount && !editing && <Button type="submit" className="flex-1" loading={busy === "review"}>Review payment</Button>}
+                {canAmount && !editing && <Button type="submit" className="flex-1" loading={busy === "review"}>{isTransfer ? "Review transfer" : "Review payment"}</Button>}
               </div>
               {!cat.live && cat.flow !== "AMOUNT" && (
                 <p className="flex items-start gap-1.5 text-xs text-muted"><Info className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />
@@ -470,9 +509,9 @@ export function BillCategoryPage() {
         </Card>
 
         {/* Save / reminders */}
-        {!review && (
+        {!review && !compact && (
           <Card className="p-5 sm:p-6">
-            <h2 className="text-base font-bold text-fg flex items-center gap-2"><Save className="w-4 h-4 text-accent" aria-hidden />{saved ? "Saved biller" : "Save this biller"}</h2>
+            <h2 className="text-base font-bold text-fg flex items-center gap-2"><Save className="w-4 h-4 text-accent" aria-hidden />{saved ? (isTransfer ? "Saved details" : "Saved biller") : isTransfer ? "Save these details" : "Save this biller"}</h2>
             <p className="text-sm text-muted mt-1">
               {cat.recurring ? "Kredo reminds you before every due date." : "Pay it in two taps next time and get reminded before it's due."}
             </p>
@@ -498,7 +537,7 @@ export function BillCategoryPage() {
               )}
               {saved?.next_due_date && <p className="text-xs text-muted">Next due {fmtDate(saved.next_due_date)}{saved.last_paid_at ? ` · last paid ${fmtDate(saved.last_paid_at)}` : ""}</p>}
               <Button variant={editing ? "primary" : "secondary"} className="w-full" onClick={saveBiller} loading={busy === "save"}>
-                {saved ? "Update biller" : "Save biller"}
+                {saved ? (isTransfer ? "Update details" : "Update biller") : isTransfer ? "Save details" : "Save biller"}
               </Button>
               {saved?.is_favourite && <Badge tone="gold">★ Favourite</Badge>}
             </div>

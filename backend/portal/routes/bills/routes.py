@@ -92,6 +92,10 @@ def gateway_config():
 def availability(category_code):
     """Can this category be paid right now? {'live', 'reason'}."""
     if registry.get_provider(category_code) is None:
+        if CATEGORY_BY_CODE.get(category_code, {}).get('payee'):
+            return {'live': False, 'reason': 'Live transfers are not available yet: no payout partner is integrated to '
+                                             'credit bank accounts and UPI IDs. Nothing will be charged. You can save '
+                                             'the details now and get due-date reminders.'}
         return {'live': False, 'reason': BillPayNotConfigured.user_message}
     if not gateway_config()['configured']:
         return {'live': False, 'reason': 'The payment gateway (Cashfree) is not configured yet.'}
@@ -183,7 +187,9 @@ def serialize_category(cat):
             'flow': cat['flow'], 'fields': cat['fields'], 'account_key': cat['account_key'],
             'min_amount': cat['amount'][0], 'max_amount': cat['amount'][1],
             'amount_entered': bool(cat.get('amount_entered')), 'recurring': bool(cat.get('recurring')),
-            'presets': cat.get('presets'), **availability(cat['code'])}
+            'presets': cat.get('presets'), 'payee': bool(cat.get('payee')),
+            'tile': cat['tile'][0] if cat.get('tile') else None,
+            'short_name': cat['tile'][1] if cat.get('tile') else cat['name'], **availability(cat['code'])}
 
 
 def serialize_biller(b):
@@ -202,7 +208,7 @@ def serialize_saved(s, details=False):
     cat = CATEGORY_BY_CODE.get(s.category_code, {})
     out = {
         'id': s.public_id, 'category': s.category_code, 'category_name': cat.get('name'), 'emoji': cat.get('emoji'),
-        'group': cat.get('group'), 'biller': s.biller_code, 'biller_name': s.biller_name, 'nickname': s.nickname,
+        'group': cat.get('group'), 'payee': bool(cat.get('payee')), 'biller': s.biller_code, 'biller_name': s.biller_name, 'nickname': s.nickname,
         'account_label': s.account_label, 'is_favourite': bool(s.is_favourite), 'amount': money(s.amount),
         'frequency': s.frequency, 'next_due_date': _ds(s.next_due_date), 'due_state': _due_state(s.next_due_date),
         'last_paid_at': iso(s.last_paid_at), 'created_at': iso(s.created_at),

@@ -1,57 +1,95 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { motion } from "motion/react";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight, Lock, Pencil, Plus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { daysUntil, fmtDate, fmtINR } from "../../utils/format";
 import { BILL_STATE, DUE_STATE, dueText } from "../../utils/bills";
-import { Badge, ModalShell, Skeleton } from "../../components/ui";
+import { Badge, Button, ModalShell, Skeleton } from "../../components/ui";
 import { useApp } from "./AppContext";
 import { item, list } from "./HomeWidgets";
 import { categoryHref, useBillCatalogue } from "./billData";
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+// 4 across on phones, 5 on small tablets, 7 on tablets, 10 on desktop: 20 categories = 2 rows on a laptop.
+const GRID = "grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 lg:grid-cols-10 gap-2 sm:gap-2.5";
 
-/** Short status for a group tile: the most urgent saved bill decides. */
-function groupStatus(group, saved) {
-  const mine = saved.filter((s) => s.group === group.code);
+/** Short status for a category tile: its most urgent saved bill decides. */
+function tileStatus(code, saved) {
+  const mine = saved.filter((s) => s.category === code);
   if (!mine.length) return null;
-  const due = mine.filter((s) => s.next_due_date).sort((a, b) => a.next_due_date.localeCompare(b.next_due_date))[0];
-  if (due && DUE_STATE[due.due_state]) {
-    const st = DUE_STATE[due.due_state];
+  const due = mine.filter((s) => s.next_due_date && DUE_STATE[s.due_state]).sort((a, b) => a.next_due_date.localeCompare(b.next_due_date))[0];
+  if (due && ["OVERDUE", "DUE_TODAY", "DUE_SOON"].includes(due.due_state)) {
     const days = daysUntil(due.next_due_date);
-    return { tone: st.tone, text: days > 0 ? `Due in ${days}d` : st.label };
+    return { tone: DUE_STATE[due.due_state].tone, text: days > 0 ? `Due in ${days}d` : DUE_STATE[due.due_state].label };
   }
-  return { tone: "success", text: plural(mine.length, "saved") };
+  return { tone: "success", text: "Saved" };
 }
 
-function GroupTile({ group, status, onOpen }) {
-  const owned = !!status;
+function CategoryTile({ cat, status, onOpen }) {
   return (
-    <motion.li variants={item}>
-      <motion.button type="button" onClick={() => onOpen(group)} whileHover="hover" whileTap={{ scale: 0.97 }}
-        variants={{ hover: { y: -4 } }} transition={{ type: "spring", stiffness: 320, damping: 22 }}
-        className={`group relative w-full h-full flex flex-col items-center text-center gap-2 px-3 pt-5 pb-4 rounded-2xl border transition-[border-color,box-shadow] duration-200
-          ${owned ? "bg-[linear-gradient(160deg,var(--le-accent-soft),var(--le-surface)_70%)] border-mint-600/40 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-pop)]"
-            : "bg-surface border-line hover:border-line-strong"}`}>
-        {status?.tone === "danger" && (
-          <span className="absolute top-3 right-3 flex w-2.5 h-2.5" aria-hidden>
-            <span className="absolute inset-0 rounded-full bg-danger animate-ping opacity-75" />
-            <span className="relative w-2.5 h-2.5 rounded-full bg-danger" />
-          </span>
+    <motion.li variants={item} className="min-w-0">
+      <motion.button type="button" onClick={() => onOpen(cat)} whileHover="hover" whileTap={{ scale: 0.96 }}
+        variants={{ hover: { y: -3 } }} transition={{ type: "spring", stiffness: 340, damping: 22 }}
+        aria-label={`${cat.name}${status ? ` · ${status.text}` : ""}`}
+        className={`group relative w-full h-full flex flex-col items-center text-center gap-2 px-1.5 pt-3.5 pb-3 rounded-2xl border transition-[border-color,box-shadow] duration-200
+          ${status ? "bg-[linear-gradient(160deg,var(--le-accent-soft),var(--le-surface)_75%)] border-mint-600/40 shadow-[var(--shadow-card)]"
+            : "bg-surface border-line hover:border-mint-600/50 hover:shadow-[var(--shadow-card)]"}`}>
+        {status && status.tone !== "success" && (
+          <span className={`absolute top-2 right-2 w-2 h-2 rounded-full ${status.tone === "danger" ? "bg-danger" : "bg-gold-300"}`} aria-hidden />
         )}
-        <motion.span aria-hidden variants={{ hover: { rotate: [0, -12, 10, -6, 0], scale: 1.15 } }} transition={{ duration: 0.5 }}
-          className={`w-14 h-14 rounded-2xl flex items-center justify-center text-[30px] leading-none
-            ${owned ? "bg-surface shadow-[var(--shadow-card)]" : "bg-surface-2 opacity-90 group-hover:opacity-100 transition-opacity"}`}>
-          {group.emoji}
+        <motion.span aria-hidden variants={{ hover: { scale: 1.12, rotate: [0, -8, 6, 0] } }} transition={{ duration: 0.45 }}
+          className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-[24px] sm:text-[26px] leading-none
+            ${status ? "bg-surface shadow-[var(--shadow-card)]" : "bg-surface-2"}`}>
+          {cat.emoji}
         </motion.span>
-        <span className={`text-[13px] font-bold leading-tight line-clamp-2 ${owned ? "text-fg" : "text-muted group-hover:text-fg transition-colors"}`}>{group.name}</span>
-        {owned ? <Badge tone={status.tone}>{status.text}</Badge>
-          : <span className="h-6 inline-flex items-center text-[11px] font-semibold text-subtle">
-            {group.categories.length > 1 ? `${group.categories.length} services` : "Pay now"}
-          </span>}
+        <span className="text-[12px] sm:text-[12.5px] font-semibold leading-tight text-fg line-clamp-2 min-h-[2lh]">{cat.short_name || cat.name}</span>
+        {status && <span className={`text-[10.5px] font-semibold leading-none ${status.tone === "danger" ? "text-danger-fg" : status.tone === "success" ? "text-mint-700" : "text-gold-fg"}`}>{status.text}</span>}
       </motion.button>
     </motion.li>
+  );
+}
+
+/** Opening a category that already has saved details: continue with them, edit them, or start afresh. */
+function SavedChooser({ cat, saved, onClose }) {
+  const navigate = useNavigate();
+  const go = (to) => { onClose(); navigate(to); };
+  const verb = cat.payee ? "transfer" : "payment";
+  return (
+    <ModalShell wide title={`${cat.emoji}  ${cat.name}`} onClose={onClose}
+      subtitle={cat.payee ? "Use your saved payee details, or change them." : "Use your saved details, or change them."}>
+      <ul className="space-y-3">
+        {saved.map((s) => (
+          <li key={s.id} className="rounded-2xl border border-line bg-surface-2/60 p-4">
+            <div className="flex items-start gap-3">
+              <span aria-hidden className="w-10 h-10 rounded-xl bg-surface flex items-center justify-center text-xl shrink-0 shadow-[var(--shadow-card)]">{cat.emoji}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-fg truncate">{s.nickname || s.biller_name}</span>
+                <span className="block text-xs text-muted truncate">{s.account_label}</span>
+                {(s.amount || s.next_due_date) && (
+                  <span className="block text-xs text-muted truncate tabular">
+                    {s.amount ? `Last set ${fmtINR(s.amount)}` : ""}{s.amount && s.next_due_date ? " · " : ""}{s.next_due_date ? `Next due ${fmtDate(s.next_due_date)}` : ""}
+                  </span>
+                )}
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-mint-700 shrink-0"><Lock className="w-3 h-3" aria-hidden />Saved securely</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 mt-3">
+              <Button variant="secondary" className="w-full" onClick={() => go(categoryHref(cat.code, `?saved=${s.id}&edit=1`))}>
+                <Pencil className="w-4 h-4" aria-hidden />Edit details
+              </Button>
+              <Button className="w-full whitespace-nowrap" onClick={() => go(categoryHref(cat.code, `?saved=${s.id}`))}>
+                Continue {verb}<ArrowRight className="w-4 h-4" aria-hidden />
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => go(categoryHref(cat.code))}
+        className="mt-4 w-full flex items-center justify-center gap-2 h-11 rounded-[var(--radius-control)] border border-dashed border-line-strong text-sm font-semibold text-fg hover:border-mint-600/60 hover:bg-surface-2">
+        <Plus className="w-4 h-4" aria-hidden />{cat.payee ? "Pay a different account" : "Pay a different bill"}
+      </button>
+    </ModalShell>
   );
 }
 
@@ -89,24 +127,27 @@ function DueRow({ s, onPay }) {
   );
 }
 
-/** Home: "Bills & Payments" — the six groups as tiles (same style as Loans / EMIs), then due and
- *  recently paid bills when there are any. */
+/** Home: "Bills & Payments" — every bill category in one grid, then due and recently paid bills when there
+ *  are any. A category with saved details offers "Continue" (use them) or "Edit details". */
 export function BillsHomeSection() {
   const { api } = useAuth();
   const { version } = useApp();
   const navigate = useNavigate();
-  const { data, error } = useBillCatalogue();
+  const { data, error, categories } = useBillCatalogue();
   const [ov, setOv] = useState(null);
-  const [sheet, setSheet] = useState(null);
+  const [saved, setSaved] = useState([]);
+  const [chooser, setChooser] = useState(null);
 
   useEffect(() => {
     let live = true;
     api("/bills/overview").then((r) => { if (live) setOv(r.ok ? r.data : { pending: [], upcoming: [], recent_paid: [], counts: {} }); });
+    api("/bills/saved").then((r) => { if (live && r.ok) setSaved(r.data.billers); });
     return () => { live = false; };
   }, [api, version]);
 
-  const saved = ov ? [...ov.pending, ...ov.upcoming] : [];
-  const open = (g) => (g.categories.length === 1 ? navigate(categoryHref(g.categories[0].code)) : setSheet(g));
+  const tiles = [...categories].sort((a, b) => (a.tile ?? 99) - (b.tile ?? 99));
+  const savedFor = (code) => saved.filter((s) => s.category === code);
+  const open = (c) => (savedFor(c.code).length ? setChooser(c) : navigate(categoryHref(c.code)));
   const dueCount = ov ? ov.pending.length : 0;
   const due = ov ? [...ov.pending, ...ov.upcoming].slice(0, 3) : [];
 
@@ -118,22 +159,13 @@ export function BillsHomeSection() {
           {dueCount > 0 && <span className="text-xs font-semibold text-danger-fg">{plural(dueCount, "bill")} due</span>}
           {!dueCount && ov?.upcoming.length > 0 && <span className="text-xs font-semibold text-muted">{plural(ov.upcoming.length, "bill")} upcoming</span>}
         </div>
-        <span className="flex items-center gap-4">
-          <Link to="/dashboard/bill-pay/other" className="text-sm font-semibold text-accent hover:underline underline-offset-4 inline-flex items-center gap-1">
-            Other Bills
-          </Link>
-          <Link to="/dashboard/bill-pay" className="text-sm font-semibold text-accent hover:underline underline-offset-4 inline-flex items-center gap-1">
-            All bills <ArrowRight className="w-3.5 h-3.5" aria-hidden />
-          </Link>
-        </span>
       </div>
 
       {error ? <p className="text-sm text-muted">Bills are unavailable right now.</p> : !data ? (
-        <div className="grid grid-cols-2 xs:grid-cols-3 lg:grid-cols-6 gap-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-36 !rounded-2xl" />)}</div>
+        <div className={GRID}>{Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-[104px] !rounded-2xl" />)}</div>
       ) : (
-        <motion.ul variants={list} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.1 }}
-          className="grid grid-cols-2 xs:grid-cols-3 lg:grid-cols-6 gap-3">
-          {data.groups.map((g) => <GroupTile key={g.code} group={g} status={ov ? groupStatus(g, ov.pending.concat(ov.upcoming, [])) : null} onOpen={open} />)}
+        <motion.ul variants={list} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.05 }} className={GRID}>
+          {tiles.map((c) => <CategoryTile key={c.code} cat={c} status={tileStatus(c.code, saved)} onOpen={open} />)}
         </motion.ul>
       )}
 
@@ -169,11 +201,7 @@ export function BillsHomeSection() {
         </div>
       )}
 
-      {sheet && (
-        <ModalShell wide title={`${sheet.emoji}  ${sheet.name}`} subtitle="Choose what you want to pay." onClose={() => setSheet(null)}>
-          <CategoryList categories={sheet.categories} onPick={(c) => { setSheet(null); navigate(categoryHref(c.code)); }} />
-        </ModalShell>
-      )}
+      {chooser && <SavedChooser cat={chooser} saved={savedFor(chooser.code)} onClose={() => setChooser(null)} />}
     </section>
   );
 }

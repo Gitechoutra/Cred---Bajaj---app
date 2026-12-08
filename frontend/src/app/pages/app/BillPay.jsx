@@ -227,7 +227,7 @@ function SavedRow({ s, onChanged }) {
           {s.is_favourite && <Star className="w-3.5 h-3.5 fill-gold-300 text-gold-300 shrink-0" aria-label="Favourite" />}
         </span>
         <span className="block text-xs text-muted truncate">
-          {s.category_name} · {s.nickname && !["RENT", "EDUCATION"].includes(s.category) ? `${s.biller_name} · ` : ""}{s.account_label}
+          {s.category_name} · {s.nickname && !s.payee ? `${s.biller_name} · ` : ""}{s.account_label}
           {s.next_due_date ? ` · ${fmtDate(s.next_due_date)}` : ""}{s.amount ? ` · ${fmtINR(s.amount)}` : ""}
         </span>
       </span>

@@ -11,6 +11,9 @@ Each category declares:
                for duplicate checks, never stored in clear)
   amount       min / max in rupees
   recurring    the customer may set a due day / renewal date for reminders
+  tile         (position, short name) in the Bills & Payments grid on Home
+  payee        True when the money goes to a person's / institution's bank account or UPI ID
+               (rent, fees, society maintenance) rather than to a BBPS biller
 
 Billers are the BBPS / payee master list. `provider_biller_id` stays empty until a bill-payment
 provider is integrated and its biller ids are mapped (see providers/bill_pay/README.md).
@@ -21,9 +24,10 @@ GROUPS = [
     ('TELECOM',       'Telecom & Recharges',  '📶',  1),
     ('UTILITIES',     'Utilities',            '💡',  2),
     ('VEHICLE',       'Vehicle Payments',     '🚘',  3),
-    ('RENT',          'House Rent',           '🏘️',  4),
+    ('RENT',          'Rent & Housing',       '🏘️',  4),
     ('EDUCATION',     'Education Fees',       '🏫',  5),
     ('SUBSCRIPTIONS', 'Subscriptions',        '🔁',  6),
+    ('INSURANCE_TAX', 'Insurance & Taxes',    '🛡️',  7),
 ]
 
 MOBILE = {'key': 'mobile', 'label': 'Mobile number', 'type': 'mobile', 'required': True, 'placeholder': '98765 43210'}
@@ -31,7 +35,7 @@ BILLER = lambda label: {'key': 'biller', 'label': label, 'type': 'biller', 'requ
 ACCOUNT = {'key': 'account', 'label': 'Account number', 'type': 'account', 'required': True}
 PAYEE = [
     {'key': 'payee_type', 'label': 'Pay to', 'type': 'select', 'required': True,
-     'options': [['UPI', 'UPI ID'], ['BANK', 'Bank account']]},
+     'options': [['BANK', 'Bank account'], ['UPI', 'UPI ID']]},
     {'key': 'payee_upi', 'label': 'UPI ID', 'type': 'upi', 'required_if': ['payee_type', 'UPI'], 'placeholder': 'name@bank'},
     {'key': 'payee_account', 'label': 'Bank account number', 'type': 'bank_account', 'required_if': ['payee_type', 'BANK']},
     {'key': 'payee_ifsc', 'label': 'IFSC', 'type': 'ifsc', 'required_if': ['payee_type', 'BANK'], 'placeholder': 'HDFC0001234'},
@@ -44,46 +48,51 @@ CIRCLES = ['Andhra Pradesh', 'Assam', 'Bihar & Jharkhand', 'Chennai', 'Delhi NCR
 
 CATEGORIES = [
     # ── Telecom & Recharges ──
-    {'code': 'MOBILE_PREPAID', 'group': 'TELECOM', 'name': 'Mobile Prepaid', 'emoji': '📱', 'flow': 'PLANS', 'sort': 1,
+    {'tile': (5, 'Mobile Recharge'), 'code': 'MOBILE_PREPAID', 'group': 'TELECOM', 'name': 'Mobile Prepaid', 'emoji': '📱', 'flow': 'PLANS', 'sort': 1,
      'account_key': 'mobile', 'amount': [10, 5000],
      'fields': [MOBILE, BILLER('Operator'),
                 {'key': 'circle', 'label': 'Circle', 'type': 'select', 'required': True, 'options': [[c, c] for c in CIRCLES]}]},
-    {'code': 'MOBILE_POSTPAID', 'group': 'TELECOM', 'name': 'Mobile Postpaid', 'emoji': '📞', 'flow': 'FETCH', 'sort': 2,
+    {'tile': (6, 'Postpaid'), 'code': 'MOBILE_POSTPAID', 'group': 'TELECOM', 'name': 'Mobile Postpaid', 'emoji': '📞', 'flow': 'FETCH', 'sort': 2,
      'account_key': 'mobile', 'amount': [1, 100000], 'fields': [MOBILE, BILLER('Operator')]},
-    {'code': 'DTH', 'group': 'TELECOM', 'name': 'DTH', 'emoji': '📡', 'flow': 'PLANS', 'sort': 3,
+    {'tile': (8, 'DTH'), 'code': 'DTH', 'group': 'TELECOM', 'name': 'DTH', 'emoji': '📡', 'flow': 'PLANS', 'sort': 3,
      'account_key': 'account', 'amount': [50, 25000], 'fields': [BILLER('DTH operator'), ACCOUNT]},
-    {'code': 'CABLE_TV', 'group': 'TELECOM', 'name': 'Cable TV', 'emoji': '📺', 'flow': 'FETCH', 'sort': 4,
+    {'tile': (9, 'Cable TV'), 'code': 'CABLE_TV', 'group': 'TELECOM', 'name': 'Cable TV', 'emoji': '📺', 'flow': 'FETCH', 'sort': 4,
      'account_key': 'account', 'amount': [50, 25000], 'fields': [BILLER('Cable operator'), ACCOUNT]},
-    {'code': 'APPLE_STORE', 'group': 'TELECOM', 'name': 'Apple Store', 'emoji': '🍎', 'flow': 'AMOUNT', 'sort': 5,
+    {'tile': (20, 'Apple Store'), 'code': 'APPLE_STORE', 'group': 'TELECOM', 'name': 'Apple Store', 'emoji': '🍎', 'flow': 'AMOUNT', 'sort': 5,
      'account_key': 'apple_id', 'amount': [100, 10000],
      'fields': [BILLER('Service'),
                 {'key': 'apple_id', 'label': 'Apple Account email', 'type': 'email', 'required': True,
                  'hint': 'The balance is added to this Apple Account for App Store, iCloud+ and Apple Music.'}],
      'presets': [100, 250, 500, 1000, 2000, 5000]},
-    {'code': 'BROADBAND', 'group': 'TELECOM', 'name': 'Wi-Fi / Broadband', 'emoji': '🛜', 'flow': 'FETCH', 'sort': 6,
+    {'tile': (7, 'Broadband'), 'code': 'BROADBAND', 'group': 'TELECOM', 'name': 'Wi-Fi / Broadband', 'emoji': '🛜', 'flow': 'FETCH', 'sort': 6,
      'account_key': 'account', 'amount': [1, 100000], 'fields': [BILLER('Broadband provider'), ACCOUNT]},
 
     # ── Utilities ──
-    {'code': 'ELECTRICITY', 'group': 'UTILITIES', 'name': 'Electricity Bill', 'emoji': '⚡', 'flow': 'FETCH', 'sort': 1,
+    {'tile': (1, 'Electricity'), 'code': 'ELECTRICITY', 'group': 'UTILITIES', 'name': 'Electricity Bill', 'emoji': '⚡', 'flow': 'FETCH', 'sort': 1,
      'account_key': 'account', 'amount': [1, 500000],
      'fields': [{'key': 'state', 'label': 'State', 'type': 'state', 'required': True}, BILLER('Electricity board'), ACCOUNT]},
-    {'code': 'CREDIT_CARD', 'group': 'UTILITIES', 'name': 'Credit Card Bill', 'emoji': '💳', 'flow': 'FETCH', 'sort': 2,
+    {'tile': (15, 'Credit Card Bill'), 'code': 'CREDIT_CARD', 'group': 'UTILITIES', 'name': 'Credit Card Bill', 'emoji': '💳', 'flow': 'FETCH', 'sort': 2,
      'account_key': 'card_last4', 'amount': [1, 1000000],
      'fields': [BILLER('Card issuer'),
                 {'key': 'card_last4', 'label': 'Last 4 digits of the card', 'type': 'digits4', 'required': True,
                  'hint': 'Never enter your full card number or CVV.'},
                 {'key': 'registered_mobile', 'label': 'Mobile number registered with the card', 'type': 'mobile', 'required': True}]},
-    {'code': 'LOAN_REPAYMENT', 'group': 'UTILITIES', 'name': 'Loan Repayment', 'emoji': '🏦', 'flow': 'FETCH', 'sort': 3,
+    {'tile': (14, 'Loan EMI'), 'code': 'LOAN_REPAYMENT', 'group': 'UTILITIES', 'name': 'Loan Repayment', 'emoji': '🏦', 'flow': 'FETCH', 'sort': 3,
      'account_key': 'account', 'amount': [1, 5000000], 'fields': [BILLER('Lender'), ACCOUNT]},
-    {'code': 'LPG', 'group': 'UTILITIES', 'name': 'Book Cylinder', 'emoji': '🔥', 'flow': 'FETCH', 'sort': 4,
+    {'tile': (4, 'Gas Cylinder'), 'code': 'LPG', 'group': 'UTILITIES', 'name': 'Book Cylinder', 'emoji': '🛢️', 'flow': 'FETCH', 'sort': 4,
      'account_key': 'account', 'amount': [100, 10000], 'fields': [BILLER('Gas provider'), ACCOUNT]},
 
+    {'tile': (2, 'Water'), 'code': 'WATER', 'group': 'UTILITIES', 'name': 'Water Bill', 'emoji': '🚰', 'flow': 'FETCH', 'sort': 5,
+     'account_key': 'account', 'amount': [1, 200000], 'fields': [BILLER('Water board'), ACCOUNT]},
+    {'tile': (3, 'Piped Gas'), 'code': 'PIPED_GAS', 'group': 'UTILITIES', 'name': 'Piped Gas', 'emoji': '🔥', 'flow': 'FETCH', 'sort': 6,
+     'account_key': 'account', 'amount': [1, 200000], 'fields': [BILLER('Gas provider'), ACCOUNT]},
+
     # ── Vehicle ──
-    {'code': 'FASTAG', 'group': 'VEHICLE', 'name': 'FASTag Recharge', 'emoji': '🛣️', 'flow': 'FETCH', 'sort': 1,
+    {'tile': (18, 'FASTag'), 'code': 'FASTAG', 'group': 'VEHICLE', 'name': 'FASTag Recharge', 'emoji': '🛣️', 'flow': 'FETCH', 'sort': 1,
      'account_key': 'vehicle_number', 'amount': [100, 100000], 'amount_entered': True,
      'fields': [{'key': 'vehicle_number', 'label': 'Vehicle registration number', 'type': 'vehicle', 'required': True,
                  'placeholder': 'MH12AB1234'}, BILLER('FASTag issuer')]},
-    {'code': 'ECHALLAN', 'group': 'VEHICLE', 'name': 'E-Challan', 'emoji': '🚨', 'flow': 'FETCH', 'sort': 2,
+    {'tile': (19, 'Vehicle Challan'), 'code': 'ECHALLAN', 'group': 'VEHICLE', 'name': 'E-Challan', 'emoji': '🚨', 'flow': 'FETCH', 'sort': 2,
      'account_key': 'vehicle_number', 'amount': [1, 100000],
      'fields': [BILLER('Traffic authority'),
                 {'key': 'vehicle_number', 'label': 'Vehicle registration number', 'type': 'vehicle', 'required': True,
@@ -92,8 +101,8 @@ CATEGORIES = [
                  'hint': 'To pay one specific challan. Leave empty to fetch all pending challans.'}]},
 
     # ── House rent ──
-    {'code': 'RENT', 'group': 'RENT', 'name': 'House Rent', 'emoji': '🏠', 'flow': 'AMOUNT', 'sort': 1,
-     'account_key': 'payee', 'amount': [500, 1000000], 'recurring': True,
+    {'tile': (10, 'House Rent'), 'code': 'RENT', 'group': 'RENT', 'name': 'House Rent', 'emoji': '🏠', 'flow': 'AMOUNT', 'sort': 1,
+     'account_key': 'payee', 'payee': True, 'amount': [500, 1000000], 'recurring': True,
      'fields': [{'key': 'landlord_name', 'label': "Landlord's name", 'type': 'name', 'required': True},
                 *PAYEE,
                 {'key': 'property_address', 'label': 'Property address', 'type': 'text', 'required': True, 'max_len': 200,
@@ -102,9 +111,16 @@ CATEGORIES = [
                  'hint': 'Required when the rent is above ₹50,000 a month (income-tax rules).'},
                 {'key': 'due_day', 'label': 'Rent due on (day of month)', 'type': 'day', 'required': True}]},
 
+    {'tile': (12, 'Maintenance'), 'code': 'MAINTENANCE', 'group': 'RENT', 'name': 'Society Maintenance', 'emoji': '🏢',
+     'flow': 'AMOUNT', 'sort': 2, 'account_key': 'payee', 'payee': True, 'amount': [100, 500000],
+     'fields': [{'key': 'society_name', 'label': 'Society / association name', 'type': 'text', 'required': True, 'max_len': 120,
+                 'placeholder': 'e.g. Green Meadows CHS'},
+                {'key': 'flat_number', 'label': 'Flat / unit number', 'type': 'ref', 'required': True, 'placeholder': 'e.g. B-1204'},
+                *PAYEE]},
+
     # ── Education ──
-    {'code': 'EDUCATION', 'group': 'EDUCATION', 'name': 'Education Fees', 'emoji': '🎓', 'flow': 'AMOUNT', 'sort': 1,
-     'account_key': 'student_id', 'amount': [100, 2000000],
+    {'tile': (11, 'Education Fees'), 'code': 'EDUCATION', 'group': 'EDUCATION', 'name': 'Education Fees', 'emoji': '🎓', 'flow': 'AMOUNT', 'sort': 1,
+     'account_key': 'student_id', 'amount': [100, 2000000], 'payee': True,
      'fields': [{'key': 'institution_name', 'label': 'School / college / institute', 'type': 'text', 'required': True, 'max_len': 120},
                 {'key': 'institution_city', 'label': 'City', 'type': 'name', 'required': True},
                 {'key': 'student_name', 'label': "Student's name", 'type': 'name', 'required': True},
@@ -116,11 +132,19 @@ CATEGORIES = [
                 *PAYEE]},
 
     # ── Subscriptions ──
-    {'code': 'SUBSCRIPTION', 'group': 'SUBSCRIPTIONS', 'name': 'Subscriptions', 'emoji': '🔁', 'flow': 'AMOUNT', 'sort': 1,
+    {'tile': (16, 'Subscriptions'), 'code': 'SUBSCRIPTION', 'group': 'SUBSCRIPTIONS', 'name': 'Subscriptions', 'emoji': '🔁', 'flow': 'AMOUNT', 'sort': 1,
      'account_key': 'account', 'amount': [10, 100000], 'recurring': True,
      'fields': [BILLER('Service'), ACCOUNT,
                 {'key': 'frequency', 'label': 'Billing frequency', 'type': 'select', 'required': True, 'options': FREQUENCIES},
                 {'key': 'next_renewal', 'label': 'Next renewal date', 'type': 'date', 'required': True}]},
+
+    # ── Insurance & taxes ──
+    {'tile': (13, 'Insurance'), 'code': 'INSURANCE', 'group': 'INSURANCE_TAX', 'name': 'Insurance Premium', 'emoji': '🛡️',
+     'flow': 'FETCH', 'sort': 1, 'account_key': 'account', 'amount': [1, 2000000],
+     'fields': [BILLER('Insurer'), ACCOUNT,
+                {'key': 'registered_mobile', 'label': 'Mobile number registered with the policy', 'type': 'mobile', 'required': True}]},
+    {'tile': (17, 'Property Tax'), 'code': 'PROPERTY_TAX', 'group': 'INSURANCE_TAX', 'name': 'Property Tax', 'emoji': '🏛️',
+     'flow': 'FETCH', 'sort': 2, 'account_key': 'account', 'amount': [1, 5000000], 'fields': [BILLER('Municipal corporation'), ACCOUNT]},
 ]
 
 # ── Billers ─────────────────────────────────────────────────────────────────
@@ -226,7 +250,34 @@ BILLERS = {
         ('PARIVAHAN', 'e-Challan (Parivahan, MoRTH)'), ('DELHITP', 'Delhi Traffic Police'),
         ('MAHATP', 'Maharashtra Traffic Police'), ('BLRTP', 'Bengaluru Traffic Police'),
         ('HYDTP', 'Hyderabad Traffic Police')]],
+    'WATER': [(c, n, None, label, GENERIC, None) for c, n, label in [
+        ('DJB', 'Delhi Jal Board', 'K number'), ('BWSSB', 'BWSSB Bengaluru', 'RR number'),
+        ('HMWSSB', 'HMWSSB Hyderabad', 'CAN number'), ('CMWSSB', 'Chennai Metro Water', 'Consumer number'),
+        ('PMCWATER', 'Pune Municipal Corporation – Water', 'Consumer number'),
+        ('AMCWATER', 'Ahmedabad Municipal Corporation – Water', 'Tenement number'),
+        ('MCGMWATER', 'Brihanmumbai Municipal Corporation – Water', 'Consumer number'),
+        ('UJS', 'Uttarakhand Jal Sansthan', 'Consumer number'), ('PHEDRAJ', 'PHED Rajasthan', 'K number'),
+        ('INDOREWATER', 'Indore Municipal Corporation – Water', 'Service number')]],
+    'PIPED_GAS': [(c, n, None, label, GENERIC, None) for c, n, label in [
+        ('MGL', 'Mahanagar Gas', 'CA number'), ('IGL', 'Indraprastha Gas', 'BP number'),
+        ('GUJGAS', 'Gujarat Gas', 'Customer ID'), ('ADANIGAS', 'Adani Total Gas', 'Customer ID'),
+        ('TORRENTGAS', 'Torrent Gas', 'BP number'), ('MNGL', 'Maharashtra Natural Gas', 'BP number'),
+        ('BGL', 'Bhagyanagar Gas', 'Customer ID'), ('SABARMATI', 'Sabarmati Gas', 'Customer ID'),
+        ('GAILGAS', 'GAIL Gas', 'Customer ID'), ('HPCLGAS', 'HP Oil Gas (City gas)', 'Customer ID')]],
+    'INSURANCE': [(c, n, None, 'Policy number', r'[A-Za-z0-9/-]{5,25}', None) for c, n in [
+        ('LIC', 'LIC of India'), ('HDFCLIFE', 'HDFC Life'), ('ICICIPRU', 'ICICI Prudential Life'), ('SBILIFE', 'SBI Life'),
+        ('AXISMAX', 'Axis Max Life'), ('BAJAJLIFE', 'Bajaj Life'), ('TATAAIA', 'Tata AIA Life'), ('KOTAKLIFE', 'Kotak Life'),
+        ('STARHEALTH', 'Star Health'), ('NIVABUPA', 'Niva Bupa Health'), ('CAREHEALTH', 'Care Health'),
+        ('HDFCERGO', 'HDFC ERGO General'), ('ICICILOMBARD', 'ICICI Lombard General'), ('DIGIT', 'Go Digit General')]],
+    'PROPERTY_TAX': [(c, n, None, label, GENERIC, None) for c, n, label in [
+        ('GHMC', 'GHMC Hyderabad', 'PTIN'), ('BBMP', 'BBMP Bengaluru', 'Application / SAS number'),
+        ('MCGM', 'Brihanmumbai Municipal Corporation', 'Property account number'),
+        ('PMC', 'Pune Municipal Corporation', 'Property ID'), ('GCC', 'Greater Chennai Corporation', 'Assessment number'),
+        ('MCD', 'Municipal Corporation of Delhi', 'Property ID (UPIC)'),
+        ('AMC', 'Ahmedabad Municipal Corporation', 'Tenement number'), ('KMC', 'Kolkata Municipal Corporation', 'Assessee number'),
+        ('LMC', 'Lucknow Municipal Corporation', 'House tax number'), ('GVMC', 'GVMC Visakhapatnam', 'Assessment number')]],
     'RENT': [('RENT', 'House rent (to your landlord)')],
+    'MAINTENANCE': [('MAINTENANCE', 'Maintenance (to your society)')],
     'EDUCATION': [('EDUCATION', 'Fees (to your institution)')],
     'SUBSCRIPTION': [(c, n, None, label, GENERIC if label != 'Account email' else r'[^@\s]+@[^@\s]+\.[A-Za-z]{2,}', None)
                      for c, n, label in [
