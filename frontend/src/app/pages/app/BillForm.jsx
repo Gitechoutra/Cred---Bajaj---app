@@ -481,13 +481,15 @@ export function BillCategoryPage() {
                 {(p) => <input {...p} className={inputCls(errors.nickname)} maxLength={60} placeholder={cat.code === "RENT" ? "e.g. Flat rent" : "e.g. Home"} value={nickname} onChange={(e) => setNickname(e.target.value)} />}
               </Field>
               {!cat.recurring && (
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Next due date" optional error={errors.next_due_date}>
-                    {(p) => <input {...p} type="date" className={inputCls(errors.next_due_date)} value={remind.next_due_date} onChange={(e) => setRemind((x) => ({ ...x, next_due_date: e.target.value }))} />}
+                /* Side by side on a shared subgrid: label, control and error each sit on a common row, so the two
+                   controls stay level even when one label wraps ("Next due date (optional)") or one shows an error. */
+                <div className="grid grid-cols-2 gap-x-3">
+                  <Field className="row-span-3 grid grid-rows-subgrid min-w-0" label="Next due date" optional error={errors.next_due_date}>
+                    {(p) => <input {...p} type="date" className={`${inputCls(errors.next_due_date)} px-3! min-w-0`} value={remind.next_due_date} onChange={(e) => setRemind((x) => ({ ...x, next_due_date: e.target.value }))} />}
                   </Field>
-                  <Field label="Repeats" error={errors.frequency}>
+                  <Field className="row-span-3 grid grid-rows-subgrid min-w-0" label="Repeats" error={errors.frequency}>
                     {(p) => (
-                      <select {...p} className={inputCls(errors.frequency)} value={remind.frequency} onChange={(e) => setRemind((x) => ({ ...x, frequency: e.target.value }))}>
+                      <select {...p} className={`${inputCls(errors.frequency)} px-3! min-w-0`} value={remind.frequency} onChange={(e) => setRemind((x) => ({ ...x, frequency: e.target.value }))}>
                         {FREQ.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                       </select>
                     )}
