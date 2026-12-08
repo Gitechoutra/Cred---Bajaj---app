@@ -157,6 +157,19 @@ function HistoryDialog({ card, onClose }) {
   );
 }
 
+/** The amount owed on one card, next to its name: what is left on its open bill; ₹0 once paid. */
+export function CardAmount({ card }) {
+  const owed = card.outstanding;
+  return (
+    <span className="text-right shrink-0" aria-label={owed == null ? "No bill added" : `Outstanding ${fmtINR(owed)}`}>
+      <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">Outstanding</span>
+      {owed == null
+        ? <span className="block text-sm text-subtle">No bill added</span>
+        : <span className={`block text-lg font-extrabold tabular leading-tight ${Number(owed) > 0 ? "text-fg" : "text-success-fg"}`}>{fmtINR(owed)}</span>}
+    </span>
+  );
+}
+
 /** One card's bill strip with its actions. */
 function BillStrip({ card, onAction }) {
   const navigate = useNavigate();
@@ -205,6 +218,7 @@ export function CardsPage() {
   const { version, reload } = useApp();
   const toast = useToast();
   const [cards, setCards] = useState(null);
+  const [summary, setSummary] = useState(null);
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null);
@@ -213,7 +227,7 @@ export function CardsPage() {
 
   const load = useCallback(async () => {
     const r = await api("/cards");
-    if (r.ok) { setCards(r.data.cards); setError(""); } else setError(r.message);
+    if (r.ok) { setCards(r.data.cards); setSummary(r.data.summary || null); setError(""); } else setError(r.message);
   }, [api]);
   useEffect(() => { load(); }, [load, version]);
 
@@ -235,7 +249,7 @@ export function CardsPage() {
 
   const primary = cards?.find((c) => c.is_primary) || cards?.[0];
   const open = (cards || []).filter((c) => c.bill && c.bill.status !== "PAID");
-  const totalDue = open.reduce((s, c) => s + Number(c.bill.remaining), 0);
+  const totalDue = summary ? Number(summary.total_outstanding) : open.reduce((s, c) => s + Number(c.bill.remaining), 0);
   const next = [...open].sort((a, b) => a.bill.due_date.localeCompare(b.bill.due_date))[0];
 
   return (
@@ -255,7 +269,7 @@ export function CardsPage() {
                 brand={primary.provider.brand_color} />
               <Card className="p-4">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted">Card bills</p>
-                <Row k="Total due" v={<span className="tabular font-bold">{fmtINR(totalDue)}</span>} />
+                <Row k="Total outstanding" v={<span className="tabular font-bold">{fmtINR(totalDue)}</span>} />
                 <Row k="Cards with a bill due" v={`${open.length} of ${cards.length}`} />
                 <Row k="Next due" v={next ? `${next.provider.short_name} · ${fmtDate(next.bill.due_date)}` : "—"} />
                 <p className="flex items-start gap-1.5 text-xs text-muted mt-2">
@@ -278,6 +292,7 @@ export function CardsPage() {
                           Linked {fmtDate(c.verified_at)}
                         </span>
                       </span>
+                      <CardAmount card={c} />
                       <span className="flex items-center gap-1 ml-auto">
                         {!c.is_primary && (
                           <Button size="sm" variant="ghost" onClick={() => makePrimary(c)} loading={busy === c.card_id}>Make primary</Button>

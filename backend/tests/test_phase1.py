@@ -52,6 +52,28 @@ def test_enter_card_bill_pay_partly_then_fully(app, sent_otps):
     assert _ok(c.get('/v1/cards', headers=auth(token)))['cards'][0]['bill']['status'] == 'PAID'
 
 
+def test_each_card_shows_its_outstanding_and_the_total_follows_payments(app, sent_otps):
+    c, token = register(app, sent_otps)
+    from portal import db
+    from portal.models.card_link_attempts import CardLinkAttempts
+    hdfc = _card(c, token, sent_otps)
+    CardLinkAttempts.query.delete(); db.session.commit()                 # skip the OTP resend cooldown
+    sbi = _card(c, token, sent_otps, provider='SBI', last4='9658')
+    r = _ok(c.get('/v1/cards', headers=auth(token)))
+    assert {x['outstanding'] for x in r['cards']} == {None}                  # no bill yet: unknown, not ₹0
+    assert r['summary'] == {'total_outstanding': '0.00', 'cards': 2, 'cards_with_dues': 0, 'cards_without_bill': 2}
+    _ok(_put_bill(c, token, hdfc['card_id'], total_due='25400'))
+    _ok(_put_bill(c, token, sbi['card_id'], total_due='3000', minimum_due='150'))
+    r = _ok(c.get('/v1/cards', headers=auth(token)))
+    assert {x['last4']: x['outstanding'] for x in r['cards']} == {'4321': '25400.00', '9658': '3000.00'}
+    assert r['summary']['total_outstanding'] == '28400.00' and r['summary']['cards_with_dues'] == 2
+    _ok(c.post(f"/v1/cards/{hdfc['card_id']}/bill/payments", json={'amount': '5400'}, headers=auth(token)))
+    _ok(c.post(f"/v1/cards/{sbi['card_id']}/bill/payments", json={}, headers=auth(token)))            # paid in full
+    r = _ok(c.get('/v1/cards', headers=auth(token)))
+    assert {x['last4']: x['outstanding'] for x in r['cards']} == {'4321': '20000.00', '9658': '0.00'}
+    assert r['summary'] == {'total_outstanding': '20000.00', 'cards': 2, 'cards_with_dues': 1, 'cards_without_bill': 0}
+
+
 def test_card_bill_validation_and_privacy(app, sent_otps):
     c, token = register(app, sent_otps)
     card = _card(c, token, sent_otps)

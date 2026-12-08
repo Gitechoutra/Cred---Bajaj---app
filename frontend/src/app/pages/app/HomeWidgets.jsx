@@ -109,6 +109,9 @@ export function CardsTile({ cards }) {
   // The most urgent unpaid card bill, if any.
   const due = (cards || []).filter((c) => c.bill && c.bill.status !== "PAID")
     .sort((a, b) => a.bill.due_date.localeCompare(b.bill.due_date))[0];
+  // What is owed on each card (its open bill, from the server) and in total.
+  const known = (cards || []).filter((c) => c.outstanding != null);
+  const total = known.reduce((sum, c) => sum + Number(c.outstanding), 0);
   return (
     <motion.div variants={item} whileHover="hover" initial="rest" animate="rest" className="h-full">
       <motion.div variants={{ rest: { y: 0 }, hover: { y: -3 } }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="h-full">
@@ -139,6 +142,13 @@ export function CardsTile({ cards }) {
                   <span className="text-[28px] leading-none font-extrabold tabular tracking-tight text-fg"><CountUp value={cards.length} /></span>
                   <span className="text-sm text-muted">{cards.length === 1 ? "card linked" : "cards linked"}</span>
                 </p>
+                {known.length > 0 && (
+                  <p className="text-sm mt-1.5 truncate" title={known.map((c) => `${c.provider.short_name} ${c.masked_number}: ${fmtINR(c.outstanding)}`).join(" · ")}>
+                    <span className="font-bold text-fg tabular">{fmtINR(total, { decimals: 0 })}</span>
+                    <span className="text-muted"> outstanding</span>
+                    {cards.length > 1 && <span className="text-muted"> · {known.map((c) => `${c.provider.short_name} ${fmtINR(c.outstanding, { decimals: 0 })}`).join(" · ")}</span>}
+                  </p>
+                )}
                 {due ? (
                   <p className={`text-xs mt-1 truncate font-semibold ${due.bill.days_left < 0 ? "text-danger-fg" : due.bill.days_left <= 5 ? "text-warning-fg" : "text-muted"}`}>
                     {fmtINR(due.bill.remaining, { decimals: 0 })} due · {due.provider.short_name} · {

@@ -25,15 +25,15 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from portal import db
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
-from portal.helpers.card_bills import apply_payment, current_bill, open_bill, serialize_bill
+from portal.helpers.card_bills import apply_payment, current_bill, open_bill, remaining, serialize_bill
 from portal.helpers.emi import today_ist
 from portal.helpers.mobile import mark_verified, release_unverified
 from portal.helpers.onboarding import mark_complete_if_done
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.sms import send_otp_sms, sms_configured
-from portal.helpers.validators import validate_otp
+from portal.helpers.validators import money, validate_otp
 from portal.models.base import iso, utcnow
-from portal.models.card_bills import CardBills
+from portal.models.card_bills import CardBills, CardBillStatus
 from portal.models.card_link_attempts import CardLinkAttempts, CardLinkStatus
 from portal.models.card_providers import CardProviders, ProviderStatus
 from portal.models.linked_cards import LinkedCards, LinkedCardStatus
@@ -55,8 +55,26 @@ def serialize_provider(p):
     }
 
 
+def card_outstanding(bill):
+    """What is owed on the card now: the unpaid part of its open bill; 0 once the latest bill is paid;
+    None when no bill has been added (no issuer feed gives us a live balance)."""
+    if bill is None:
+        return None
+    return Decimal('0') if bill.status == CardBillStatus.PAID else remaining(bill)
+
+
+def cards_summary(cards):
+    """Totals across cards, from the same per-card figures the cards show."""
+    owed = [card_outstanding(current_bill(c)) for c in cards]
+    known = [o for o in owed if o is not None]
+    return {'total_outstanding': money(sum(known, Decimal('0'))), 'cards': len(cards),
+            'cards_with_dues': sum(1 for o in known if o > 0), 'cards_without_bill': sum(1 for o in owed if o is None)}
+
+
 def serialize_card(c):
     p = c.provider
+    bill = current_bill(c)
+    owed = card_outstanding(bill)
     return {
         'card_id': c.public_id,
         'provider': {'code': p.code, 'name': p.name, 'short_name': p.short_name, 'logo_url': p.logo_url,
@@ -65,7 +83,8 @@ def serialize_card(c):
         'verification_method': c.verification_method,
         'verification_label': VERIFICATION_LABELS.get(c.verification_method, c.verification_method),
         'is_primary': c.is_primary, 'status': c.status, 'verified_at': iso(c.verified_at),
-        'bill': serialize_bill(current_bill(c)),
+        'bill': serialize_bill(bill),
+        'outstanding': money(owed) if owed is not None else None,
     }
 
 
@@ -231,7 +250,7 @@ def link_verify(payload: Optional[CardLinkVerifyIn] = None, auth: Auth = Depends
 def linked_cards(auth: Auth = Depends(auth_required)):
     cards = (LinkedCards.query.filter_by(user_id=auth.user.user_id, status=LinkedCardStatus.LINKED)
              .order_by(LinkedCards.is_primary.desc(), LinkedCards.created_on.asc()).all())
-    return ok({'cards': [serialize_card(c) for c in cards]})
+    return ok({'cards': [serialize_card(c) for c in cards], 'summary': cards_summary(cards)})
 
 
 @router.delete('/{card_id}', summary='Remove a card', description='Remove a linked card.')
