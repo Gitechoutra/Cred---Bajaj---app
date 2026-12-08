@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { motion } from "motion/react";
-import { ArrowRight, ChevronRight, Lock, Pencil, Plus } from "lucide-react";
+import { ArrowRight, ChevronRight, LayoutGrid, Lock, Pencil, Plus, Search } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { daysUntil, fmtDate, fmtINR } from "../../utils/format";
 import { BILL_STATE, DUE_STATE, dueText } from "../../utils/bills";
-import { Badge, Button, ModalShell, Skeleton } from "../../components/ui";
+import { Badge, Button, ModalShell, Skeleton, inputCls } from "../../components/ui";
 import { useApp } from "./AppContext";
 import { item, list } from "./HomeWidgets";
 import { categoryHref, useBillCatalogue } from "./billData";
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-// 4 across on phones, 5 on small tablets, 7 on tablets, 10 on desktop: 20 categories = 2 rows on a laptop.
-const GRID = "grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 lg:grid-cols-10 gap-2 sm:gap-2.5";
+// The most-paid bills plus "More": 7 + More on phones (2 rows of 4), 9 + More elsewhere (2 rows of 5, or 1 of 10).
+const GRID = "grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-10 gap-2 sm:gap-2.5";
+const SHOWN = 9;
+const SHOWN_PHONE = 7;
 
 /** Short status for a category tile: its most urgent saved bill decides. */
 function tileStatus(code, saved) {
@@ -26,9 +28,9 @@ function tileStatus(code, saved) {
   return { tone: "success", text: "Saved" };
 }
 
-function CategoryTile({ cat, status, onOpen }) {
+function CategoryTile({ cat, status, onOpen, className = "" }) {
   return (
-    <motion.li variants={item} className="min-w-0">
+    <motion.li variants={item} className={`min-w-0 ${className}`}>
       <motion.button type="button" onClick={() => onOpen(cat)} whileHover="hover" whileTap={{ scale: 0.96 }}
         variants={{ hover: { y: -3 } }} transition={{ type: "spring", stiffness: 340, damping: 22 }}
         aria-label={`${cat.name}${status ? ` · ${status.text}` : ""}`}
@@ -93,6 +95,49 @@ function SavedChooser({ cat, saved, onClose }) {
   );
 }
 
+/** "More": every bill and payment, grouped (Utilities, Telecom, Housing, Education, …) with a search. */
+function AllBillsSheet({ groups, saved, onOpen, onClose }) {
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const shown = groups.map((g) => ({
+    ...g,
+    categories: g.categories.filter((c) => !needle || `${c.name} ${c.short_name || ""} ${g.name}`.toLowerCase().includes(needle)),
+  })).filter((g) => g.categories.length);
+  return (
+    <ModalShell wide title="All bills & payments" subtitle="Monthly bills, recharges, rent, fees and more." onClose={onClose}>
+      <label className="relative block mb-4">
+        <span className="sr-only">Search bills</span>
+        <Search className="w-4 h-4 text-subtle absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden />
+        <input autoFocus className={`${inputCls()} pl-10`} placeholder="Search — electricity, rent, school fees…" value={q} onChange={(e) => setQ(e.target.value)} />
+      </label>
+      {shown.length === 0 ? <p className="text-sm text-muted py-6 text-center">No bills match “{q}”.</p> : (
+        <div className="space-y-5">
+          {shown.map((g) => (
+            <section key={g.code} aria-label={g.name}>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">{g.name}</p>
+              <ul className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                {g.categories.map((c) => {
+                  const st = tileStatus(c.code, saved);
+                  return (
+                    <li key={c.code} className="min-w-0">
+                      <button type="button" onClick={() => { onClose(); onOpen(c); }} aria-label={`${c.name}${st ? ` · ${st.text}` : ""}`}
+                        className="w-full h-full flex flex-col items-center text-center gap-1.5 px-1.5 py-3 rounded-2xl border border-line bg-surface hover:border-mint-600/50 hover:shadow-[var(--shadow-card)] transition-[border-color,box-shadow]">
+                        <span aria-hidden className="w-11 h-11 rounded-2xl bg-surface-2 flex items-center justify-center text-[24px]">{c.emoji}</span>
+                        <span className="text-[12px] font-semibold leading-tight text-fg line-clamp-2">{c.name}</span>
+                        {st && <span className="text-[10.5px] font-semibold text-mint-700">{st.text}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </ModalShell>
+  );
+}
+
 /** Category picker inside a group (Telecom, Utilities, Vehicle). */
 export function CategoryList({ categories, onPick, cols = "grid-cols-2 sm:grid-cols-3" }) {
   return (
@@ -137,6 +182,7 @@ export function BillsHomeSection() {
   const [ov, setOv] = useState(null);
   const [saved, setSaved] = useState([]);
   const [chooser, setChooser] = useState(null);
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -165,7 +211,16 @@ export function BillsHomeSection() {
         <div className={GRID}>{Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-[104px] !rounded-2xl" />)}</div>
       ) : (
         <motion.ul variants={list} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.05 }} className={GRID}>
-          {tiles.map((c) => <CategoryTile key={c.code} cat={c} status={tileStatus(c.code, saved)} onOpen={open} />)}
+          {tiles.slice(0, SHOWN).map((c, i) => (
+            <CategoryTile key={c.code} cat={c} status={tileStatus(c.code, saved)} onOpen={open} className={i >= SHOWN_PHONE ? "hidden sm:block" : ""} />
+          ))}
+          <motion.li variants={item} className="min-w-0">
+            <button type="button" onClick={() => setMore(true)} aria-label={`More — all ${tiles.length} bills and payments`}
+              className="w-full h-full flex flex-col items-center text-center gap-2 px-1.5 pt-3.5 pb-3 rounded-2xl border border-dashed border-line-strong bg-surface hover:border-mint-600/60 hover:shadow-[var(--shadow-card)] transition-[border-color,box-shadow]">
+              <span aria-hidden className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-accent-soft text-accent flex items-center justify-center"><LayoutGrid className="w-6 h-6" /></span>
+              <span className="text-[12px] sm:text-[12.5px] font-semibold leading-tight text-fg min-h-[2lh]">More</span>
+            </button>
+          </motion.li>
         </motion.ul>
       )}
 
@@ -201,6 +256,7 @@ export function BillsHomeSection() {
         </div>
       )}
 
+      {more && data && <AllBillsSheet groups={data.groups} saved={saved} onOpen={open} onClose={() => setMore(false)} />}
       {chooser && <SavedChooser cat={chooser} saved={savedFor(chooser.code)} onClose={() => setChooser(null)} />}
     </section>
   );

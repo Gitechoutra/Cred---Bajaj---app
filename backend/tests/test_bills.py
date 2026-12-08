@@ -26,7 +26,8 @@ ELEC = {'category': 'ELECTRICITY', 'biller': 'ELECTRICITY:BESCOM',
 
 class FakeBillProvider(BillPayProvider):
     name = 'fakebbps'
-    categories = ('MOBILE_PREPAID', 'MOBILE_POSTPAID', 'DTH', 'ELECTRICITY', 'FASTAG', 'CREDIT_CARD', 'RENT', 'ECHALLAN')
+    categories = ('MOBILE_PREPAID', 'MOBILE_POSTPAID', 'DTH', 'ELECTRICITY', 'FASTAG', 'CREDIT_CARD', 'RENT', 'ECHALLAN',
+                  'SCHOOL_FEES')
 
     def __init__(self):
         self.paid, self.outcome, self.raise_on_pay, self.later = [], 'SUCCESS', False, 'SUCCESS'
@@ -80,13 +81,16 @@ class FakeCashfree:
         self.refunds.append({'order_id': order_id, 'refund_id': refund_id, 'amount': amount})
         return {'cf_refund_id': 'R' + refund_id}
 
-    def pay(self, order_id, status='SUCCESS', amount=None):
+    def pay(self, order_id, status='SUCCESS', amount=None, last4='4321', group='credit_card'):
+        """The customer pays in checkout, by default with the linked HDFC card •••• 4321."""
         self.n += 1
         pid = str(7000000 + self.n)
         o = self.orders[order_id]
+        method = {'card': {'card_number': f'470613XXXXXX{last4}', 'card_type': 'credit_card'}} if group.startswith('credit') \
+            else {'upi': {'upi_id': 'x@okhdfc'}}
         self.payments[pid] = {'cf_payment_id': pid, 'order_id': order_id, 'payment_status': status,
                               'payment_amount': amount if amount is not None else o['order_amount'],
-                              'payment_currency': 'INR', 'payment_group': 'upi',
+                              'payment_currency': 'INR', 'payment_group': group, 'payment_method': method,
                               'payment_message': 'Declined by bank' if status == 'FAILED' else 'ok',
                               'payment_time': f'2026-12-03T10:00:{self.n:02d}+05:30'}
         return pid
@@ -123,7 +127,14 @@ def _fetch(c, token, body=ELEC):
     return c.post('/v1/bills/fetch', json=body, headers=auth(token))
 
 
+def _card_id(c, token):
+    """The customer's first linked card (the one they choose to pay with)."""
+    return c.get('/v1/cards', headers=auth(token)).json()['response']['cards'][0]['card_id']
+
+
 def _session(c, token, body, **kw):
+    if 'card_id' not in kw and 'card_id' not in body:
+        kw['card_id'] = _card_id(c, token)
     return c.post('/v1/bills/payments/session', json={**body, 'idempotency_key': kw.pop('key', None) or idem(), **kw},
                   headers=auth(token))
 
@@ -143,15 +154,23 @@ def test_catalogue_lists_every_group_and_category(app, sent_otps):
     c, token = register(app, sent_otps)
     body = _ok(c.get('/v1/bills/catalogue', headers=auth(token)))
     groups = {g['code']: [x['code'] for x in g['categories']] for g in body['groups']}
+    assert list(groups) == ['UTILITIES', 'EDUCATION', 'TELECOM', 'ENTERTAINMENT', 'HOUSING', 'INSURANCE', 'FINANCIAL', 'OTHER']
     assert groups == {
-        'TELECOM': ['MOBILE_PREPAID', 'MOBILE_POSTPAID', 'DTH', 'CABLE_TV', 'APPLE_STORE', 'BROADBAND'],
-        'UTILITIES': ['ELECTRICITY', 'CREDIT_CARD', 'LOAN_REPAYMENT', 'LPG', 'WATER', 'PIPED_GAS'],
-        'VEHICLE': ['FASTAG', 'ECHALLAN'], 'RENT': ['RENT', 'MAINTENANCE'], 'EDUCATION': ['EDUCATION'],
-        'SUBSCRIPTIONS': ['SUBSCRIPTION'], 'INSURANCE_TAX': ['INSURANCE', 'PROPERTY_TAX']}
+        'UTILITIES': ['ELECTRICITY', 'WATER', 'LPG', 'PIPED_GAS'],
+        'EDUCATION': ['SCHOOL_FEES', 'COLLEGE_FEES', 'EDUCATION', 'EXAM_FEES'],
+        'TELECOM': ['MOBILE_PREPAID', 'MOBILE_POSTPAID', 'BROADBAND', 'LANDLINE'],
+        'ENTERTAINMENT': ['DTH', 'SUBSCRIPTION', 'CABLE_TV', 'APPLE_STORE'],
+        'HOUSING': ['RENT', 'MAINTENANCE'],
+        'INSURANCE': ['HEALTH_INSURANCE', 'INSURANCE', 'VEHICLE_INSURANCE'],
+        'FINANCIAL': ['CREDIT_CARD', 'LOAN_REPAYMENT'],
+        'OTHER': ['PROPERTY_TAX', 'FASTAG', 'ECHALLAN', 'DONATION']}
     cats = [x for g in body['groups'] for x in g['categories']]
-    # Home grid: every category has its own place and short name; payee categories pay a bank account / UPI ID
-    assert sorted(x['tile'] for x in cats) == list(range(1, 21))
-    assert {x['code'] for x in cats if x['payee']} == {'RENT', 'EDUCATION', 'MAINTENANCE'}
+    # Grid: every category has its own place and short name (Home shows the first 9, More lists all);
+    # payee categories pay a bank account / UPI ID
+    assert sorted(x['tile'] for x in cats) == list(range(1, 28))
+    first = [x['code'] for x in sorted(cats, key=lambda x: x['tile'])][:9]
+    assert first == ['ELECTRICITY', 'MOBILE_PREPAID', 'WATER', 'LPG', 'BROADBAND', 'DTH', 'RENT', 'CREDIT_CARD', 'PIPED_GAS']
+    assert {x['code'] for x in cats if x['payee']} == {'RENT', 'EDUCATION', 'MAINTENANCE', 'SCHOOL_FEES', 'COLLEGE_FEES', 'EXAM_FEES'}
     assert next(x for x in cats if x['code'] == 'LOAN_REPAYMENT')['short_name'] == 'Loan EMI'
     assert all(x['live'] is False and 'not available' in x['reason'] for x in cats)     # no provider integrated
     rent = next(x for x in cats if x['code'] == 'RENT')
@@ -210,10 +229,12 @@ def test_rent_pan_required_above_50000(app, sent_otps, cashfree, provider):
     c, token = onboarded(app, sent_otps)
     rent = {'category': 'RENT', 'details': {'landlord_name': 'R Kumar', 'payee_type': 'UPI', 'payee_upi': 'rk@okhdfc',
                                             'property_address': 'Flat 2, MG Road, Pune', 'due_day': 5}}
-    r = c.post('/v1/bills/payments/review', json={**rent, 'amount': '60000'}, headers=auth(token)).json()['response']
+    card = _card_id(c, token)
+    r = c.post('/v1/bills/payments/review', json={**rent, 'amount': '60000', 'card_id': card}, headers=auth(token)).json()['response']
     assert 'landlord_pan' in r['errors']
-    r = _ok(c.post('/v1/bills/payments/review', json={**rent, 'amount': '25000'}, headers=auth(token)))
+    r = _ok(c.post('/v1/bills/payments/review', json={**rent, 'amount': '25000', 'card_id': card}, headers=auth(token)))
     assert r['total'] == '25000.00' and r['live'] is True and 'R Kumar' in r['account_label']
+    assert r['card'] == {'card_id': card, 'label': 'HDFC •••• 4321'}
 
 
 # ── E-Challan: vehicle registration number ──────────────────────────────────
@@ -397,6 +418,74 @@ def test_biller_failure_is_refunded(app, sent_otps, cashfree, provider):
     assert [x['payment_id'] for x in _ok(c.get('/v1/bills/payments?state=FAILED', headers=auth(token)))['payments']] == [p['payment_id']]
 
 
+def test_customer_chooses_one_of_their_linked_cards(app, sent_otps, cashfree, provider):
+    from portal import db
+    from portal.models.card_link_attempts import CardLinkAttempts
+    from tests.conftest import link_card
+    c, token = onboarded(app, sent_otps)
+    CardLinkAttempts.query.delete(); db.session.commit()                 # skip the OTP resend cooldown
+    f = _ok(_fetch(c, token))
+    body = {**ELEC, 'amount': f['bill']['amount'], 'bill_token': f['bill_token']}
+    r = _session(c, token, body, card_id='').json()['response']
+    assert r['code'] == 'VALIDATION_ERROR' and r['errors']['card_id'] == 'Choose the credit card to pay with.'
+    r = _session(c, token, body, card_id='not-my-card').json()['response']
+    assert 'card_id' in r['errors']
+    sbi = link_card(c, token, sent_otps, provider='SBI', last4='9876')
+    s = _ok(_session(c, token, body, card_id=sbi['card_id']), 201)
+    assert s['payment']['card']['label'].endswith('•••• 9876')
+    cashfree.pay(s['checkout']['order_id'], last4='9876')
+    p = _ok(_verify(c, token, s['checkout']['order_id']))['payment']
+    assert p['state'] == 'PAID' and p['card_used'] == '•••• 9876' and len(provider.paid) == 1
+
+
+def test_another_card_used_in_checkout_is_refunded_and_the_biller_is_not_paid(app, sent_otps, cashfree, provider):
+    c, token = onboarded(app, sent_otps)
+    s = _ok(_elec_session(c, token), 201)                       # chose HDFC •••• 4321
+    oid = s['checkout']['order_id']
+    cashfree.pay(oid, last4='1111')                              # …but paid with another card
+    p = _ok(_verify(c, token, oid))['payment']
+    assert p['state'] == 'FAILED' and p['refund_status'] == 'REQUESTED' and p['card_used'] == '•••• 1111'
+    assert 'different card' in p['fulfilment_message'] and provider.paid == []
+    assert cashfree.refunds == [{'order_id': oid, 'refund_id': f'RF{oid}', 'amount': Decimal('1450.00')}]
+    # A non-card method (e.g. UPI) is refused the same way.
+    s = _ok(_elec_session(c, token), 201)
+    cashfree.pay(s['checkout']['order_id'], group='upi')
+    p = _ok(_verify(c, token, s['checkout']['order_id']))['payment']
+    assert p['state'] == 'FAILED' and provider.paid == [] and len(cashfree.refunds) == 2
+
+
+def test_no_linked_card_means_no_payment(app, sent_otps, cashfree, provider):
+    from portal import db
+    from portal.models.linked_cards import LinkedCards
+    c, token = onboarded(app, sent_otps)
+    LinkedCards.query.update({'status': 'REMOVED'})
+    db.session.commit()
+    f = _ok(_fetch(c, token))
+    r = c.post('/v1/bills/payments/session', json={**ELEC, 'amount': f['bill']['amount'], 'bill_token': f['bill_token'],
+                                                   'idempotency_key': idem(), 'card_id': 'x'}, headers=auth(token)).json()['response']
+    assert 'Link a credit card first' in r['errors']['card_id'] and cashfree.orders == {}
+
+
+def test_school_fees_to_a_bank_account_show_the_recipient(app, sent_otps, cashfree, provider):
+    c, token = onboarded(app, sent_otps)
+    body = {'category': 'SCHOOL_FEES', 'biller': 'SCHOOL_FEES:SCHOOL_FEES', 'amount': '18500', 'details': {
+        'institution_name': 'Delhi Public School', 'institution_city': 'Pune', 'student_name': 'Ria Rao',
+        'student_class': 'Class 7 B', 'student_id': 'DPS2231', 'fee_type': 'TUITION', 'payee_type': 'BANK',
+        'payee_account': '50100234567890', 'payee_ifsc': 'HDFC0001234'}}
+    r = _session(c, token, body).json()['response']
+    assert set(r.get('errors', {})) == {'payee_name', 'payee_bank'}, r          # holder name and bank name are required
+    body['details'].update(payee_name='Delhi Public School Society', payee_bank='HDFC Bank')
+    s = _ok(_session(c, token, body), 201)
+    cashfree.pay(s['checkout']['order_id'])
+    p = _ok(_verify(c, token, s['checkout']['order_id']))['payment']
+    assert p['state'] == 'PAID' and p['transaction_id'].startswith('BP')
+    assert p['recipient'] == {'type': 'BANK', 'name': 'Delhi Public School', 'account_holder': 'Delhi Public School Society',
+                              'bank_name': 'HDFC Bank', 'account_number': '••••7890', 'ifsc': 'HDFC0001234',
+                              'account': p['account_label']}
+    hist = _ok(c.get('/v1/bills/payments', headers=auth(token)))['payments']
+    assert hist[0]['recipient']['account_number'] == '••••7890' and '50100234567890' not in json.dumps(hist)
+
+
 def test_unknown_biller_outcome_stays_processing_then_resolves(app, sent_otps, cashfree, provider):
     c, token = onboarded(app, sent_otps)
     provider.raise_on_pay, provider.later = True, 'PENDING'       # timeout at the biller, still unknown
@@ -488,11 +577,12 @@ def test_new_categories_and_saved_payee_details(app, sent_otps):
     """Water / gas / insurance / property tax have billers; a society-maintenance payee is saved encrypted,
     shown masked, and only the form's own fields are kept (no card data can ever be stored)."""
     c, token = register(app, sent_otps)
-    for cat in ('WATER', 'PIPED_GAS', 'INSURANCE', 'PROPERTY_TAX', 'MAINTENANCE'):
+    for cat in ('WATER', 'PIPED_GAS', 'INSURANCE', 'HEALTH_INSURANCE', 'VEHICLE_INSURANCE', 'PROPERTY_TAX', 'MAINTENANCE',
+                'LANDLINE', 'SCHOOL_FEES', 'COLLEGE_FEES', 'EXAM_FEES', 'DONATION'):
         billers = _ok(c.get(f'/v1/bills/billers?category={cat}', headers=auth(token)))['billers']
         assert billers, cat
     details = {'society_name': 'Green Meadows CHS', 'flat_number': 'B-1204', 'payee_type': 'BANK',
-               'payee_account': '123456789012', 'payee_ifsc': 'HDFC0001234', 'cvv': '123', 'otp': '654321', 'pin': '1234'}
+               'payee_name': 'Green Meadows CHS', 'payee_bank': 'HDFC Bank', 'payee_account': '123456789012', 'payee_ifsc': 'HDFC0001234', 'cvv': '123', 'otp': '654321', 'pin': '1234'}
     r = c.post('/v1/bills/saved', json={'category': 'MAINTENANCE', 'biller': 'MAINTENANCE:MAINTENANCE', 'details': details,
                                         'nickname': 'Society'}, headers=auth(token))
     assert r.status_code == 201, r.json()
@@ -503,3 +593,31 @@ def test_new_categories_and_saved_payee_details(app, sent_otps):
     from portal.models.bill_pay import SavedBillers
     row = SavedBillers.query.filter_by(public_id=s['id']).one()
     assert '123456789012' not in row.details_encrypted and 'B-1204' not in row.details_encrypted
+
+
+def test_new_bill_types_have_their_own_forms(app, sent_otps):
+    """Exam fees go to the board's bank account; donations ask for the donor; vehicle insurance takes the policy
+    and (optionally) the vehicle number. Each is validated against its own fields."""
+    c, token = register(app, sent_otps)
+    exam = {'institution_name': 'State Board', 'exam_name': 'Class 10, March 2027', 'student_name': 'Ria Sen',
+            'student_id': 'RB20419', 'payee_type': 'BANK', 'payee_name': 'State Board', 'payee_bank': 'SBI',
+            'payee_account': '30012345678', 'payee_ifsc': 'SBIN0001234'}
+    r = c.post('/v1/bills/saved', json={'category': 'EXAM_FEES', 'biller': 'EXAM_FEES:EXAM_FEES', 'details': exam}, headers=auth(token))
+    assert r.status_code == 201, r.json()
+    assert r.json()['response']['biller']['account_label'] == 'Ria Sen · ID ••0419'
+    r = c.post('/v1/bills/saved', json={'category': 'EXAM_FEES', 'biller': 'EXAM_FEES:EXAM_FEES',
+                                        'details': {**exam, 'exam_name': ''}}, headers=auth(token))
+    assert r.status_code == 400 and 'exam_name' in r.json()['response']['errors']
+    r = c.post('/v1/bills/saved', json={'category': 'DONATION', 'biller': 'DONATION:GOONJ',
+                                        'details': {'donor_name': 'Ria Sen', 'mobile': '9876543210', 'donor_pan': 'bad'}}, headers=auth(token))
+    assert r.status_code == 400 and 'donor_pan' in r.json()['response']['errors']
+    r = c.post('/v1/bills/saved', json={'category': 'DONATION', 'biller': 'DONATION:GOONJ',
+                                        'details': {'donor_name': 'Ria Sen', 'mobile': '9876543210'}}, headers=auth(token))
+    assert r.status_code == 201, r.json()
+    r = c.post('/v1/bills/saved', json={'category': 'VEHICLE_INSURANCE', 'biller': 'VEHICLE_INSURANCE:ACKO',
+                                        'details': {'account': 'POL12345', 'registered_mobile': '9876543210'}}, headers=auth(token))
+    assert r.status_code == 201, r.json()
+    r = c.post('/v1/bills/saved', json={'category': 'VEHICLE_INSURANCE', 'biller': 'VEHICLE_INSURANCE:ACKO',
+                                        'details': {'account': 'POL12399', 'registered_mobile': '9876543210', 'vehicle_number': 'XX'}},
+               headers=auth(token))
+    assert r.status_code == 400 and 'vehicle_number' in r.json()['response']['errors']

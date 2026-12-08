@@ -127,6 +127,10 @@ class BillPayments(CrudMixin, Base):
     provider_order_id = sa.Column(sa.String(64), unique=True, nullable=False)
     provider_payment_id = sa.Column(sa.String(64), unique=True, nullable=True)
     payment_method = sa.Column(sa.String(30), nullable=True)
+    # The linked credit card the customer chose to pay with, and the last 4 digits of the card Cashfree
+    # reports was actually charged. The biller is paid only when they match; otherwise the money is refunded.
+    card_id = sa.Column(sa.Integer, sa.ForeignKey('linked_cards.card_id'), nullable=True, index=True)
+    card_last4_used = sa.Column(sa.String(4), nullable=True)
     status = sa.Column(sa.String(20), nullable=False, default='CREATED', index=True)    # see PaymentStatus
     failure_reason = sa.Column(sa.String(255), nullable=True)
     verified_via = sa.Column(sa.String(30), nullable=True)
@@ -147,3 +151,4 @@ class BillPayments(CrudMixin, Base):
     last_reconciled_at = sa.Column(sa.DateTime, nullable=True)
 
     saved_biller = relationship('SavedBillers')
+    card = relationship('LinkedCards')

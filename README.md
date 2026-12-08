@@ -177,7 +177,8 @@ while either provider is `console`.
 
 Bills & Payments are paid with a credit card through **Cashfree Payment Gateway** (sandbox or production).
 
-1. `POST /v1/bills/payments/review` → fee and total. `POST /v1/bills/payments/session` creates a Cashfree order
+1. The customer picks one of their own linked credit cards to pay with (`card_id` from `GET /v1/cards`; no linked
+   card → no payment). `POST /v1/bills/payments/review` → fee and total. `POST /v1/bills/payments/session` creates a Cashfree order
    (our order id = the receipt number) and returns its `payment_session_id`.
 2. The browser opens Cashfree's secure pop-up with the JS SDK (`https://sdk.cashfree.com/js/v3/cashfree.js`,
    `checkout({ paymentSessionId, redirectTarget: "_modal" })`). Card details are entered there, never in Kredo.
@@ -189,6 +190,10 @@ Bills & Payments are paid with a credit card through **Cashfree Payment Gateway*
 
 Safeguards: the order id, amount and currency of every Cashfree payment are checked against our record; one
 idempotency key per payment (sent to Cashfree as `x-idempotency-key`); the Cashfree secret never reaches the browser.
+The card Cashfree reports as charged (`payment_group` and the masked card number's last 4) must be the card the
+customer chose; otherwise the biller or payee is **not** paid and the full amount is refunded automatically. Receipts and
+history show the status, transaction ID, date, amount, the chosen card and card charged, and the recipient (biller, or
+the payee's account holder, bank, masked account number and IFSC / masked UPI ID).
 
 Configuration (`backend/.env`): `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV` (`sandbox` |
 `production`), optional `CASHFREE_NOTIFY_URL` (public https webhook URL), `CASHFREE_PAYMENT_METHODS` (default
@@ -219,7 +224,7 @@ A fixed top bar and a floating bottom bar (Home, Search, Scanner, History, Setti
 | Search | `/dashboard/search` | Actions, cards, bill payments and scanned payees |
 | Cards | `/dashboard/cards` | Linked credit cards: link, make primary, card bills, remove |
 | Scanner | `/dashboard/scanner` | Scan a UPI QR (camera or image) and open it in the phone's UPI app; hand-offs are recorded (`/v1/scan/payments`) |
-| Bills & Payments | `/dashboard/bill-pay` | Every bill category in one grid; saved billers and payees |
+| Bills & Payments | `/dashboard/bill-pay` | Every bill category (Home shows the most-paid nine + More); saved billers and payees |
 | History | `/dashboard/history` | All activity, bill payments, transfers and scan-and-pay history |
 | Settings | `/dashboard/settings` | Profile, MPIN, biometrics, signed-in devices, email alert preferences, theme, sign out |
 

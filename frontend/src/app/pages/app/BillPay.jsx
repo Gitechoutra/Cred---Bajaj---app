@@ -88,9 +88,21 @@ export function useBillCheckout({ onFinished } = {}) {
 
 /* ── receipt ────────────────────────────────────────────────────────────── */
 
+/** "To": who received the money — the biller, or the payee's bank account / UPI ID (masked). */
+function recipientLine(p) {
+  const r = p.recipient;
+  if (!r) return p.biller_name;
+  if (r.type === "BANK") return [r.account_holder || r.name, r.bank_name, r.account_number].filter(Boolean).join(" · ");
+  if (r.type === "UPI") return [r.name, r.upi].filter(Boolean).join(" · ");
+  return r.name || p.biller_name;
+}
+
 export function BillReceipt({ p }) {
   const st = BILL_STATE[p.state] || BILL_STATE.PROCESSING;
   const Icon = p.state === "PAID" ? CheckCircle2 : p.state === "FAILED" || p.state === "CANCELLED" ? XCircle : p.state === "PROCESSING" ? Clock : Loader2;
+  // Charged on a card other than the one chosen (or not on a card): the biller isn't paid and it's refunded.
+  const wrongCard = !!p.card && p.status === "SUCCESS" && p.state === "FAILED"
+    && (!String(p.payment_method || "").startsWith("credit_card") || !p.card_used || !p.card.label.endsWith(p.card_used.slice(-4)));
   const color = { success: "text-mint-600", danger: "text-danger", warning: "text-warning", neutral: "text-muted" }[st.tone];
   const message = {
     PAID: `Paid to ${p.biller_name}. Keep the biller reference for your records.`,
@@ -100,6 +112,7 @@ export function BillReceipt({ p }) {
     AWAITING_PAYMENT: "Waiting for you to complete the payment in Cashfree's window.",
     CANCELLED: "This payment was cancelled before any money was taken.",
     FAILED: p.status === "FAILED" ? (p.failure_reason || "The payment didn't go through. If money left your account, your bank will refund it.")
+      : wrongCard ? p.fulfilment_message
       : p.refund_status === "REQUESTED" ? "The biller couldn't accept this payment, so we've started a full refund to your original payment method (usually 5–7 working days)."
       : "The biller couldn't accept this payment. Our support team will refund you — contact support with the transaction ID.",
   }[p.state];
@@ -115,12 +128,30 @@ export function BillReceipt({ p }) {
         <p className="flex items-center gap-2 text-sm font-semibold text-fg mb-1"><ReceiptText className="w-4 h-4" aria-hidden />Transaction details</p>
         <Row k="Transaction ID" v={<span className="font-mono text-xs">{p.transaction_id}</span>} />
         <Row k="Bill" v={`${p.emoji || ""} ${p.category_name}`} />
-        <Row k="Biller" v={p.biller_name} />
-        <Row k="Account" v={p.account_label} />
+        {p.recipient?.type === "BANK" || p.recipient?.type === "UPI" ? (
+          <>
+            {p.recipient.name && <Row k="To" v={p.recipient.name} />}
+            {p.recipient.type === "BANK" ? (
+              <>
+                {p.recipient.account_holder && <Row k="Account holder" v={p.recipient.account_holder} />}
+                {p.recipient.bank_name && <Row k="Bank" v={p.recipient.bank_name} />}
+                {p.recipient.account_number && <Row k="Account number" v={<span className="tabular">{p.recipient.account_number}</span>} />}
+                {p.recipient.ifsc && <Row k="IFSC" v={<span className="font-mono text-xs">{p.recipient.ifsc}</span>} />}
+              </>
+            ) : <Row k="UPI ID" v={p.recipient.upi} />}
+          </>
+        ) : (
+          <>
+            <Row k="Biller" v={p.biller_name} />
+            <Row k="Account" v={p.account_label} />
+          </>
+        )}
         {p.plan_description && <Row k="Plan" v={p.plan_description} />}
         <Row k="Amount" v={<span className="tabular">{fmtINR(p.amount)}</span>} />
         <Row k="Fee" v={<span className="tabular">{fmtINR(p.fee)}</span>} />
-        {p.payment_method && <Row k="Paid with" v={titleCase(p.payment_method)} />}
+        {p.card && <Row k="Chosen card" v={p.card.label} />}
+        {p.payment_method && <Row k="Paid with" v={`${titleCase(p.payment_method)}${p.card_used ? ` ${p.card_used}` : ""}`} />}
+        {p.state === "FAILED" && p.status === "SUCCESS" && !wrongCard && p.fulfilment_message && <Row k="Biller's reason" v={p.fulfilment_message} />}
         {p.provider_payment_id && <Row k="Cashfree payment ID" v={<span className="font-mono text-xs">{p.provider_payment_id}</span>} />}
         {p.fulfilment_ref && <Row k="Biller reference" v={<span className="font-mono text-xs">{p.fulfilment_ref}</span>} />}
         {p.refund_status !== "NONE" && <Row k="Refund" v={p.refund_status === "REQUESTED" ? `Requested${p.refund_ref ? ` · ${p.refund_ref}` : ""}` : "Being handled by support"} />}
@@ -271,8 +302,9 @@ function PaymentRow({ p }) {
       <Link to={`/dashboard/bill-pay/payments/${p.payment_id}`} className="flex items-center gap-3 py-3.5 group">
         <span aria-hidden className="w-11 h-11 rounded-2xl bg-surface-2 flex items-center justify-center text-[22px] shrink-0">{p.emoji}</span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold text-fg truncate group-hover:text-accent">{fmtINR(p.total)} · {p.biller_name}</span>
-          <span className="block text-xs text-muted truncate">{p.category_name} · {p.account_label} · {fmtDateTime(p.created_at)}</span>
+          <span className="block text-sm font-bold text-fg truncate group-hover:text-accent">{fmtINR(p.total)} · {recipientLine(p)}</span>
+          <span className="block text-xs text-muted truncate">{p.category_name} · {p.account_label}{p.card ? ` · ${p.card.label}` : ""} · {fmtDateTime(p.created_at)}</span>
+          <span className="block text-[11px] text-subtle font-mono truncate">{p.transaction_id}{p.state === "FAILED" && (p.failure_reason || p.fulfilment_message) ? ` · ${p.failure_reason || p.fulfilment_message}` : ""}</span>
         </span>
         <Badge tone={st.tone}>{st.label}</Badge>
         <ChevronRight className="w-4 h-4 text-subtle shrink-0" aria-hidden />
@@ -280,6 +312,8 @@ function PaymentRow({ p }) {
     </li>
   );
 }
+
+const OTHER_BILLS = { code: "OTHER_BILLS", name: "Other Bills", emoji: "🧾" };
 
 /** /dashboard/bill-pay — categories, saved billers and payments with tabs, search and filters. */
 export function BillPayPage() {
@@ -340,17 +374,14 @@ export function BillPayPage() {
       {catError ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={retry}>Retry</Button>}>{catError}</Banner>
         : !data ? <Skeleton className="h-64 mb-8" /> : (
           <div className="space-y-6 mb-10">
-            {data.groups.map((g) => (
+            {/* "Other Bills" (pay / transfer to your own saved bills) sits in Other Payments. */}
+            {(data.groups.some((g) => g.code === "OTHER") ? data.groups : [...data.groups, { code: "OTHER", name: "Other", emoji: "🧾", categories: [] }]).map((g) => (
               <section key={g.code} aria-labelledby={`grp-${g.code}`}>
                 <h2 id={`grp-${g.code}`} className="text-sm font-bold text-fg mb-2.5 flex items-center gap-2"><span aria-hidden>{g.emoji}</span>{g.name}</h2>
-                <CategoryList categories={g.categories} onPick={(c) => navigate(categoryHref(c.code))} cols="grid-cols-3 sm:grid-cols-4 lg:grid-cols-6" />
+                <CategoryList categories={g.code === "OTHER" ? [...g.categories, OTHER_BILLS] : g.categories}
+                  onPick={(c) => navigate(c === OTHER_BILLS ? "/dashboard/bill-pay/other" : categoryHref(c.code))} cols="grid-cols-3 sm:grid-cols-4 lg:grid-cols-6" />
               </section>
             ))}
-            <section aria-labelledby="grp-other-bills">
-              <h2 id="grp-other-bills" className="text-sm font-bold text-fg mb-2.5 flex items-center gap-2"><span aria-hidden>🧾</span>Other</h2>
-              <CategoryList categories={[{ code: "OTHER_BILLS", name: "Other Bills", emoji: "🧾" }]}
-                onPick={() => navigate("/dashboard/bill-pay/other")} cols="grid-cols-3 sm:grid-cols-4 lg:grid-cols-6" />
-            </section>
           </div>
         )}
 

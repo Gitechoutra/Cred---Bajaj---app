@@ -135,6 +135,7 @@ class BillPaymentIn(BillFetchIn):
     saved_biller_id: Any = _f('Pay a saved biller')
     save: Any = _f('Save this biller after paying (true / false)', False)
     nickname: Any = _f('Nickname when saving')
+    card_id: Any = _f('The linked credit card to pay with (GET /cards → card_id)')
     idempotency_key: Any = _f('Unique key per payment attempt (16–64 chars)')
 
 

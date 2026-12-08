@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { motion } from "motion/react";
-import { AlertTriangle, ArrowLeft, Info, Lock, Pencil, RefreshCw, Save, Search } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CreditCard, Info, Lock, Pencil, RefreshCw, Save, Search } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtINR } from "../../utils/format";
 import { newIdempotencyKey } from "../../utils/validation";
@@ -109,6 +109,43 @@ function LinkedCardPicker({ onPick, selected }) {
   );
 }
 
+/** "Pay with": the customer's own linked credit card that pays for this bill or transfer. */
+function PayWithCard({ value, onChange, error }) {
+  const { api } = useAuth();
+  const [cards, setCards] = useState(null);
+  useEffect(() => {
+    api("/cards").then((r) => {
+      const list = r.ok ? r.data.cards : [];
+      setCards(list);
+      if (list.length === 1 && !value) onChange(list[0].card_id);
+    });
+  }, [api]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (cards === null) return <Skeleton className="h-[74px]" />;
+  if (!cards.length) {
+    return (
+      <Banner tone="warn" icon={CreditCard} title="No credit card linked">
+        Payments here are made from one of your own credit cards. <Link to="/dashboard/cards" className="font-semibold underline">Link a card</Link> first, then come back to pay.
+      </Banner>
+    );
+  }
+  return (
+    <div role="radiogroup" aria-label="Pay with">
+      <p className="text-sm font-medium text-fg mb-2">Pay with</p>
+      <div className="flex flex-wrap gap-2">
+        {cards.map((c) => (
+          <button key={c.card_id} type="button" role="radio" aria-checked={value === c.card_id} onClick={() => onChange(c.card_id)}
+            className={`flex items-center gap-2.5 pl-2 pr-3.5 h-12 rounded-[var(--radius-control)] border text-sm transition-colors ${value === c.card_id ? "border-mint-600 bg-accent-soft" : error ? "border-danger" : "border-line-strong hover:border-mint-600/50"}`}>
+            <BankLogo provider={c.provider} size="sm" />
+            <span className="font-semibold text-fg">{c.provider.short_name}</span><span className="tabular text-muted">{c.masked_number}</span>
+          </button>
+        ))}
+      </div>
+      {error ? <p className="text-xs text-danger mt-1.5" role="alert">{error}</p>
+        : <p className="text-xs text-muted mt-1.5">You'll enter this card's details in Cashfree's secure window — Kredo never sees or stores the card number, CVV or OTP.</p>}
+    </div>
+  );
+}
+
 /* ── the page ───────────────────────────────────────────────────────────── */
 
 /** /dashboard/bill-pay/:category — the category's own form → fetch bill / choose plan / amount →
@@ -142,6 +179,8 @@ export function BillCategoryPage() {
   const [review, setReview] = useState(null);
   const [confirmAcct, setConfirmAcct] = useState("");      // "Re-enter account number" — checked here, never sent
   const [busy, setBusy] = useState("");
+  const [payCard, setPayCard] = useState("");               // card_id of the linked card that pays
+  const [cardErr, setCardErr] = useState("");
   const [banner, setBanner] = useState("");
   const idem = useRef(null);
   const checkout = useBillCheckout({ onFinished: () => reload() });
@@ -217,9 +256,9 @@ export function BillCategoryPage() {
   };
   const serverErrors = (r) => {
     if (r.code === "VALIDATION_ERROR") {
-      const { amount: a, ...rest } = r.errors || {};
-      setErrors(rest); if (a) setAmountErr(a);
-      if (!Object.keys(rest).length && !a) setBanner(r.message);
+      const { amount: a, card_id: c, ...rest } = r.errors || {};
+      setErrors(rest); if (a) setAmountErr(a); if (c) setCardErr(c);
+      if (!Object.keys(rest).length && !a && !c) setBanner(r.message);
     } else setBanner(r.message);
   };
 
@@ -249,9 +288,10 @@ export function BillCategoryPage() {
     if (!checkForm()) return;
     const e = validateBillAmount(amount, cat, bill?.bill);
     setAmountErr(e);
-    if (e) return;
+    if (!payCard) setCardErr("Choose the credit card to pay with.");
+    if (e || !payCard) return;
     setBusy("review"); setBanner("");
-    const body = { ...base(), amount: String(amount).replace(/,/g, ""), bill_token: bill?.bill_token, plan_id: plan?.plan_id };
+    const body = { ...base(), amount: String(amount).replace(/,/g, ""), bill_token: bill?.bill_token, plan_id: plan?.plan_id, card_id: payCard };
     const r = await api("/bills/payments/review", { method: "POST", body });
     setBusy("");
     if (!r.ok) { serverErrors(r); return; }
@@ -320,13 +360,24 @@ export function BillCategoryPage() {
               <div className="rounded-2xl border border-mint-600/30 bg-accent-soft p-4">
                 <Row k={isTransfer ? "For" : "Bill"} v={`${cat.emoji} ${review.category_name}`} />
                 {!isTransfer && <Row k="Biller" v={review.biller_name} />}
-                <Row k={isTransfer ? "To" : "Account"} v={review.account_label} />
+                <Row k={isTransfer ? (["SCHOOL_FEES", "COLLEGE_FEES", "EDUCATION", "EXAM_FEES"].includes(cat.code) ? "Student" : cat.code === "RENT" || cat.code === "MAINTENANCE" ? "Property" : "Details") : "Account"} v={review.account_label} />
+                {isTransfer && (fullValues().payee_type === "UPI" ? (
+                  <Row k="Paid to (UPI)" v={values.payee_upi} />
+                ) : (
+                  <>
+                    <Row k="Account holder" v={values.payee_name} />
+                    {values.payee_bank && <Row k="Bank" v={values.payee_bank} />}
+                    <Row k="Account number" v={<span className="tabular">••••{String(values.payee_account || "").slice(-4)}</span>} />
+                    <Row k="IFSC" v={<span className="font-mono text-xs">{String(values.payee_ifsc || "").toUpperCase()}</span>} />
+                  </>
+                ))}
                 {plan && <Row k="Plan" v={`${plan.validity ? `${plan.validity} · ` : ""}${plan.description}`} />}
                 {review.due_date && <Row k="Due date" v={fmtDate(review.due_date)} />}
                 <Row k="Amount" v={<span className="tabular">{fmtINR(review.amount)}</span>} />
                 <Row k="Convenience fee" v={<span className="tabular">{fmtINR(review.fee)}</span>} />
                 <div className="border-t border-mint-600/20 mt-1.5 pt-1.5"><Row k="Total" strong v={<span className="tabular text-lg">{fmtINR(review.total)}</span>} /></div>
-                <Row k="Pay with" v={`${isTransfer ? "Your credit card · " : ""}Cashfree secure checkout${review.mode === "test" ? " (sandbox)" : ""}`} />
+                <Row k="Pay with" v={review.card?.label || "Your credit card"} />
+                <Row k="Via" v={`Cashfree secure checkout${review.mode === "test" ? " (sandbox)" : ""}`} />
               </div>
               {!saved && (
                 <label className="flex items-start gap-3 text-sm text-fg cursor-pointer">
@@ -339,9 +390,10 @@ export function BillCategoryPage() {
               {checkout.notice && <Banner tone="error">{checkout.notice}</Banner>}
               {!review.live && <Banner tone="warn">{review.reason}</Banner>}
               <p className="text-xs text-muted leading-relaxed">
-                Cashfree's secure window opens next — card, UPI and net-banking details are entered there, never in Kredo.
+                Cashfree's secure window opens next — card details are entered there, never in Kredo.
+                {` Pay with your ${review.card?.label || "chosen card"} there; if another card or method is used, ${isTransfer ? "the money isn't sent" : "the bill isn't paid"} and the full amount is refunded. `}
                 {isTransfer
-                  ? "Choose your credit card there. The transfer is marked done only after Cashfree confirms the card payment and the payout partner confirms the money reached this account."
+                  ? "The transfer is marked done only after Cashfree confirms the card payment and the payout partner confirms the money reached this account."
                   : "Your bill is marked paid only after Cashfree confirms the payment and the biller accepts it."}
               </p>
               <div className="flex gap-2">
@@ -459,6 +511,11 @@ export function BillCategoryPage() {
                     </div>
                   )}
                 </div>
+              )}
+
+              {canAmount && !editing && (
+                <PayWithCard value={payCard} error={cardErr}
+                  onChange={(id) => { setPayCard(id); setCardErr(""); setReview(null); }} />
               )}
 
               <div className="flex flex-wrap gap-2 pt-1">
