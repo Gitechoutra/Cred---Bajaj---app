@@ -36,6 +36,19 @@ describe("bill forms", () => {
     expect(validateField({ key: "a", label: "Account", type: "account", required: true }, "123456789012", { biller: MSEDCL })).toBe("");
   });
 
+  it("E-Challan requires a valid vehicle registration number; the challan number is optional", () => {
+    const ECHALLAN = { code: "ECHALLAN", fields: [
+      { key: "biller", label: "Traffic authority", type: "biller", required: true },
+      { key: "vehicle_number", label: "Vehicle registration number", type: "vehicle", required: true },
+      { key: "challan_number", label: "Challan number", type: "ref" },
+    ] };
+    expect(validateForm(ECHALLAN, { biller: "ECHALLAN:BLRTP" })).toEqual({ vehicle_number: "Enter the vehicle registration number." });
+    expect(validateForm(ECHALLAN, { biller: "ECHALLAN:BLRTP", vehicle_number: "BIKE123" })).toHaveProperty("vehicle_number");
+    expect(validateForm(ECHALLAN, { biller: "ECHALLAN:BLRTP", vehicle_number: "ka 05 hx 4321" })).toEqual({});
+    expect(detailsFrom(ECHALLAN, { biller: "ECHALLAN:BLRTP", vehicle_number: "ka 05 hx 4321", challan_number: "" }))
+      .toEqual({ vehicle_number: "KA05HX4321" });
+  });
+
   it("shows payee fields only for the chosen method and requires PAN above ₹50,000", () => {
     const upi = { landlord_name: "R Kumar", payee_type: "UPI", payee_upi: "rk@okhdfc", due_day: "5" };
     expect(fieldVisible(RENT.fields[3], upi)).toBe(false);

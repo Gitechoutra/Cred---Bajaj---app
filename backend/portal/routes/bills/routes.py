@@ -48,7 +48,7 @@ from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
 from portal.helpers.bill_catalogue import CATEGORIES, CATEGORY_BY_CODE, GROUPS
 from portal.helpers.bill_forms import (
-    account_of, clean, next_cycle, next_due_from_day, parse_amount, validate_details,
+    account_of, clean, next_cycle, next_due_from_day, parse_amount, upgrade_details, validate_details,
 )
 from portal.helpers.card_bills import apply_payment, open_bill, remaining
 from portal.helpers.emi import today_ist
@@ -209,7 +209,7 @@ def serialize_saved(s, details=False):
     }
     if details:
         try:
-            out['details'] = json.loads(decrypt(s.details_encrypted) or '{}')
+            out['details'] = upgrade_details(s.category_code, json.loads(decrypt(s.details_encrypted) or '{}'))
         except Exception:                                          # noqa: BLE001  (key rotated / corrupt)
             out['details'] = {}
     return out
@@ -468,7 +468,7 @@ def saved_patch(saved_id: str, payload: Optional[SavedBillerIn] = None, auth: Au
         recurring_from_form = cat['code'] in ('RENT', 'SUBSCRIPTION')
         errors = {}
         if 'details' in body or 'biller' in body:
-            current = json.loads(decrypt(s.details_encrypted) or '{}')
+            current = upgrade_details(s.category_code, json.loads(decrypt(s.details_encrypted) or '{}'))
             merged = {**current, **(body.get('details') if isinstance(body.get('details'), dict) else {})}
             biller = _biller(cat, body.get('biller') or s.biller_code)
             if biller is None:
@@ -793,7 +793,7 @@ def fulfil(txn):
         return
     txn.fulfilment_provider = provider.name[:30]
     try:
-        details = json.loads(decrypt(txn.details_encrypted) or '{}')
+        details = upgrade_details(txn.category_code, json.loads(decrypt(txn.details_encrypted) or '{}'))
         result = registry.valid_result(provider.pay(
             txn_ref=txn.receipt_number, category=txn.category_code, biller_id=biller.provider_biller_id,
             details=details, amount=Decimal(txn.amount), bill_ref=txn.bill_ref, plan_id=txn.plan_id))

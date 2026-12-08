@@ -127,6 +127,16 @@ def validate_details(category_code, raw, biller, amount=None):
     return details, errors
 
 
+def upgrade_details(category_code, details):
+    """Stored details from before a form changed, in today's shape. E-Challan used one 'account' field
+    (vehicle or challan number); it now has a required vehicle_number and an optional challan_number."""
+    if category_code == 'ECHALLAN' and isinstance(details, dict) and 'account' in details             and 'vehicle_number' not in details:
+        details = dict(details)
+        v = compact(details.pop('account'))
+        details['vehicle_number' if re.fullmatch(VEHICLE_RE, v) else 'challan_number'] = v
+    return details
+
+
 def account_of(category_code, details):
     """The identifying value (for the blind index) and a masked label for display."""
     cat = CATEGORY_BY_CODE[category_code]

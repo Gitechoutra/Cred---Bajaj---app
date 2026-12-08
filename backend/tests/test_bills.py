@@ -26,12 +26,13 @@ ELEC = {'category': 'ELECTRICITY', 'biller': 'ELECTRICITY:BESCOM',
 
 class FakeBillProvider(BillPayProvider):
     name = 'fakebbps'
-    categories = ('MOBILE_PREPAID', 'MOBILE_POSTPAID', 'DTH', 'ELECTRICITY', 'FASTAG', 'CREDIT_CARD', 'RENT')
+    categories = ('MOBILE_PREPAID', 'MOBILE_POSTPAID', 'DTH', 'ELECTRICITY', 'FASTAG', 'CREDIT_CARD', 'RENT', 'ECHALLAN')
 
     def __init__(self):
         self.paid, self.outcome, self.raise_on_pay, self.later = [], 'SUCCESS', False, 'SUCCESS'
 
     def fetch_bill(self, *, category, biller_id, details):
+        self.fetched = details
         if details.get('account') == '0000000000':
             from portal.providers.bill_pay.base import BillNotFound
             raise BillNotFound()
@@ -177,6 +178,10 @@ def _save(c, token, body):
     ({'category': 'ELECTRICITY', 'biller': 'ELECTRICITY:MSEDCL', 'details': {'state': 'Maharashtra', 'account': '12345'}}, 'account'),
     ({'category': 'ELECTRICITY', 'biller': 'ELECTRICITY:BESCOM', 'details': {'state': 'Kerala', 'account': '1234567890'}}, 'biller'),
     ({'category': 'FASTAG', 'biller': 'FASTAG:ICICIFT', 'details': {'vehicle_number': 'NOT A PLATE'}}, 'vehicle_number'),
+    ({'category': 'ECHALLAN', 'biller': 'ECHALLAN:PARIVAHAN', 'details': {}}, 'vehicle_number'),             # required
+    ({'category': 'ECHALLAN', 'biller': 'ECHALLAN:PARIVAHAN', 'details': {'vehicle_number': 'BIKE123'}}, 'vehicle_number'),
+    ({'category': 'ECHALLAN', 'biller': 'ECHALLAN:MAHATP', 'details': {'vehicle_number': 'MH12AB1234',
+                                                                      'challan_number': 'MH#123'}}, 'challan_number'),
     ({'category': 'CREDIT_CARD', 'biller': 'CREDIT_CARD:HDFC', 'details': {'card_last4': '12', 'registered_mobile': '9876543210'}}, 'card_last4'),
     ({'category': 'APPLE_STORE', 'biller': 'APPLE_STORE:APPLE', 'details': {'apple_id': 'not-an-email'}}, 'apple_id'),
     ({'category': 'RENT', 'details': {'landlord_name': 'R Kumar', 'payee_type': 'UPI', 'property_address': 'Flat 2, MG Road, Pune',
@@ -204,6 +209,46 @@ def test_rent_pan_required_above_50000(app, sent_otps, cashfree, provider):
     assert 'landlord_pan' in r['errors']
     r = _ok(c.post('/v1/bills/payments/review', json={**rent, 'amount': '25000'}, headers=auth(token)))
     assert r['total'] == '25000.00' and r['live'] is True and 'R Kumar' in r['account_label']
+
+
+# ── E-Challan: vehicle registration number ──────────────────────────────────
+
+def test_echallan_asks_for_the_vehicle_number_and_passes_it_to_the_provider(app, sent_otps, provider):
+    c, token = onboarded(app, sent_otps)
+    groups = _ok(c.get('/v1/bills/catalogue', headers=auth(token)))['groups']
+    cat = next(x for g in groups for x in g['categories'] if x['code'] == 'ECHALLAN')     # what the app renders
+    fields = {f['key']: f for f in cat['fields']}
+    assert [f['key'] for f in cat['fields']] == ['biller', 'vehicle_number', 'challan_number']
+    assert cat['account_key'] == 'vehicle_number'
+    assert fields['vehicle_number']['required'] and fields['vehicle_number']['type'] == 'vehicle'
+    assert fields['vehicle_number']['label'] == 'Vehicle registration number' and not fields['challan_number'].get('required')
+    body = {'category': 'ECHALLAN', 'biller': 'ECHALLAN:BLRTP', 'details': {'vehicle_number': 'ka 05 hx 4321'}}
+    s = _ok(_save(c, token, body), 201)['biller']
+    assert s['details'] == {'vehicle_number': 'KA05HX4321'} and s['account_label'] == 'KA05HX4321'   # normalised
+    assert _save(c, token, {**body, 'details': {'vehicle_number': 'KA05HX4321'}}).status_code == 409  # same bike
+    _ok(c.post('/v1/bills/fetch', json={**body, 'details': {'vehicle_number': '22BH1234AA', 'challan_number': 'DL123/45'}},
+               headers=auth(token)))
+    assert provider.fetched == {'vehicle_number': '22BH1234AA', 'challan_number': 'DL123/45'}
+
+
+def test_echallan_billers_saved_before_the_vehicle_field_still_work(app, sent_otps):
+    from portal import db
+    from portal.helpers.bill_forms import upgrade_details
+    from portal.helpers.encryption import encrypt
+    from portal.models.bill_pay import SavedBillers
+    assert upgrade_details('ECHALLAN', {'account': 'mh12ab1234'}) == {'vehicle_number': 'MH12AB1234'}
+    assert upgrade_details('ECHALLAN', {'account': 'DL1234567890'}) == {'challan_number': 'DL1234567890'}
+    assert upgrade_details('DTH', {'account': '1234567890'}) == {'account': '1234567890'}           # others untouched
+    c, token = register(app, sent_otps)
+    s = _ok(_save(c, token, {'category': 'ECHALLAN', 'biller': 'ECHALLAN:PARIVAHAN',
+                             'details': {'vehicle_number': 'MH12AB1234'}}), 201)['biller']
+    row = SavedBillers.query.filter_by(public_id=s['id']).one()
+    row.details_encrypted = encrypt(json.dumps({'account': 'MH12AB1234'}))                          # the old shape
+    db.session.commit()
+    got = _ok(c.get(f"/v1/bills/saved/{s['id']}", headers=auth(token)))['biller']
+    assert got['details'] == {'vehicle_number': 'MH12AB1234'}
+    r = _ok(c.patch(f"/v1/bills/saved/{s['id']}", json={'details': {'challan_number': 'MH9876'}}, headers=auth(token)))
+    assert r['biller']['details'] == {'vehicle_number': 'MH12AB1234', 'challan_number': 'MH9876'}
 
 
 # ── saved billers ───────────────────────────────────────────────────────────

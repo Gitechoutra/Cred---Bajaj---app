@@ -84,7 +84,12 @@ CATEGORIES = [
      'fields': [{'key': 'vehicle_number', 'label': 'Vehicle registration number', 'type': 'vehicle', 'required': True,
                  'placeholder': 'MH12AB1234'}, BILLER('FASTag issuer')]},
     {'code': 'ECHALLAN', 'group': 'VEHICLE', 'name': 'E-Challan', 'emoji': '🚨', 'flow': 'FETCH', 'sort': 2,
-     'account_key': 'account', 'amount': [1, 100000], 'fields': [BILLER('Traffic authority'), ACCOUNT]},
+     'account_key': 'vehicle_number', 'amount': [1, 100000],
+     'fields': [BILLER('Traffic authority'),
+                {'key': 'vehicle_number', 'label': 'Vehicle registration number', 'type': 'vehicle', 'required': True,
+                 'placeholder': 'MH12AB1234', 'max_len': 13, 'hint': 'Bike or car number, as on the RC.'},
+                {'key': 'challan_number', 'label': 'Challan number', 'type': 'ref',
+                 'hint': 'To pay one specific challan. Leave empty to fetch all pending challans.'}]},
 
     # ── House rent ──
     {'code': 'RENT', 'group': 'RENT', 'name': 'House Rent', 'emoji': '🏠', 'flow': 'AMOUNT', 'sort': 1,
@@ -217,7 +222,7 @@ BILLERS = {
         ('AXISFT', 'Axis Bank FASTag'), ('KOTAKFT', 'Kotak Mahindra Bank FASTag'), ('IDFCFT', 'IDFC FIRST Bank FASTag'),
         ('AIRTELFT', 'Airtel Payments Bank FASTag'), ('BOBFT', 'Bank of Baroda FASTag'),
         ('INDUSINDFT', 'IndusInd Bank FASTag'), ('EQUITASFT', 'Equitas Small Finance Bank FASTag')]],
-    'ECHALLAN': [(c, n, None, 'Vehicle number or challan number', r'[A-Z0-9]{8,25}', None) for c, n in [
+    'ECHALLAN': [(c, n) for c, n in [
         ('PARIVAHAN', 'e-Challan (Parivahan, MoRTH)'), ('DELHITP', 'Delhi Traffic Police'),
         ('MAHATP', 'Maharashtra Traffic Police'), ('BLRTP', 'Bengaluru Traffic Police'),
         ('HYDTP', 'Hyderabad Traffic Police')]],
@@ -233,7 +238,7 @@ BILLERS = {
 
 ACCOUNT_DEFAULTS = {
     'CABLE_TV': ('Customer ID / VC number', GENERIC), 'CREDIT_CARD': ('Last 4 digits', r'\d{4}'),
-    'FASTAG': ('Vehicle number', VEHICLE_RE),
+    'FASTAG': ('Vehicle number', VEHICLE_RE), 'ECHALLAN': ('Vehicle number', VEHICLE_RE),
 }
 
 
