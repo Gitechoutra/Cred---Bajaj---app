@@ -113,8 +113,8 @@ def test_validation(app, sent_otps):
     assert 'product_key' in r['errors']                                   # a phone is an EMI purchase, not a loan type
     r = c.post(URL, json=_loan(emi_amount='500'), headers=auth(token)).json()['response']
     assert 'emi_amount' in r['errors']                                    # would never repay the loan
-    r = c.post(URL, json=_loan(emis_paid=3), headers=auth(token)).json()['response']
-    assert 'emis_paid' in r['errors']                                     # none has fallen due yet
+    r = c.post(URL, json=_loan(emis_paid=999), headers=auth(token)).json()['response']
+    assert 'emis_paid' in r['errors']                                     # more EMIs than the loan has
 
 
 def test_existing_loan_with_past_emis(app, sent_otps):
@@ -124,6 +124,44 @@ def test_existing_loan_with_past_emis(app, sent_otps):
     assert loan['instalments_paid'] == 4 and loan['status'] == 'OVERDUE' and loan['overdue_count'] >= 1
     assert loan['next_due_date'] == add_months(first, 4).isoformat()
     assert len(loan['payments']) == 4
+
+
+def test_advance_emis_can_be_entered_when_tracking(app, sent_otps):
+    """EMIs paid ahead of their due date count: the next instalments are paid, balance and EMIs left follow."""
+    c, token = register(app, sent_otps)
+    first = add_months(today_ist(), 1)                                     # nothing has fallen due yet
+    loan = _create(c, token, first_emi_date=first.isoformat(), emis_paid=3)
+    assert loan['instalments_paid'] == 3 and loan['status'] == 'ACTIVE' and loan['overdue_count'] == 0
+    assert loan['instalments_left'] == loan['instalments_total'] - 3
+    assert loan['next_due_date'] == add_months(first, 3).isoformat()       # the 4th instalment is next
+    paid_principal = sum(Decimal(r['principal']) for r in loan['schedule'][:3])
+    assert Decimal(loan['outstanding_principal']) == Decimal(loan['principal']) - paid_principal
+    assert all(p['paid_on'] == today_ist().isoformat() and p['note'] == 'Paid in advance' for p in loan['payments'])
+    # past and advance EMIs together: 2 fallen due + 2 ahead
+    first = add_months(today_ist(), -1)
+    loan = _create(c, token, first_emi_date=first.isoformat(), emis_paid=4, nickname='Mixed')
+    notes = sorted(p['note'] for p in loan['payments'])
+    assert loan['instalments_paid'] == 4 and notes.count('Paid before tracking') >= 1 and 'Paid in advance' in notes
+    assert loan['next_due_date'] == add_months(first, 4).isoformat() and loan['status'] == 'ACTIVE'
+
+
+def test_same_loan_cannot_be_added_twice_and_remove_deletes_it_everywhere(app, sent_otps):
+    """A double submit used to create two identical loans; removing one left the other looking undeleted."""
+    from portal.models.tracked_loans import TrackedLoanPayments, TrackedLoans
+    c, token = register(app, sent_otps)
+    first = add_months(today_ist(), -2)
+    loan = _create(c, token, first_emi_date=first.isoformat(), emis_paid=2, nickname='Agri')
+    r = c.post(URL, json=_loan(first_emi_date=first.isoformat(), emis_paid=2, lender_name='hdfc bank'), headers=auth(token))
+    assert r.status_code == 409 and r.json()['response']['code'] == 'DUPLICATE'
+    other = _create(c, token, principal='45000', nickname='Marriage')
+    assert c.delete(f"{URL}/{loan['id']}", headers=auth(token)).status_code == 200
+    assert c.get(f"{URL}/{loan['id']}", headers=auth(token)).status_code == 404
+    assert [x['id'] for x in c.get(URL, headers=auth(token)).json()['response']['loans']] == [other['id']]
+    assert TrackedLoans.query.filter_by(public_id=loan['id']).count() == 0
+    assert TrackedLoanPayments.query.count() == 0                         # its payments went with it
+    activity = c.get('/v1/activity', headers=auth(token)).json()['response']
+    assert 'Agri' not in str(activity)
+    assert _create(c, token, first_emi_date=first.isoformat(), emis_paid=2)['id']   # can be added again after removal
 
 
 def test_record_emis_then_undo(app, sent_otps):

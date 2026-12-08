@@ -323,12 +323,17 @@ def create_tracked(payload: Optional[TrackedLoanIn] = None, auth: Auth = Depends
             return _invalid(errors)
 
         rows, _ = build_schedule(principal, rate, emi, first, today=date.min)
-        past_due = sum(1 for r in rows if r['due_date'] <= today_ist())
         if emis_paid > len(rows):
             return _invalid({'emis_paid': f'This loan has only {len(rows)} EMIs.'})
-        if emis_paid > past_due:
-            return _invalid({'emis_paid': f'Only {past_due} EMI{"" if past_due == 1 else "s"} '
-                                          f'{"has" if past_due == 1 else "have"} fallen due so far.'})
+        # Advance EMIs (paid before their due date) are allowed: they pay the next instalments in order.
+        # The same loan twice (a double click, or adding it again) would survive a Remove of the other copy.
+        twin = TrackedLoans.query.filter_by(user_id=user.user_id, category=category, product_key=product_key,
+                                            principal=principal, annual_rate=rate, tenure_months=tenure,
+                                            first_emi_date=first, account_last4=last4).all()
+        twin = next((t for t in twin if (t.lender_name or '').lower() == (lender or '').lower()), None)
+        if twin is not None:
+            return fail(f'You are already tracking this loan ({twin.nickname or twin.lender_name}).', 409,
+                        code='DUPLICATE', loan_id=twin.public_id)
         if TrackedLoans.query.filter_by(user_id=user.user_id).count() >= MAX_TRACKED_LOANS:
             return fail(f'You can track up to {MAX_TRACKED_LOANS} loans. Remove one you no longer need.', 400,
                         code='LIMIT_REACHED')
@@ -338,10 +343,13 @@ def create_tracked(payload: Optional[TrackedLoanIn] = None, auth: Auth = Depends
                             tenure_months=tenure, first_emi_date=first, emi_amount=emi, emi_is_custom=custom)
         db.session.add(loan)
         db.session.flush()
-        for r in rows[:emis_paid]:             # EMIs paid before tracking started, on their due dates
+        today = today_ist()
+        for r in rows[:emis_paid]:             # EMIs paid before tracking started: on their due date, or today if paid in advance
+            advance = r['due_date'] > today
             db.session.add(TrackedLoanPayments(tracked_loan_id=loan.tracked_loan_id, user_id=user.user_id,
-                                               kind=TrackedPaymentKind.EMI, amount=r['payment'], paid_on=r['due_date'],
-                                               note='Paid before tracking'))
+                                               kind=TrackedPaymentKind.EMI, amount=r['payment'],
+                                               paid_on=today if advance else r['due_date'],
+                                               note='Paid in advance' if advance else 'Paid before tracking'))
         db.session.flush()
         db.session.refresh(loan)
         s = _summary(loan)

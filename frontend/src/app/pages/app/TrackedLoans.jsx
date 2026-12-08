@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { motion } from "motion/react";
 import {
@@ -99,6 +99,7 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState("");
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);      // synchronous guard: a double click / Enter + click must not add the loan twice
   const set = (k) => (v) => { setF((x) => ({ ...x, [k]: typeof v === "string" ? v : v.target.value })); setErrors((e) => ({ ...e, [k]: "" })); };
 
   const months = f.tenure ? Math.round(Number(f.tenure) * (f.tenureUnit === "years" ? 12 : 1)) : 0;
@@ -130,6 +131,8 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
     if (f.emis_paid === "") e.emis_paid = "Enter how many EMIs you have already paid (0 if none).";
     else if (emisPaid > total) e.emis_paid = `This ${kind === "emi" ? "EMI" : "loan"} has only ${plural(total, "EMI")}.`;
     if (Object.keys(e).length) { setErrors(e); return; }
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true); setBanner("");
     const r = await api("/tracked-loans", {
       method: "POST",
@@ -140,6 +143,7 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
       },
     });
     setBusy(false);
+    sending.current = false;
     if (r.ok) { onSaved?.(r.data.loan, r.data.message); return; }
     if (r.code === "VALIDATION_ERROR") {
       const map = { ...r.errors, tenure: r.errors.tenure_months };
@@ -198,9 +202,9 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
       </motion.div>
 
       {step === "calc" ? (
-        <div className="flex gap-2 pt-1">
-          {onCancel && <Button variant="secondary" className="flex-1" onClick={onCancel}>Close</Button>}
-          <Button className="flex-1" onClick={() => checkCalc() && setStep("details")}>
+        <div className={`grid ${onCancel ? "grid-cols-2" : "grid-cols-1"} gap-3 pt-1`}>
+          {onCancel && <Button variant="secondary" className="w-full" onClick={onCancel}>Close</Button>}
+          <Button className="w-full" onClick={() => checkCalc() && setStep("details")}>
             Track this {kind === "emi" ? "EMI" : "loan"}
           </Button>
         </div>
@@ -218,7 +222,7 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
             <NumField label="EMIs already paid" value={f.emis_paid === null ? String(fallenDue) : f.emis_paid}
               onChange={(v) => set("emis_paid")(v.replace(/\D/g, "").slice(0, 3))} error={errors.emis_paid} placeholder="0"
               inputMode="numeric" onFocus={(e) => e.target.select()}
-              hint={fallenDue ? `${plural(fallenDue, "EMI")} have fallen due so far` : "None due yet"} />
+              hint={`${fallenDue ? `${plural(fallenDue, "EMI")} fallen due so far` : "None due yet"} · include any paid in advance`} />
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <NumField label="EMI on your statement" optional prefix="₹" value={f.emi_amount} onChange={set("emi_amount")}
@@ -237,9 +241,10 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
             <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />
             Kredo calculates the schedule, dues and interest from these terms. You keep paying your lender as usual and mark each EMI paid here.
           </p>
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setStep("calc")}><ArrowLeft className="w-4 h-4" aria-hidden />Back</Button>
-            <Button type="submit" className="flex-1" loading={busy}>Start tracking</Button>
+          {/* Same two equal columns as the calculator step (Close | Track this loan), on every screen size. */}
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="secondary" className="w-full" onClick={() => setStep("calc")} disabled={busy}><ArrowLeft className="w-4 h-4" aria-hidden />Back</Button>
+            <Button type="submit" className="w-full" loading={busy}>Start tracking</Button>
           </div>
         </motion.div>
       )}
