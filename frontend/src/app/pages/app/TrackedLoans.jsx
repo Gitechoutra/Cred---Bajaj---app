@@ -54,7 +54,7 @@ function NumField({ label, hint, error, value, onChange, prefix, suffix, optiona
       {(p) => (
         <div className="relative">
           {prefix && <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted text-[15px]" aria-hidden>{prefix}</span>}
-          <input {...p} {...rest} inputMode="decimal" className={`${inputCls(error)} tabular ${prefix ? "pl-9" : ""} ${suffix ? "pr-16" : ""}`}
+          <input {...p} inputMode="decimal" {...rest} className={`${inputCls(error)} tabular ${prefix ? "pl-9" : ""} ${suffix ? "pr-16" : ""}`}
             value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))} />
           {suffix && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted text-sm" aria-hidden>{suffix}</span>}
         </div>
@@ -94,7 +94,7 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
   const [f, setF] = useState({
     product_key: productKey && productKey !== "other" ? productKey : types[0].key,
     principal: "", annual_rate: kind === "emi" ? "0" : "", tenure: "", tenureUnit: "months",
-    lender_name: "", first_emi_date: nextMonth5th(), emis_paid: "", emi_amount: "", account_last4: "", nickname: "",
+    lender_name: "", first_emi_date: nextMonth5th(), emis_paid: null, emi_amount: "", account_last4: "", nickname: "",
   });
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState("");
@@ -105,7 +105,9 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
   const principal = Number(String(f.principal).replace(/,/g, ""));
   const b = emiBreakdown(f.principal, f.annual_rate, months, f.emi_amount || undefined);
   const fallenDue = emisFallenDue(f.first_emi_date, b?.instalments || months);
-  const emisPaid = f.emis_paid === "" ? fallenDue : Number(f.emis_paid);
+  // null = not edited yet: follow the EMIs fallen due by the first EMI date. Once the user types (or clears the
+  // box) their value is kept as is, so the suggested number can be deleted and replaced.
+  const emisPaid = f.emis_paid === null ? fallenDue : Number(f.emis_paid);
 
   const checkCalc = () => {
     const e = {};
@@ -124,6 +126,9 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
     if (!f.lender_name.trim()) e.lender_name = "Enter the lender name.";
     if (!f.first_emi_date) e.first_emi_date = "Enter the date of the first EMI.";
     if (f.account_last4 && !/^[A-Za-z0-9]{4}$/.test(f.account_last4)) e.account_last4 = "Enter exactly 4 characters.";
+    const total = b?.instalments || months;
+    if (f.emis_paid === "") e.emis_paid = "Enter how many EMIs you have already paid (0 if none).";
+    else if (emisPaid > total) e.emis_paid = `This ${kind === "emi" ? "EMI" : "loan"} has only ${plural(total, "EMI")}.`;
     if (Object.keys(e).length) { setErrors(e); return; }
     setBusy(true); setBanner("");
     const r = await api("/tracked-loans", {
@@ -210,8 +215,9 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
             <Field label="First EMI date" error={errors.first_emi_date} hint="From your loan agreement">
               {(p) => <input {...p} type="date" className={inputCls(errors.first_emi_date)} value={f.first_emi_date} onChange={set("first_emi_date")} />}
             </Field>
-            <NumField label="EMIs already paid" value={f.emis_paid === "" ? String(fallenDue) : f.emis_paid}
-              onChange={set("emis_paid")} error={errors.emis_paid}
+            <NumField label="EMIs already paid" value={f.emis_paid === null ? String(fallenDue) : f.emis_paid}
+              onChange={(v) => set("emis_paid")(v.replace(/\D/g, "").slice(0, 3))} error={errors.emis_paid} placeholder="0"
+              inputMode="numeric" onFocus={(e) => e.target.select()}
               hint={fallenDue ? `${plural(fallenDue, "EMI")} have fallen due so far` : "None due yet"} />
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
