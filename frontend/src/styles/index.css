@@ -207,6 +207,10 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 /* Hide number spinners */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* Search inputs: hide the browser's built-in clear (x) button - the app draws its own. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+input[type="search"]::-ms-clear { display: none; }
 input[type="number"] { -moz-appearance: textfield; }
 
 /* Soft brand glow used behind hero areas */
