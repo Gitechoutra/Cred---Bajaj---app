@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { motion } from "motion/react";
 import {
-  ArrowLeft, Calculator, CalendarCheck, CheckCircle2, Info, Pencil, PiggyBank, Trash2, Undo2, Wallet,
+  AlertTriangle, ArrowLeft, Calculator, CalendarCheck, CheckCircle2, ChevronDown, Info, Pencil, PiggyBank, ShieldCheck, Trash2,
+  Undo2, Wallet,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { daysUntil, fmtDate, fmtINR } from "../../utils/format";
@@ -10,6 +11,7 @@ import { dueLabel, emiStatus } from "../../utils/loans";
 import { calcEmi, emiBreakdown, emisFallenDue } from "../../utils/emi";
 import { loanName, toLoanLike } from "../../utils/tracked";
 import { EMI_TYPES, LOAN_TYPES } from "../../utils/products";
+import { detailsPayload, evaluateProduct, inr, limitErrors, ruleFor, tenureRange } from "../../utils/loanProducts";
 import {
   Badge, Banner, Button, Card, ConfirmDialog, Field, ModalShell, Row, Skeleton, inputCls, useToast,
 } from "../../components/ui";
@@ -81,47 +83,157 @@ function SplitBar({ principal, interest }) {
   );
 }
 
+/* ── Per-loan-type rules (GET /tracked-loans/products) ──────────────────── */
+
+let productsCache = null;
+/** Each loan type's fields, limits, typical rates and eligibility — fetched once per session. */
+function useLoanProducts() {
+  const { api } = useAuth();
+  const [products, setProducts] = useState(productsCache);
+  useEffect(() => {
+    if (productsCache) return undefined;
+    let live = true;
+    api("/tracked-loans/products").then((r) => {
+      if (r.ok) { productsCache = r.data.products; if (live) setProducts(productsCache); }
+    });
+    return () => { live = false; };
+  }, [api]);
+  return products;
+}
+
+/** One of a loan type's own fields (money, number, decimal or a choice). */
+function ProductField({ field, value, onChange, error }) {
+  if (field.type === "select") {
+    return (
+      <Field label={field.label} hint={field.hint} error={error} optional={!field.required}>
+        {(p) => (
+          <select {...p} className={inputCls(error)} value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
+            <option value="" disabled>Choose…</option>
+            {field.options.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+        )}
+      </Field>
+    );
+  }
+  return (
+    <NumField label={field.label} hint={field.hint} error={error} optional={!field.required} value={value ?? ""}
+      prefix={field.type === "money" ? "₹" : undefined} placeholder={field.placeholder}
+      inputMode={field.type === "number" ? "numeric" : "decimal"}
+      onChange={(v) => onChange(field.type === "number" ? v.replace(/\D/g, "") : v)} />
+  );
+}
+
+/** "Eligibility, rates & fees" for the chosen loan type. */
+function ProductInfo({ rule }) {
+  if (!rule || (!rule.eligibility.length && !rule.notes.length)) return null;
+  return (
+    <details className="group rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm">
+      <summary className="cursor-pointer list-none flex items-center justify-between gap-3 font-semibold text-fg">
+        <span className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-accent" aria-hidden />{rule.name}: eligibility, rates &amp; fees</span>
+        <ChevronDown className="w-4 h-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
+        <div><dt className="text-xs text-muted">Typical rate</dt><dd className="font-semibold text-fg tabular">{rule.rate[0]}% – {rule.rate[1]}% a year</dd></div>
+        <div><dt className="text-xs text-muted">Tenure</dt><dd className="font-semibold text-fg">{tenureRange(rule.tenure)}</dd></div>
+        <div className="col-span-2 sm:col-span-1"><dt className="text-xs text-muted">Amount</dt><dd className="font-semibold text-fg tabular">{inr(rule.amount[0])} – {inr(rule.amount[1])}</dd></div>
+      </dl>
+      {rule.fee && <p className="mt-3 text-muted"><span className="font-semibold text-fg">Fees:</span> {rule.fee}</p>}
+      {rule.eligibility.length > 0 && (
+        <>
+          <p className="mt-3 font-semibold text-fg">Who can get one</p>
+          <ul className="mt-1 space-y-1 text-muted list-disc pl-5">{rule.eligibility.map((t) => <li key={t}>{t}</li>)}</ul>
+        </>
+      )}
+      {rule.notes.length > 0 && (
+        <>
+          <p className="mt-3 font-semibold text-fg">Good to know</p>
+          <ul className="mt-1 space-y-1 text-muted list-disc pl-5">{rule.notes.map((t) => <li key={t}>{t}</li>)}</ul>
+        </>
+      )}
+      <p className="mt-3 text-xs text-muted">Typical market figures — your lender's offer and agreement decide the actual terms.</p>
+    </details>
+  );
+}
+
+/** The live eligibility checks for the entered figures. */
+function ProductChecks({ checks }) {
+  if (!checks.length) return null;
+  return (
+    <ul className="space-y-1.5" aria-live="polite">
+      {checks.map((c) => (
+        <li key={c.text} className={`flex items-start gap-2 text-sm rounded-xl px-3 py-2 ${c.ok ? "bg-success-soft text-fg" : "bg-warning-soft text-fg"}`}>
+          {c.ok ? <CheckCircle2 className="w-4 h-4 mt-0.5 text-mint-700 shrink-0" aria-hidden />
+            : <AlertTriangle className="w-4 h-4 mt-0.5 text-gold-fg shrink-0" aria-hidden />}
+          <span>{c.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /* ── EMI calculator + "Track this loan" form ────────────────────────────── */
 
 /**
- * Step 1 is an EMI calculator (amount, rate, tenure → EMI, interest, total). Step 2 adds
- * the loan's details and saves it to /tracked-loans, where the server keeps its schedule.
+ * Step 1 is an EMI calculator built from the chosen loan type's rules: its own fields (price and down
+ * payment for vehicles, property value for home loans, gold weight for gold loans …), typical rates,
+ * tenure limits and eligibility checks. Step 2 adds the loan's details and saves it to /tracked-loans,
+ * where the server re-checks the same rules and keeps the schedule.
  */
 export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", onSaved, onCancel }) {
   const { api } = useAuth();
+  const products = useLoanProducts();
   const types = kind === "emi" ? EMI_TYPES : LOAN_TYPES;
   const [step, setStep] = useState(startWith);
   const [f, setF] = useState({
     product_key: productKey && productKey !== "other" ? productKey : types[0].key,
-    principal: "", annual_rate: kind === "emi" ? "0" : "", tenure: "", tenureUnit: "months",
+    principal: "", annual_rate: kind === "emi" ? "0" : "", tenure: "", tenureUnit: "months", details: {},
     lender_name: "", first_emi_date: nextMonth5th(), emis_paid: null, emi_amount: "", account_last4: "", nickname: "",
   });
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState("");
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);      // synchronous guard: a double click / Enter + click must not add the loan twice
+  const unitTouched = useRef(false);
   const set = (k) => (v) => { setF((x) => ({ ...x, [k]: typeof v === "string" ? v : v.target.value })); setErrors((e) => ({ ...e, [k]: "" })); };
+  const setDetail = (k) => (v) => { setF((x) => ({ ...x, details: { ...x.details, [k]: v } })); setErrors((e) => ({ ...e, [k]: "", principal: "" })); };
+
+  const cat = categoryFor(kind, f.product_key);
+  const rule = ruleFor(products, cat.category, cat.product_key);
+  const derivedAmount = rule?.funding === "down";
+
+  // Each type has its own fields: start them afresh when the type changes, and show its usual tenure unit.
+  useEffect(() => {
+    setF((x) => ({ ...x, details: {}, tenureUnit: unitTouched.current ? x.tenureUnit : (rule?.tenure_unit || "months") }));
+    setErrors({});
+  }, [f.product_key, rule?.tenure_unit]);
 
   const months = f.tenure ? Math.round(Number(f.tenure) * (f.tenureUnit === "years" ? 12 : 1)) : 0;
-  const principal = Number(String(f.principal).replace(/,/g, ""));
-  const b = emiBreakdown(f.principal, f.annual_rate, months, f.emi_amount || undefined);
+  const entered = Number(String(f.principal).replace(/,/g, ""));
+  const ev = evaluateProduct(rule, f.details, derivedAmount ? null : f.principal, f.annual_rate, months);
+  const principal = ev.principal ?? (derivedAmount ? 0 : entered);
+  const b = emiBreakdown(principal || "", f.annual_rate, months, f.emi_amount || undefined);
   const fallenDue = emisFallenDue(f.first_emi_date, b?.instalments || months);
   // null = not edited yet: follow the EMIs fallen due by the first EMI date. Once the user types (or clears the
   // box) their value is kept as is, so the suggested number can be deleted and replaced.
   const emisPaid = f.emis_paid === null ? fallenDue : Number(f.emis_paid);
 
   const checkCalc = () => {
-    const e = {};
-    if (!(principal >= 500 && principal <= 1e8)) e.principal = "Enter the loan amount (₹500 to ₹10 crore).";
+    const e = { ...ev.errors };
+    if (!derivedAmount && !(entered >= 500 && entered <= 1e8)) e.principal = "Enter the loan amount (₹500 to ₹10 crore).";
     const r = Number(f.annual_rate);
     if (f.annual_rate === "" || !(r >= 0 && r <= 60)) e.annual_rate = "Enter the interest rate per year (0% to 60%).";
     if (!(months >= 1 && months <= 360)) e.tenure = "Enter the tenure (1 to 360 months).";
+    if (!Object.keys(e).length) {
+      const lim = limitErrors(rule, principal, months);
+      if (lim.principal && derivedAmount) e.price = `${lim.principal} This works out to ${inr(principal)}.`;
+      else Object.assign(e, lim);
+    }
     setErrors(e);
     return !Object.keys(e).length;
   };
 
-  const submit = async (ev) => {
-    ev.preventDefault();
+  const submit = async (ev_) => {
+    ev_.preventDefault();
     if (busy || !checkCalc()) return;
     const e = {};
     if (!f.lender_name.trim()) e.lender_name = "Enter the lender name.";
@@ -134,12 +246,16 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
     if (sending.current) return;
     sending.current = true;
     setBusy(true); setBanner("");
+    // The entered amount is sent (for vehicles / gadgets the amount financed); the server works out the
+    // amount to repay from the type's own fields, exactly as shown here.
+    const amount = derivedAmount ? principal : entered;
     const r = await api("/tracked-loans", {
       method: "POST",
       body: {
-        ...categoryFor(kind, f.product_key), lender_name: f.lender_name.trim(), principal: String(principal),
+        ...cat, lender_name: f.lender_name.trim(), principal: String(amount),
         annual_rate: f.annual_rate, tenure_months: months, first_emi_date: f.first_emi_date, emis_paid: emisPaid,
         emi_amount: f.emi_amount || undefined, account_last4: f.account_last4 || undefined, nickname: f.nickname.trim() || undefined,
+        ...(rule ? { details: detailsPayload(rule, f.details) } : {}),
       },
     });
     setBusy(false);
@@ -148,9 +264,17 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
     if (r.code === "VALIDATION_ERROR") {
       const map = { ...r.errors, tenure: r.errors.tenure_months };
       setErrors(map);
-      if (["principal", "annual_rate", "tenure_months"].some((k) => r.errors[k])) setStep("calc");
+      const calcKeys = ["principal", "annual_rate", "tenure_months", ...(rule?.fields || []).map((x) => x.key)];
+      if (calcKeys.some((k) => r.errors[k])) setStep("calc");
     } else setBanner(r.message);
   };
+
+  const fields = rule?.fields || [];
+  const amountFields = derivedAmount ? fields.filter((x) => x.key === "price" || x.key === "down_payment") : [];
+  const otherFields = fields.filter((x) => !amountFields.includes(x));
+  const rateHint = kind === "emi" && rule?.rate[0] === 0 ? "0% for no-cost EMI"
+    : rule && rule.funding !== "plain" ? `Typical ${rule.rate[0]}–${rule.rate[1]}% · reducing balance` : "Reducing balance, per year";
+  const unitPlaceholder = (m) => (f.tenureUnit === "years" ? String(Math.round(m / 12)) : String(m));
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
@@ -163,23 +287,39 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
           </select>
         )}
       </Field>
+      {step === "calc" && <ProductInfo rule={rule} />}
+      {derivedAmount ? (
+        <div className="grid sm:grid-cols-2 gap-4">
+          {amountFields.map((x) => (
+            <ProductField key={x.key} field={x} value={f.details[x.key]} onChange={setDetail(x.key)} error={errors[x.key]} />
+          ))}
+        </div>
+      ) : null}
       <div className="grid sm:grid-cols-2 gap-4">
-        <NumField label={kind === "emi" ? "Amount financed" : "Loan amount"} prefix="₹" value={f.principal} onChange={set("principal")}
-          error={errors.principal} placeholder={kind === "emi" ? "60,000" : "5,00,000"} autoFocus />
-        <NumField label="Interest rate" suffix="% / yr" value={f.annual_rate} onChange={set("annual_rate")} error={errors.annual_rate}
-          placeholder="10.5" hint={kind === "emi" ? "0% for no-cost EMI" : "Reducing balance, per year"} />
-      </div>
-      <Field label="Tenure" error={errors.tenure}>
-        {(p) => (
-          <div className="flex gap-2">
-            <input {...p} inputMode="numeric" className={`${inputCls(errors.tenure)} tabular`} value={f.tenure}
-              onChange={(e) => set("tenure")(e.target.value.replace(/[^\d.]/g, ""))} placeholder={f.tenureUnit === "years" ? "5" : "60"} />
-            <select aria-label="Tenure unit" className={`${inputCls()} !w-32`} value={f.tenureUnit} onChange={set("tenureUnit")}>
-              <option value="months">months</option><option value="years">years</option>
-            </select>
-          </div>
+        {!derivedAmount && (
+          <NumField label={rule?.amount_label || (kind === "emi" ? "Amount financed" : "Loan amount")} prefix="₹" value={f.principal}
+            onChange={set("principal")} error={errors.principal}
+            placeholder={rule?.amount_placeholder || (kind === "emi" ? "60,000" : "5,00,000")} autoFocus />
         )}
-      </Field>
+        <NumField label="Interest rate" suffix="% / yr" value={f.annual_rate} onChange={set("annual_rate")} error={errors.annual_rate}
+          placeholder={rule ? String(rule.default_rate) : "10.5"} hint={rateHint} />
+        <Field label="Tenure" error={errors.tenure} hint={rule ? tenureRange(rule.tenure) : undefined}>
+          {(p) => (
+            <div className="flex gap-2">
+              <input {...p} inputMode="numeric" className={`${inputCls(errors.tenure)} tabular min-w-0`} value={f.tenure}
+                onChange={(e) => set("tenure")(e.target.value.replace(/[^\d.]/g, ""))}
+                placeholder={rule ? unitPlaceholder(rule.default_tenure) : f.tenureUnit === "years" ? "5" : "60"} />
+              <select aria-label="Tenure unit" className={`${inputCls()} !w-32 shrink-0`} value={f.tenureUnit}
+                onChange={(e) => { unitTouched.current = true; set("tenureUnit")(e); }}>
+                <option value="months">months</option><option value="years">years</option>
+              </select>
+            </div>
+          )}
+        </Field>
+        {otherFields.map((x) => (
+          <ProductField key={x.key} field={x} value={f.details[x.key]} onChange={setDetail(x.key)} error={errors[x.key]} />
+        ))}
+      </div>
 
       {/* Live result */}
       <motion.div layout className="rounded-2xl p-4 sm:p-5 text-white bg-[linear-gradient(140deg,#0A0F0D_0%,#14211D_55%,#023D2E_100%)]">
@@ -192,7 +332,11 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
         </div>
         {b && (
           <>
-            <dl className="grid grid-cols-2 gap-3 mt-4 text-sm">
+            <dl className={`grid ${ev.derived ? "grid-cols-3" : "grid-cols-2"} gap-3 mt-4 text-sm`}>
+              {ev.derived && (
+                <div><dt className="text-white/60 text-xs">{derivedAmount ? "Amount financed" : "Amount to repay"}</dt>
+                  <dd className="font-bold tabular">{fmtINR(principal, { decimals: 0 })}</dd></div>
+              )}
               <div><dt className="text-white/60 text-xs">Total interest</dt><dd className="font-bold tabular">{fmtINR(b.totalInterest, { decimals: 0 })}</dd></div>
               <div><dt className="text-white/60 text-xs">Total payable</dt><dd className="font-bold tabular">{fmtINR(b.totalPayable, { decimals: 0 })}</dd></div>
             </dl>
@@ -200,6 +344,7 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
           </>
         )}
       </motion.div>
+      <ProductChecks checks={ev.checks} />
 
       {step === "calc" ? (
         <div className={`grid ${onCancel ? "grid-cols-2" : "grid-cols-1"} gap-3 pt-1`}>
@@ -226,7 +371,7 @@ export function TrackLoanForm({ kind = "loan", productKey, startWith = "calc", o
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <NumField label="EMI on your statement" optional prefix="₹" value={f.emi_amount} onChange={set("emi_amount")}
-              error={errors.emi_amount} placeholder={b && !f.emi_amount ? String(calcEmi(f.principal, f.annual_rate, months)) : ""}
+              error={errors.emi_amount} placeholder={b && !f.emi_amount ? String(calcEmi(principal, f.annual_rate, months)) : ""}
               hint="Only if it differs from the calculated EMI" />
             <Field label="Account last 4" optional error={errors.account_last4}>
               {(p) => <input {...p} className={`${inputCls(errors.account_last4)} tabular uppercase`} value={f.account_last4}
@@ -368,12 +513,24 @@ function PaymentDialog({ loan, kind, onClose, onDone }) {
 
 function EditDialog({ loan, onClose, onDone }) {
   const { api } = useAuth();
+  const products = useLoanProducts();
+  const rule = ruleFor(products, loan.category, loan.product_key);
+  const stored = loan.details || {};
+  // Loans saved before per-type details existed keep their entered amount; their type's fields are optional here.
+  const legacy = Object.keys(stored).length === 0;
+  const isPriceField = (x) => x.key === "price" || x.key === "down_payment";
+  const fields = (rule?.fields || []).filter((x) => !(legacy && rule.funding === "down" && isPriceField(x)));
+  const derivedAmount = rule?.funding === "down" && !legacy;
   const canEditTerms = loan.payments.length === 0;
   const [f, setF] = useState({
     lender_name: loan.lender_name, nickname: loan.nickname || "", account_last4: loan.account_last4 || "",
-    principal: loan.principal, annual_rate: loan.annual_rate, tenure_months: String(loan.tenure_months),
+    // Education: the amount saved includes the moratorium interest; edit the amount disbursed.
+    principal: stored.disbursed || loan.principal, annual_rate: loan.annual_rate, tenure_months: String(loan.tenure_months),
     first_emi_date: loan.first_emi_date, emi_amount: loan.emi_is_custom ? loan.emi_amount : "",
+    details: Object.fromEntries(Object.entries(stored).filter(([k]) => fields.length === 0 || fields.some((x) => x.key === k))),
   });
+  const setDetail = (k) => (v) => { setF((x) => ({ ...x, details: { ...x.details, [k]: v } })); setErrors((e) => ({ ...e, [k]: "" })); };
+  const ev = evaluateProduct(rule, f.details, derivedAmount ? null : f.principal, f.annual_rate, Number(f.tenure_months) || 0);
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState("");
   const [busy, setBusy] = useState(false);
@@ -382,8 +539,12 @@ function EditDialog({ loan, onClose, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     const body = { lender_name: f.lender_name, nickname: f.nickname, account_last4: f.account_last4 };
-    if (canEditTerms) Object.assign(body, { principal: f.principal, annual_rate: f.annual_rate, tenure_months: f.tenure_months,
-      first_emi_date: f.first_emi_date, emi_amount: f.emi_amount || null });
+    if (canEditTerms) {
+      Object.assign(body, { principal: derivedAmount && ev.principal ? String(ev.principal) : f.principal, annual_rate: f.annual_rate,
+        tenure_months: f.tenure_months, first_emi_date: f.first_emi_date, emi_amount: f.emi_amount || null });
+      const details = detailsPayload(rule, f.details);
+      if (rule && fields.length && (!legacy || Object.keys(details).length)) body.details = details;
+    }
     setBusy(true); setBanner("");
     const r = await api(`/tracked-loans/${loan.id}`, { method: "PATCH", body });
     setBusy(false);
@@ -407,11 +568,18 @@ function EditDialog({ loan, onClose, onDone }) {
         {canEditTerms ? (
           <>
             <div className="grid sm:grid-cols-2 gap-4">
-              <NumField label="Loan amount" prefix="₹" value={f.principal} onChange={set("principal")} error={errors.principal} />
+              {fields.filter((x) => derivedAmount && isPriceField(x)).map((x) => (
+                <ProductField key={x.key} field={x} value={f.details[x.key]} onChange={setDetail(x.key)} error={errors[x.key]} />
+              ))}
+              {!derivedAmount && <NumField label={rule?.amount_label || "Loan amount"} prefix="₹" value={f.principal} onChange={set("principal")} error={errors.principal} />}
               <NumField label="Interest rate" suffix="% / yr" value={f.annual_rate} onChange={set("annual_rate")} error={errors.annual_rate} />
               <NumField label="Tenure (months)" value={f.tenure_months} onChange={set("tenure_months")} error={errors.tenure_months} />
               <Field label="First EMI date" error={errors.first_emi_date}>{(p) => <input {...p} type="date" className={inputCls(errors.first_emi_date)} value={f.first_emi_date} onChange={set("first_emi_date")} />}</Field>
+              {fields.filter((x) => !(derivedAmount && isPriceField(x))).map((x) => (
+                <ProductField key={x.key} field={x} value={f.details[x.key]} onChange={setDetail(x.key)} error={errors[x.key]} />
+              ))}
             </div>
+            <ProductChecks checks={ev.checks} />
             <NumField label="EMI on your statement" optional prefix="₹" value={f.emi_amount} onChange={set("emi_amount")} error={errors.emi_amount}
               hint="Leave empty to use the calculated EMI" />
           </>
@@ -641,12 +809,19 @@ export function TrackedLoanPage() {
         <Card className="p-5 sm:p-6 lg:sticky lg:top-24">
           <h2 className="text-lg font-bold text-fg mb-2">Loan details</h2>
           <Row k="Status" v={<Badge tone={STATUS[loan.status].tone}>{STATUS[loan.status].label}</Badge>} />
-          <Row k="Loan amount" v={fmtINR(loan.principal)} />
+          <Row k={loan.details?.disbursed ? "Amount to repay" : "Loan amount"} v={fmtINR(loan.principal)} />
           <Row k="Interest rate" v={`${Number(loan.annual_rate)}% per year`} />
           <Row k="Tenure" v={`${loan.tenure_months} months`} />
           <Row k="EMI" v={<>{fmtINR(loan.emi_amount)}{loan.emi_is_custom && <span className="block text-[11px] text-muted">as on your statement</span>}</>} strong />
           <Row k="First EMI" v={fmtDate(loan.first_emi_date)} />
           <Row k="Last EMI" v={fmtDate(loan.ends_on)} />
+          {loan.details_view?.length > 0 && (
+            <>
+              <div className="border-t border-line my-2" />
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted pt-1">{loan.product_name}</p>
+              {loan.details_view.map(([k, v]) => <Row key={k} k={k} v={v} />)}
+            </>
+          )}
           <div className="border-t border-line my-2" />
           <Row k="Outstanding principal" v={fmtINR(loan.outstanding_principal)} strong />
           <Row k="Principal repaid" v={fmtINR(loan.principal_paid)} />

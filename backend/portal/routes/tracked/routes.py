@@ -16,6 +16,7 @@ from the loan's terms and recorded payments — see portal/helpers/emi.py. No mo
 the customer pays the lender directly and records the payment here.
 """
 
+import json
 import re
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
@@ -27,6 +28,7 @@ from portal import db
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required
 from portal.helpers.emi import add_months, build_schedule, calc_emi, min_emi, summarize, today_ist
+from portal.helpers.loan_products import details_view, evaluate, limit_errors, products_payload, rule_for, RULE_FOR
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.validators import money
 from portal.models.base import iso
@@ -165,6 +167,33 @@ def _last4(body, errors, current=None):
     return v.upper() or None
 
 
+def _stored_details(loan):
+    try:
+        return json.loads(loan.details_json) if loan is not None and loan.details_json else {}
+    except ValueError:
+        return {}
+
+
+def _apply_product(category, product_key, raw_details, principal, rate, tenure, emi, custom, errors, check=('principal', 'tenure')):
+    """The loan type's own fields: validate them, derive the amount where the type works it out (price − down
+    payment, moratorium interest), apply the type's limits. Returns (principal, emi, details_json)."""
+    res = evaluate(category, product_key, raw_details, principal, rate, tenure)
+    errors.update(res['errors'])
+    if res['errors']:
+        return principal, emi, None
+    derived = res['principal']
+    if derived is not None and derived != principal:
+        principal = derived
+        if not custom:
+            emi = calc_emi(principal, rate, tenure)
+        elif emi < min_emi(principal, rate):
+            errors['emi_amount'] = f'An EMI of at least ₹{min_emi(principal, rate):,.2f} is needed to repay this loan.'
+    lim = limit_errors(category, product_key, principal, tenure)
+    errors.update({k: v for k, v in lim.items() if (k == 'principal' and 'principal' in check)
+                   or (k == 'tenure_months' and 'tenure' in check)})
+    return principal, emi, (json.dumps(res['details'], separators=(',', ':')) if res['details'] else None)
+
+
 # ── computation / serialisation ─────────────────────────────────────────────
 
 def _inputs(loan, extra_emi=(), extra_pre=()):
@@ -199,6 +228,9 @@ def serialize_loan(loan, s=None, schedule=False):
         'first_emi_date': _ds(loan.first_emi_date),
         'emi_amount': money(s['emi_amount']),
         'emi_is_custom': bool(loan.emi_is_custom),
+        'rule': RULE_FOR.get(loan.category, {}).get(loan.product_key, 'other'),
+        'details': _stored_details(loan),
+        'details_view': details_view(loan.category, loan.product_key, _stored_details(loan)),
         'status': s['status'],
         'closed_on': _ds(loan.closed_on),
         'instalments_total': s['instalments_total'],
@@ -288,6 +320,13 @@ def list_tracked(auth: Auth = Depends(auth_required)):
         return server_error(logger, 'tracked/list')
 
 
+@router.get('/products', summary='Loan and EMI types',
+            description="Each loan / EMI type's own fields, typical rates, amount and tenure limits, eligibility "
+                        'criteria and notes. The app builds each form from this.')
+def products(auth: Auth = Depends(auth_required)):
+    return ok({'products': products_payload(PRODUCTS)})
+
+
 @router.post('', summary='Track a loan', status_code=201,
              description='Start tracking a loan or EMI purchase. Body: category (LOAN | EMI), product_key, '
                          'lender_name, principal, annual_rate, tenure_months, first_emi_date (YYYY-MM-DD); '
@@ -319,6 +358,12 @@ def create_tracked(payload: Optional[TrackedLoanIn] = None, auth: Auth = Depends
             emis_paid = -1
         if not 0 <= emis_paid <= MAX_TENURE:
             errors['emis_paid'] = 'Enter how many EMIs you have already paid.'
+        details_json = None
+        if not errors and 'details' in body:
+            principal, emi, details_json = _apply_product(category, product_key, body.get('details'), principal, rate,
+                                                          tenure, emi, custom, errors)
+        elif not errors:                       # an app from before per-type forms: the type's limits still apply
+            errors.update(limit_errors(category, product_key, principal, tenure))
         if errors:
             return _invalid(errors)
 
@@ -340,7 +385,8 @@ def create_tracked(payload: Optional[TrackedLoanIn] = None, auth: Auth = Depends
 
         loan = TrackedLoans(user_id=user.user_id, category=category, product_key=product_key, lender_name=lender,
                             nickname=nickname, account_last4=last4, principal=principal, annual_rate=rate,
-                            tenure_months=tenure, first_emi_date=first, emi_amount=emi, emi_is_custom=custom)
+                            tenure_months=tenure, first_emi_date=first, emi_amount=emi, emi_is_custom=custom,
+                            details_json=details_json)
         db.session.add(loan)
         db.session.flush()
         today = today_ist()
@@ -404,19 +450,37 @@ def patch_tracked(loan_id: str, payload: Optional[TrackedLoanPatchIn] = None, au
         lender = _text(body, 'lender_name', errors, True, 'lender name', 80, loan.lender_name)
         nickname = _text(body, 'nickname', errors, False, 'nickname', 60, loan.nickname)
         last4 = _last4(body, errors, loan.account_last4)
-        term_keys = ('principal', 'annual_rate', 'tenure_months', 'first_emi_date', 'emi_amount')
+        term_keys = ('principal', 'annual_rate', 'tenure_months', 'first_emi_date', 'emi_amount', 'details')
         changing_terms = any(k in body for k in term_keys)
         if changing_terms and loan.payments:
             return fail('Loan terms can only be changed before any payment is recorded. Undo the payments first, '
                         'or remove this loan and add it again.', 409, code='HAS_PAYMENTS')
         if changing_terms:
-            principal, rate, tenure, first, emi, custom = _terms(body, errors, loan)
+            stored = _stored_details(loan)
+            terms_body = dict(body)
+            # Education: the stored amount already includes moratorium interest — start again from the amount disbursed.
+            if 'principal' not in body and rule_for(loan.category, loan.product_key)['funding'] == 'moratorium' \
+                    and stored.get('disbursed'):
+                terms_body['principal'] = stored['disbursed']
+            principal, rate, tenure, first, emi, custom = _terms(terms_body, errors, loan)
+            if not errors and ('details' in body or stored):
+                check = tuple(c for c, k in (('principal', 'principal'), ('tenure', 'tenure_months')) if k in body)
+                principal, emi, details_json = _apply_product(loan.category, loan.product_key,
+                                                              body['details'] if 'details' in body else stored,
+                                                              principal, rate, tenure, emi, custom, errors, check)
+            else:
+                details_json = loan.details_json
+                if not errors:
+                    lim = limit_errors(loan.category, loan.product_key, principal if 'principal' in body else None,
+                                       tenure if 'tenure_months' in body else None)
+                    errors.update(lim)
         if errors:
             return _invalid(errors)
         loan.lender_name, loan.nickname, loan.account_last4 = lender, nickname, last4
         if changing_terms:
             loan.principal, loan.annual_rate, loan.tenure_months = principal, rate, tenure
             loan.first_emi_date, loan.emi_amount, loan.emi_is_custom = first, emi, custom
+            loan.details_json = details_json
         db.session.commit()
         audit('TRACKED_LOAN_UPDATED', auth.user.user_id, 'TRACKED_LOAN', loan.public_id)
         return ok({'loan': serialize_loan(loan, schedule=True), 'message': 'Loan updated.'})

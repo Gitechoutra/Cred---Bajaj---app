@@ -161,12 +161,14 @@ class TrackedLoanIn(EmiCalculateIn):
     nickname: Any = _f('Optional label', 'Wedding loan')
     account_last4: Any = _f('Optional: last 4 characters of the loan account number', '4821')
     emis_paid: Any = _f('EMIs already paid before you started tracking', 0)
+    details: Any = _f("The loan type's own fields, e.g. {\"property_value\": \"5000000\"} — see GET /tracked-loans/products")
 
 
 class TrackedLoanPatchIn(EmiCalculateIn):
     lender_name: Any = _f('Bank / NBFC name')
     nickname: Any = _f('Optional label')
     account_last4: Any = _f('Last 4 characters of the loan account number')
+    details: Any = _f("The loan type's own fields (only while no payment is recorded)")
 
 
 class TrackedPaymentIn(RequestBody):

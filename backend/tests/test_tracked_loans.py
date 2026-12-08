@@ -297,3 +297,69 @@ def test_prepayment_after_early_emi_keeps_paid_instalment_intact():
     assert first['status'] == 'PAID' and first['prepayment'] == Decimal('0.00') and first['interest'] == Decimal('1000.00')
     assert s['rows'][1]['prepayment'] == Decimal('20000.00')
     assert s['outstanding_principal'] == Decimal('100000') - first['principal'] - 20000
+
+
+# ── per-loan-type rules ─────────────────────────────────────────────────────
+
+def test_products_endpoint_gives_each_type_its_own_rules(app, sent_otps):
+    c, token = register(app, sent_otps)
+    p = c.get(f'{URL}/products', headers=auth(token)).json()['response']['products']
+    home, bike, gold, personal = p['LOAN']['home'], p['LOAN']['two_wheeler'], p['LOAN']['gold'], p['LOAN']['personal']
+    assert home['funding'] == 'property' and [f['key'] for f in home['fields']] == ['property_value']
+    assert bike['funding'] == 'down' and {f['key'] for f in bike['fields']} == {'price', 'down_payment'}
+    assert gold['funding'] == 'gold' and gold['tenure'][1] == 48
+    assert home['default_rate'] != personal['default_rate'] and home['tenure'][1] == 360 and personal['tenure'][1] == 96
+    assert all(t['eligibility'] for k, t in p['LOAN'].items() if k != 'other')
+    assert p['EMI']['mobile']['rule'] == 'gadget'
+
+
+def test_two_wheeler_amount_is_price_minus_down_payment(app, sent_otps):
+    c, token = register(app, sent_otps)
+    loan = _create(c, token, product_key='two_wheeler', principal='100000', annual_rate='12', tenure_months=24,
+                   details={'price': '120000', 'down_payment': '20000'})
+    assert loan['principal'] == '100000.00' and loan['emi_amount'] == str(calc_emi(100000, 12, 24)) + '.00'
+    assert loan['details'] == {'price': '120000.00', 'down_payment': '20000.00', 'financed': '100000.00'}
+    assert ['Amount financed', '₹1,00,000'] in loan['details_view']
+    r = c.post(URL, json=_loan(product_key='two_wheeler', details={'price': '50000', 'down_payment': '60000'}),
+               headers=auth(token)).json()['response']
+    assert 'down_payment' in r['errors']
+
+
+def test_home_loan_needs_property_value_and_its_own_tenure(app, sent_otps):
+    c, token = register(app, sent_otps)
+    r = c.post(URL, json=_loan(product_key='home', principal='4000000', details={}), headers=auth(token)).json()['response']
+    assert r['code'] == 'VALIDATION_ERROR' and 'property_value' in r['errors']
+    r = c.post(URL, json=_loan(product_key='home', principal='4000000', tenure_months=480,
+                               details={'property_value': '5000000'}), headers=auth(token)).json()['response']
+    assert 'tenure_months' in r['errors']
+    loan = _create(c, token, product_key='home', principal='4000000', annual_rate='8.5', tenure_months=240,
+                   details={'property_value': '5000000'})
+    assert loan['details']['ltv_pct'] == '80.00' and loan['rule'] == 'home'
+    # A personal loan can't run 20 years
+    r = c.post(URL, json=_loan(tenure_months=240, details={}), headers=auth(token)).json()['response']
+    assert 'tenure_months' in r['errors']
+
+
+def test_education_loan_adds_moratorium_interest_when_capitalised(app, sent_otps):
+    c, token = register(app, sent_otps)
+    d = {'course_months': '24', 'grace_months': '12', 'moratorium_interest': 'capitalised'}
+    loan = _create(c, token, product_key='education', principal='1000000', annual_rate='10', tenure_months=120, details=d)
+    assert loan['principal'] == '1300000.00'                      # 10% simple interest for 36 months
+    assert loan['details']['disbursed'] == '1000000.00' and loan['details']['moratorium_interest_amount'] == '300000.00'
+    paid = _create(c, token, product_key='education', principal='1000000', annual_rate='10', tenure_months=120,
+                   details={**d, 'moratorium_interest': 'paid'}, lender_name='SBI')
+    assert paid['principal'] == '1000000.00'
+    # Editing the rate re-works the capitalised amount from the disbursed amount
+    r = c.patch(f"{URL}/{loan['id']}", json={'annual_rate': '12'}, headers=auth(token)).json()['response']
+    assert r['loan']['principal'] == '1360000.00', r
+
+
+def test_gold_and_securities_checks():
+    from portal.helpers.loan_products import evaluate
+    g = evaluate('LOAN', 'gold', {'gold_grams': '40', 'purity': '22', 'gold_rate': '7200'}, '220000', '10', 12)
+    assert g['details']['gold_value'] == '264000.00' and g['details']['max_loan'] == '224400.00'
+    assert g['checks'][0]['ok'] is True
+    s = evaluate('LOAN', 'las', {'portfolio_value': '1000000', 'security_type': 'equity'}, '600000', '10', 12)
+    assert s['details']['max_loan'] == '500000.00' and s['checks'][0]['ok'] is False
+    bad = evaluate('LOAN', 'gold', {'gold_grams': 'x', 'purity': '21'}, '1000', '10', 12)
+    assert set(bad['errors']) == {'gold_grams', 'purity', 'gold_rate'}

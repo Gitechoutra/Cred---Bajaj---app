@@ -56,6 +56,7 @@ class TrackedLoans(CrudMixin, Base):
     first_emi_date = sa.Column(sa.Date, nullable=False)
     emi_amount = sa.Column(sa.Numeric(14, 2), nullable=False)          # computed, or the lender's figure
     emi_is_custom = sa.Column(sa.Boolean, nullable=False, default=False)
+    details_json = sa.Column(sa.Text, nullable=True)                    # the loan type's own fields (JSON)
 
     status = sa.Column(sa.String(10), nullable=False, default=TrackedLoanStatus.ACTIVE, index=True)
     closed_on = sa.Column(sa.Date, nullable=True)
