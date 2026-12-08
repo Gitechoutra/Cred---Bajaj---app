@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   validateEmail, validateIdentifier, validateLoginOtp, validateMobile, validateMpin, validatePassword,
-  validatePaymentAmount,
 } from "./validation";
 
 describe("validation mirrors the server rules", () => {
@@ -39,9 +38,9 @@ describe("validation mirrors the server rules", () => {
     expect(validateLoginOtp("abcdef")).not.toBe("");
   });
 
-  it("loan identifier uses the provider's pattern", () => {
-    expect(validateIdentifier("ln 1234-5678", "LN\\d{8}", "Loan account number")).toBe("");
-    expect(validateIdentifier("LN1", "LN\\d{8}", "Loan account number")).not.toBe("");
+  it("identifier ignores spaces / dashes and uses the provider's pattern", () => {
+    expect(validateIdentifier("ab 1234-5678", "AB\\d{8}", "Reference number")).toBe("");
+    expect(validateIdentifier("AB1", "AB\\d{8}", "Reference number")).not.toBe("");
   });
 
   it("card identifier: last 4 digits only", () => {
@@ -49,10 +48,4 @@ describe("validation mirrors the server rules", () => {
     expect(validateIdentifier("4111111111111111", "\\d{4}", "Last 4 digits of your card")).not.toBe("");
   });
 
-  it("payment amount", () => {
-    expect(validatePaymentAmount("100", "500")).toBe("");
-    expect(validatePaymentAmount("600", "500")).not.toBe("");
-    expect(validatePaymentAmount("1.234", null)).not.toBe("");
-    expect(validatePaymentAmount("0.5", null)).not.toBe("");
-  });
 });

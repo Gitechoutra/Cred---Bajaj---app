@@ -101,15 +101,14 @@ def audit_logs(request: Request):
 
 
 @router.get('/payments/overview', summary='Payments overview',
-            description='EMI and bill payment totals (last 7 days and all time), payment issues and open tickets.')
+            description='Bill payment totals (last 7 days and all time), payment issues and open tickets.')
 def payments_overview():
     from datetime import timedelta
     from portal.helpers.support import bill_payment_stats, payment_issues, ticket_counts
     from portal.models.base import utcnow
     week = utcnow() - timedelta(days=7)
     issues = payment_issues()
-    return ok({'emi': {'last_7_days': payment_stats(since=week), 'all_time': payment_stats()},
-               'bills': {'last_7_days': bill_payment_stats(since=week), 'all_time': bill_payment_stats()},
+    return ok({'bills': {'last_7_days': bill_payment_stats(since=week), 'all_time': bill_payment_stats()},
                'issues': issues['counts'], 'tickets': ticket_counts()})
 
 

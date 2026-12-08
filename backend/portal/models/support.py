@@ -19,7 +19,7 @@ class TicketStatus:
 
 
 class TicketCategory:
-    CHOICES = ['PAYMENT', 'BILL', 'CARD', 'LOAN', 'ACCOUNT', 'OTHER']
+    CHOICES = ['PAYMENT', 'BILL', 'CARD', 'ACCOUNT', 'OTHER']
 
 
 class SupportTickets(CrudMixin, Base):

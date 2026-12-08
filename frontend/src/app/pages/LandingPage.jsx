@@ -27,9 +27,9 @@ const BANKS = [
 
 const FEATURES = [
   { icon: CreditCard, title: "Link your credit cards", text: "Pick your bank, enter the last 4 digits and confirm with an OTP to your registered mobile. We never ask for your full card number or CVV." },
-  { icon: Wallet, title: "Pay EMIs with your card", text: "Pay an EMI or part-payment with a linked credit card through Cashfree. Every payment is confirmed server-to-server before it shows as paid." },
-  { icon: CalendarClock, title: "Loans and EMIs in one view", text: "See what is due, when, and what you have already paid in the app — with figures shown only when your lender provides them." },
-  { icon: History, title: "Complete payment history", text: "Every payment with its status, receipt number and the card used. Filter by loan or status in a tap." },
+  { icon: Wallet, title: "Pay bills with your card", text: "Electricity, mobile, broadband, DTH, FASTag, rent and more, paid with your credit card through Cashfree. Every payment is confirmed server-to-server before it shows as paid." },
+  { icon: CalendarClock, title: "Never miss a due date", text: "Save your billers and card bills and get an email reminder before each one is due." },
+  { icon: History, title: "Complete payment history", text: "Every payment with its status, receipt number and the card used. Filter by type in a tap." },
   { icon: ScanLine, title: "Scan & pay any UPI QR", text: "Scan a UPI code and hand it straight to your UPI app. Your recent scans stay in one list." },
   { icon: BellRing, title: "Alerts that matter", text: "Optional emails when a payment succeeds or fails and when your account is signed in on a new device." },
 ];
@@ -38,7 +38,7 @@ const STEPS = [
   { icon: MailCheck, title: "Create your account", text: "Your name, mobile, email and a password. Verify your email once with a 6-digit code." },
   { icon: CreditCard, title: "Link a credit card", text: "Choose your bank, enter the last 4 digits and confirm with an OTP." },
   { icon: Fingerprint, title: "Secure the app", text: "Set a 4-digit MPIN and, if your device supports it, fingerprint or Face ID." },
-  { icon: Wallet, title: "Pay your EMIs", text: "Choose the amount, pay with your linked card and get a receipt instantly." },
+  { icon: Wallet, title: "Pay your bills", text: "Choose a biller, pay with your credit card and get a receipt instantly." },
 ];
 
 const SECURITY = [
@@ -52,13 +52,11 @@ const SECURITY = [
 
 const FAQS = [
   ["Is Kredo a bank or a lender?",
-    "No. Kredo helps you keep track of your loans and pay EMIs with the credit cards you already have. Your loan stays with your lender and your card with your bank."],
+    "No. Kredo helps you keep track of your card bills and pay your everyday bills with the credit cards you already have. Your card stays with your bank."],
   ["Do I have to share my card number?",
     "No. To link a card you only enter its last 4 digits and confirm an OTP sent to your registered mobile. When you pay, the card details are entered in Cashfree's secure checkout, never in Kredo."],
   ["Which banks are supported?",
     "Credit cards from 32 Indian banks and card issuers can be linked today, including SBI Card, HDFC Bank, ICICI Bank, Axis Bank, Kotak and American Express."],
-  ["Which lenders can I link?",
-    "Lender integrations are being added. Each lender must confirm that a loan belongs to you before it appears in the app, so a loan number alone is never enough."],
   ["Do I need a code every time I sign in?",
     "No. You verify your email once with a 6-digit code when you create your account. After that, you sign in with your email and password, and the app itself is protected by your MPIN."],
 ];
@@ -108,14 +106,14 @@ function HeroVisual() {
         <CardPreview last4="4321" network="VISA" name="Asha Rao" issuer="HDFC Bank" brand="#0F3D7A" className="mx-auto lg:ml-auto lg:mr-0 rotate-[-4deg]" />
         <div className="absolute -bottom-14 left-0 sm:-left-4 w-[78%] max-w-[300px] rounded-[var(--radius-card)] bg-surface border border-line shadow-[var(--shadow-pop)] p-4">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-muted">Personal Loan EMI</p>
+            <p className="text-xs font-semibold text-muted">Electricity bill</p>
             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-warning-soft text-warning-fg">Due in 4 days</span>
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-fg tabular">₹12,850</p>
+          <p className="mt-2 text-2xl font-extrabold text-fg tabular">₹1,450</p>
           <div className="mt-3 flex items-center gap-2 text-xs text-muted">
             <CreditCard className="w-3.5 h-3.5" aria-hidden /> HDFC card •••• 4321
           </div>
-          <div className="mt-3 h-9 rounded-xl bg-mint-600 text-on-primary text-sm font-semibold flex items-center justify-center">Pay EMI</div>
+          <div className="mt-3 h-9 rounded-xl bg-mint-600 text-on-primary text-sm font-semibold flex items-center justify-center">Pay bill</div>
         </div>
         <div className="absolute -top-6 right-2 sm:-right-2 rounded-2xl bg-surface border border-line shadow-[var(--shadow-card)] px-3.5 py-2.5 flex items-center gap-2.5">
           <span className="w-8 h-8 rounded-full bg-accent-soft flex items-center justify-center">
@@ -127,7 +125,7 @@ function HeroVisual() {
           </span>
         </div>
       </div>
-      <p className="sr-only">Illustration: a linked credit card and an upcoming EMI ready to pay.</p>
+      <p className="sr-only">Illustration: a linked credit card and an upcoming bill ready to pay.</p>
     </div>
   );
 }
@@ -148,7 +146,7 @@ function Faq({ q, a }) {
 
 /** The three sign-in flows: customers, Customer Support and Admin each have their own login. */
 const LOGINS = [
-  { to: "/welcome?mode=signin", icon: UserRound, title: "Customer login", text: "Pay EMIs and manage your cards" },
+  { to: "/welcome?mode=signin", icon: UserRound, title: "Customer login", text: "Pay bills and manage your cards" },
   { to: "/support/login", icon: Headset, title: "Customer Support login", text: "For the support team" },
   { to: "/admin/login", icon: ShieldCheck, title: "Admin login", text: "For administrators" },
 ];
@@ -244,10 +242,10 @@ export function LandingPage() {
                 <ShieldCheck className="w-3.5 h-3.5 text-accent" aria-hidden /> Bank-grade security, built in
               </span>
               <h1 className="mt-5 text-[40px] leading-[1.06] sm:text-[56px] font-extrabold tracking-tight text-fg">
-                Pay your EMIs with the <span className="text-accent">credit card</span> you already have.
+                Pay your bills with the <span className="text-accent">credit card</span> you already have.
               </h1>
               <p className="mt-5 text-base sm:text-lg leading-relaxed text-muted max-w-xl">
-                Kredo brings your credit cards and loan EMIs together. Link a card with a quick OTP, pay EMIs in a
+                Kredo brings your credit cards and bills together. Link a card with a quick OTP, pay bills in a
                 few taps and keep every receipt — all behind your MPIN or fingerprint.
               </p>
               <div className="mt-8 flex flex-col xs:flex-row gap-3">
@@ -281,8 +279,8 @@ export function LandingPage() {
 
         {/* ── Features ───────────────────────────────────────────────────── */}
         <section id="features" className="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28">
-          <SectionHeading eyebrow="Features" title="Everything for your cards and EMIs, in one secure app"
-            text="Designed around how you actually repay: link once, pay on time, keep proof of every payment." />
+          <SectionHeading eyebrow="Features" title="Everything for your cards and bills, in one secure app"
+            text="Designed around how you actually pay: link once, pay on time, keep proof of every payment." />
           <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {FEATURES.map((f) => (
               <article key={f.title} className="rounded-[var(--radius-card)] bg-surface border border-line p-6 shadow-[var(--shadow-card)] hover:border-line-strong transition-colors">
@@ -358,7 +356,7 @@ export function LandingPage() {
           <div className="relative overflow-hidden max-w-6xl mx-auto rounded-[28px] bg-ink-950 px-6 sm:px-12 py-14 sm:py-16 text-center">
             <div aria-hidden className="absolute inset-0 bg-[radial-gradient(50%_70%_at_50%_0%,rgb(0_245_184/0.25),transparent_70%)]" />
             <div className="relative">
-              <h2 className="text-[28px] sm:text-4xl font-extrabold tracking-tight text-white">Make your next EMI the easiest one yet.</h2>
+              <h2 className="text-[28px] sm:text-4xl font-extrabold tracking-tight text-white">Make your next bill the easiest one yet.</h2>
               <p className="mt-4 text-neutral-400 max-w-xl mx-auto">Create your account, verify your email once and link your first card in minutes.</p>
               <div className="mt-8 flex flex-col xs:flex-row gap-3 justify-center">
                 <CtaLink to="/welcome?mode=register">Get started — it's free <ArrowRight className="w-4 h-4" aria-hidden /></CtaLink>
@@ -374,7 +372,7 @@ export function LandingPage() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col md:flex-row gap-6 md:items-center md:justify-between">
           <div>
             <Logo size="sm" />
-            <p className="mt-3 text-sm text-muted max-w-sm">Link your credit cards, pay your loan EMIs and keep every receipt — securely.</p>
+            <p className="mt-3 text-sm text-muted max-w-sm">Link your credit cards, pay your bills and keep every receipt — securely.</p>
           </div>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             {NAV.map(([label, href]) => <a key={href} href={href} className="text-muted hover:text-fg">{label}</a>)}

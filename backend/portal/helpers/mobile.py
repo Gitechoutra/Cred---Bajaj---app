@@ -1,7 +1,7 @@
 """Mobile-number ownership.
 
 A number counts as the user's only after an SMS OTP to it succeeded (mobile verification, or
-the OTP sent when linking a card or loan). An UNVERIFIED number is not reserved: registering
+the OTP sent when linking a card). An UNVERIFIED number is not reserved: registering
 or verifying it elsewhere takes it over, so nobody can block the real owner by typing their
 number into a sign-up form."""
 

@@ -127,12 +127,6 @@ class BaseConfig:
     # would publish every endpoint (incl. Admin / Support). API_DOCS_ENABLED=true turns them on.
     API_DOCS_ENABLED = _bool('API_DOCS_ENABLED', os.getenv('APP_ENV', 'DEV').upper() != 'PROD')
 
-    # ── Loan data provider (lender integration) ───────────────────────────
-    # Empty = not configured (no lender is integrated yet). See portal/providers/loan_data/README.md.
-    LOAN_DATA_PROVIDER = os.getenv('LOAN_DATA_PROVIDER', '').strip().lower()
-    LOAN_LINK_TTL_MINUTES = int(os.getenv('LOAN_LINK_TTL_MINUTES', 10))
-    LOAN_LINK_MAX_ATTEMPTS = 5
-
     # ── Payments (Cashfree Payment Gateway) ───────────────────────────────
     # App ID / Secret key: Cashfree Merchant Dashboard → Payment Gateway → Developers → API Keys.
     # The secret also verifies webhook signatures. Sandbox and production keys are different.
@@ -140,18 +134,11 @@ class BaseConfig:
     CASHFREE_SECRET_KEY = os.getenv('CASHFREE_SECRET_KEY', '').strip()
     CASHFREE_ENV = (os.getenv('CASHFREE_ENV', 'sandbox').strip().lower() or 'sandbox')   # sandbox | production
     CASHFREE_API_VERSION = os.getenv('CASHFREE_API_VERSION', '2025-01-01').strip() or '2025-01-01'
-    # Where Cashfree sends the browser after checkout when it cannot stay in the pop-up (in-app browsers).
-    # Empty = {FRONTEND_URL}/dashboard/payment-return. The order id is appended as ?order_id=…
-    CASHFREE_RETURN_URL = os.getenv('CASHFREE_RETURN_URL', '').strip()
     # Server-to-server webhook URL sent with each order (must be public https in production), e.g.
     # https://api.yourdomain.com/v1/payments/webhook. Empty = use the URL set in the Cashfree dashboard.
     CASHFREE_NOTIFY_URL = os.getenv('CASHFREE_NOTIFY_URL', '').strip()
-    # Payment methods offered in Cashfree checkout: EMIs are paid with the user's linked credit card.
+    # Payment methods offered in Cashfree checkout: bills are paid with the user's credit card.
     CASHFREE_PAYMENT_METHODS = os.getenv('CASHFREE_PAYMENT_METHODS', 'cc').strip()
-    # Crediting the collected EMI to the lender needs a settlement partner (e.g. BBPS
-    # loan-repayment biller). Until one is configured, live-mode payments are refused.
-    LOAN_SETTLEMENT_PROVIDER = os.getenv('LOAN_SETTLEMENT_PROVIDER', '').strip().lower()
-    PAYMENT_CONVENIENCE_FEE_INR = os.getenv('PAYMENT_CONVENIENCE_FEE_INR', '0.00')
     # Bills & Payments: the BBPS / payout adapter that pays billers (providers/bill_pay). Empty = none,
     # so bill payment is unavailable (bills can still be saved and tracked).
     BILLPAY_PROVIDER = os.getenv('BILLPAY_PROVIDER', '').strip().lower()
@@ -160,8 +147,6 @@ class BaseConfig:
     # job runs `python manage.py send-reminders` instead.
     REMINDERS_ENABLED = os.getenv('REMINDERS_ENABLED', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
     REMINDER_HOUR_IST = int(os.getenv('REMINDER_HOUR_IST', 9))
-    MIN_EMI_PAYMENT_INR = os.getenv('MIN_EMI_PAYMENT_INR', '1.00')
-    MAX_EMI_PAYMENT_INR = os.getenv('MAX_EMI_PAYMENT_INR', '500000')
     # Bills → Other Bills → Pay / Transfer: credit card → the customer's own verified bank account.
     # Needs a provider contractually authorised for consumer card-funded transfers (providers/card_transfer).
     # Empty = none, so the feature is shown as unavailable and every transfer is refused (nothing charged).
@@ -193,13 +178,11 @@ class TestingConfig(BaseConfig):
     RATELIMIT_ENABLED = False
     SMS_PROVIDER = 'console'
     EMAIL_PROVIDER = 'console'
-    LOAN_DATA_PROVIDER = ''
     CASHFREE_APP_ID = 'TEST_APP_ID'
     CASHFREE_SECRET_KEY = 'test_cashfree_secret'
     CASHFREE_ENV = 'sandbox'
     CASHFREE_NOTIFY_URL = ''
     CASHFREE_RETURN_URL = ''
-    PAYMENT_CONVENIENCE_FEE_INR = '0.00'
     BILLPAY_PROVIDER = ''
     BILL_PAYMENT_FEE_INR = '0.00'
     CARD_TRANSFER_PROVIDER = ''

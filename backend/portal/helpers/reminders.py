@@ -2,9 +2,8 @@
 Due-date reminders by email.
 
 Every run (daily, see portal/scheduler.py, or `python manage.py send-reminders`) collects each
-customer's upcoming dues — credit-card bills, saved bills (incl. rent and subscriptions), tracked
-loans / EMIs and lender-linked loans — and sends ONE digest email listing the items that reached a
-reminder point today:
+customer's upcoming dues — credit-card bills and saved bills (incl. rent and subscriptions) — and
+sends ONE digest email listing the items that reached a reminder point today:
 
     D5       2–5 days before the due date
     D1       the day before
@@ -13,7 +12,7 @@ reminder point today:
 
 Each (item, due date, reminder point) is sent at most once: a reminder_logs row is claimed with a
 unique key before sending, so a second run, a second worker or a restart never duplicates it.
-Customers choose in Settings → Notifications (all reminders, or cards / bills / loans).
+Customers choose in Settings → Notifications (all reminders, or cards / bills).
 """
 
 import html
@@ -24,11 +23,10 @@ from sqlalchemy.exc import IntegrityError
 from portal import db
 from portal.helpers.card_bills import remaining
 from portal.helpers.email import email_configured, send_email
-from portal.helpers.emi import summarize, today_ist
+from portal.helpers.dates import today_ist
 from portal.helpers.validators import money
 from portal.models.card_bills import CardBills, CardBillStatus
 from portal.models.linked_cards import LinkedCardStatus
-from portal.models.loan_accounts import LoanAccounts, LoanLinkStatus
 from portal.models.reminders import ReminderLogs
 from portal.models.users import UserRole, Users, UserStatus
 from portal.settings import app_logger, config
@@ -63,9 +61,7 @@ def milestone(due: date, today: date):
 def due_items(user, today: date):
     """Everything with a due date for this user, filtered by their reminder preferences."""
     from portal.models.bill_pay import SavedBillers
-    from portal.models.tracked_loans import TrackedLoans, TrackedLoanStatus
     from portal.routes.bills.routes import CATEGORY_BY_CODE
-    from portal.routes.tracked.routes import PRODUCTS
     items = []
     if user.remind_cards:
         for b in CardBills.query.filter_by(user_id=user.user_id, status=CardBillStatus.OPEN):
@@ -82,23 +78,6 @@ def due_items(user, today: date):
             items.append({'type': 'BILLER', 'ref': s.public_id, 'due': s.next_due_date, 'kind': cat.get('name', 'Bill'),
                           'title': s.nickname or s.biller_name or cat.get('name', 'Bill'), 'amount': s.amount,
                           'note': s.account_label, 'path': f"/dashboard/bill-pay/{s.category_code.lower()}?saved={s.public_id}"})
-    if user.remind_loans:
-        for t in TrackedLoans.query.filter(TrackedLoans.user_id == user.user_id, TrackedLoans.status != TrackedLoanStatus.CLOSED):
-            emis = [p.paid_on for p in t.payments if p.kind == 'EMI']
-            pres = [(p.paid_on, p.amount) for p in t.payments if p.kind == 'PREPAYMENT']
-            sm = summarize(t.principal, t.annual_rate, t.emi_amount, t.first_emi_date, t.tenure_months, emis, pres, today=today)
-            if sm['next_due_date'] is None:
-                continue
-            items.append({'type': 'TRACKED_LOAN', 'ref': t.public_id, 'due': sm['next_due_date'], 'kind': 'Loan EMI',
-                          'title': t.nickname or PRODUCTS[t.category].get(t.product_key, 'Loan'),
-                          'amount': sm['next_due_amount'], 'note': t.lender_name, 'path': f'/dashboard/tracked/{t.public_id}'})
-        for l in LoanAccounts.query.filter(LoanAccounts.user_id == user.user_id, LoanAccounts.status == LoanLinkStatus.VERIFIED,
-                                           LoanAccounts.next_due_date.isnot(None)):
-            if (l.loan_status or '').upper() == 'CLOSED':
-                continue
-            items.append({'type': 'LOAN', 'ref': l.public_id, 'due': l.next_due_date, 'kind': 'Loan EMI',
-                          'title': f'{l.product_name or "Loan"} {l.masked_number}', 'amount': l.emi_amount,
-                          'note': l.provider.display_name if l.provider else None, 'path': f'/dashboard/emis/{l.public_id}'})
     return items
 
 

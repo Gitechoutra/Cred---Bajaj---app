@@ -1,12 +1,9 @@
 """
-One activity feed for History, Search and Home: EMI payments (Cashfree), bill payments, credit card →
-own bank transfers,
-payments recorded on tracked loans and UPI codes handed to a UPI app — newest first.
+One activity feed for History, Search and Home: bill payments, credit card → own bank transfers
+and UPI codes handed to a UPI app — newest first.
 
-    GET /activity?kind=EMI|BILL|TRANSFER|RECORDED|UPI&page=1&per_page=20
+    GET /activity?kind=BILL|TRANSFER|UPI&page=1&per_page=20
 """
-
-from datetime import datetime, time
 
 from fastapi import Depends, Request
 
@@ -15,31 +12,16 @@ from portal.helpers.bill_catalogue import CATEGORY_BY_CODE
 from portal.helpers.responses import ok, server_error
 from portal.helpers.validators import money
 from portal.models.base import iso
-from portal.models.bill_pay import BillPayments
+from portal.models.bill_pay import BillPayments, PaymentStatus
 from portal.models.card_transfers import CardTransfers
-from portal.models.loan_payments import LoanPayments, PaymentStatus
 from portal.models.qr_payments import QrPayments
-from portal.models.tracked_loans import TrackedLoanPayments, TrackedLoans
 from portal.routes.bills.routes import display_status
-from portal.routes.tracked.routes import PRODUCTS
 
 from . import logger, router
 
-KINDS = ('EMI', 'BILL', 'TRANSFER', 'RECORDED', 'UPI')
-EMI_STATUS = {'SUCCESS': ('Successful', 'success'), 'FAILED': ('Failed', 'danger'), 'PENDING': ('Pending', 'warning'),
-              'CREATED': ('Awaiting payment', 'neutral')}
+KINDS = ('BILL', 'TRANSFER', 'UPI')
 BILL_STATUS = {'PAID': ('Paid', 'success'), 'FAILED': ('Failed', 'danger'), 'PROCESSING': ('Processing', 'warning'),
                'AWAITING_PAYMENT': ('Awaiting payment', 'neutral')}
-
-
-def _emi(p):
-    loan = p.loan
-    label, tone = EMI_STATUS.get(p.status, ('Pending', 'warning'))
-    return {'id': f'emi:{p.public_id}', 'kind': 'EMI', 'at': p.created_at,
-            'title': f'{loan.product_name or "Loan"} {loan.masked_number}' if loan else 'Loan payment',
-            'subtitle': f'EMI payment · {p.receipt_number}', 'amount': money(p.total),
-            'status': p.status, 'status_label': label, 'tone': tone,
-            'href': f'/dashboard/loans/{loan.public_id}' if loan else None, 'ref': p.receipt_number}
 
 
 def _bill(p):
@@ -66,14 +48,6 @@ def _transfer(t):
             'href': f'/dashboard/bill-pay/transfers/{t.public_id}', 'ref': t.txn_ref}
 
 
-def _recorded(p, loan):
-    name = loan.nickname or PRODUCTS[loan.category].get(loan.product_key, 'Loan')
-    return {'id': f'rec:{p.public_id}', 'kind': 'RECORDED', 'at': datetime.combine(p.paid_on, time.min),
-            'title': name, 'subtitle': f"{'EMI' if p.kind == 'EMI' else 'Prepayment'} recorded · {loan.lender_name}",
-            'amount': money(p.amount), 'status': 'RECORDED', 'status_label': 'Paid to lender', 'tone': 'neutral',
-            'href': f'/dashboard/tracked/{loan.public_id}', 'ref': None}
-
-
 def _upi(q):
     return {'id': f'upi:{q.public_id}', 'kind': 'UPI', 'at': q.created_at, 'title': q.payee_name or q.payee_vpa,
             'subtitle': f'Scan & pay · {q.payee_vpa}', 'amount': money(q.amount), 'status': q.status,
@@ -81,7 +55,7 @@ def _upi(q):
 
 
 @router.get('', summary='Activity feed',
-            description='Every payment and transaction, newest first. Query: kind (EMI | BILL | RECORDED | UPI), '
+            description='Every payment and transaction, newest first. Query: kind (BILL | TRANSFER | UPI), '
                         'page, per_page (≤ 50).')
 def activity(request: Request, auth: Auth = Depends(auth_required)):
     try:
@@ -98,15 +72,10 @@ def activity(request: Request, auth: Auth = Depends(auth_required)):
         need = page * per_page                      # newest `need` of each source is enough to build this page
 
         sources = {
-            'EMI': (LoanPayments.query.filter(LoanPayments.user_id == uid, LoanPayments.status != PaymentStatus.CANCELLED),
-                    LoanPayments.created_at, lambda rows: [_emi(p) for p in rows]),
             'BILL': (BillPayments.query.filter(BillPayments.user_id == uid, BillPayments.status != PaymentStatus.CANCELLED),
                      BillPayments.created_at, lambda rows: [_bill(p) for p in rows]),
             'TRANSFER': (CardTransfers.query.filter(CardTransfers.user_id == uid, CardTransfers.status != 'CANCELLED'),
                          CardTransfers.created_at, lambda rows: [_transfer(t) for t in rows]),
-            'RECORDED': (TrackedLoanPayments.query.join(TrackedLoans).filter(TrackedLoanPayments.user_id == uid)
-                         .add_entity(TrackedLoans), TrackedLoanPayments.paid_on,
-                         lambda rows: [_recorded(p, loan) for p, loan in rows]),
             'UPI': (QrPayments.query.filter(QrPayments.user_id == uid), QrPayments.created_at,
                     lambda rows: [_upi(q) for q in rows]),
         }

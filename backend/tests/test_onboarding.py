@@ -43,7 +43,7 @@ def test_journey_order_enforced_by_server(app, sent_otps):
     r = c.post('/v1/security/mpin', json={'new_mpin': '4826', 'confirm_mpin': '4826'}, headers=auth(token))
     assert r.status_code == 403 and r.json()['response']['missing_steps'] == ['card']
     # Payments before registration is complete → refused.
-    r = c.post('/v1/payments/quote', json={'loan_id': 'x', 'amount': '10'}, headers=auth(token))
+    r = c.post('/v1/bills/payments/review', json={'category': 'ELECTRICITY', 'amount': '10'}, headers=auth(token))
     assert r.status_code == 403
     link_card(c, token, sent_otps)
     set_mpin(c, token)
@@ -53,9 +53,6 @@ def test_journey_order_enforced_by_server(app, sent_otps):
 
 
 def test_no_sandbox_left(app):
-    from portal.models.loan_providers import LoanProviders
-    assert LoanProviders.query.all() == []
     assert 'CARD_VAULT_PROVIDER' not in app.config
     import importlib.util
-    assert importlib.util.find_spec('portal.providers.loan_data.sandbox') is None
     assert importlib.util.find_spec('portal.providers.card_vault') is None

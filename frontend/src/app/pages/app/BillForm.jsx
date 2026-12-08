@@ -7,7 +7,6 @@ import { fmtDate, fmtINR } from "../../utils/format";
 import { newIdempotencyKey } from "../../utils/validation";
 import { preloadCashfree } from "../../utils/cashfree";
 import { cardBillerCode, detailsFrom, validateBillAmount, validateForm } from "../../utils/bills";
-import { loadAllLoans, loanName } from "../../utils/tracked";
 import { BankLogo } from "../../components/BankLogo";
 import { Badge, Banner, Button, Card, Field, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { useApp } from "./AppContext";
@@ -107,34 +106,6 @@ function LinkedCardPicker({ onPick, selected }) {
         ))}
       </div>
     </div>
-  );
-}
-
-/** Loan Repayment: the user's own loans first — linked loans pay through the existing EMI flow. */
-function MyLoans() {
-  const { api } = useAuth();
-  const { openPay } = useApp();
-  const [loans, setLoans] = useState(null);
-  useEffect(() => { loadAllLoans(api).then((r) => setLoans(r.ok ? r.loans.filter((l) => l.loan_status !== "CLOSED") : [])); }, [api]);
-  if (!loans?.length) return null;
-  return (
-    <Card className="p-4 sm:p-5 mb-5">
-      <h2 className="text-sm font-bold text-fg mb-1">Your loans</h2>
-      <ul className="divide-y divide-line">
-        {loans.map((l) => (
-          <li key={l.loan_id} className="flex flex-wrap items-center gap-3 py-3">
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-fg truncate">{loanName(l)} <span className="text-muted font-normal tabular">{l.masked_number}</span></span>
-              <span className="block text-xs text-muted">{l.provider_name} · EMI {fmtINR(l.emi_amount)} · due {fmtDate(l.next_due_date)}</span>
-            </span>
-            {l.tracked ? (
-              <Link to={l.href} className="text-sm font-semibold text-accent hover:underline underline-offset-4">Open loan</Link>
-            ) : <Button size="sm" onClick={() => openPay(l)}>{l.open_payment_id ? "Status" : "Pay EMI"}</Button>}
-          </li>
-        ))}
-      </ul>
-      <p className="text-xs text-muted mt-2">Or pay any lender's loan below with its loan account number.</p>
-    </Card>
   );
 }
 
@@ -339,7 +310,6 @@ export function BillCategoryPage() {
       {!cat.live && (
         <div className="mb-5"><Banner tone="warn" icon={AlertTriangle} title="Live payment unavailable">{cat.reason}</Banner></div>
       )}
-      {cat.code === "LOAN_REPAYMENT" && !editing && <MyLoans />}
 
       <div className={`grid grid-cols-1 gap-6 items-start ${compact ? "max-w-2xl" : "lg:grid-cols-[minmax(0,1fr)_360px]"}`}>
         <Card className="p-5 sm:p-6">

@@ -3,7 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
-from portal.helpers.emi import today_ist
+from portal.helpers.dates import today_ist
 from portal.helpers.validators import money
 from portal.models.base import iso, utcnow
 from portal.models.card_bills import CardBills, CardBillStatus

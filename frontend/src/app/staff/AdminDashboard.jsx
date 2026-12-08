@@ -48,17 +48,16 @@ function Overview({ onOpen }) {
   );
 }
 
-/** EMI and bill payment totals, issues and the ticket queue at a glance. */
+/** Bill payment totals, issues and the ticket queue at a glance. */
 function PaymentsOverview() {
   const { loading, data, error } = useStaffQuery("/admin/payments/overview");
   if (error) return <Banner tone="error">{error}</Banner>;
   if (loading && !data) return <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>;
-  const e = data.emi.last_7_days, b = data.bills.last_7_days;
+  const b = data.bills.last_7_days;
   return (
     <div className="space-y-4">
       <h2 className="text-sm font-bold text-muted uppercase tracking-wider">Last 7 days</h2>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat label="EMI payments" value={e.success.count} hint={`${fmtINR(e.success.total)} collected · ${e.failed.count} failed`} />
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         <Stat label="Bills paid" value={b.paid.count} hint={`${fmtINR(b.paid.total)} · ${b.failed.count} failed`} />
         <Stat label="Stuck payments" value={data.issues.stuck} tone={data.issues.stuck ? "warning" : undefined} hint="In progress over 30 minutes" />
         <Stat label="Tickets needing a reply" value={data.tickets.needs_reply} tone={data.tickets.needs_reply ? "danger" : undefined}

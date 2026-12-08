@@ -3,7 +3,7 @@ import { Navigate, Outlet } from "react-router";
 import { ChevronLeft, ChevronRight, Headset, LogOut, Search, ShieldCheck } from "lucide-react";
 import { Logo, LogoMark } from "../components/Logo";
 import { Badge, Banner, Button, Card, EmptyState, ModalShell, Skeleton } from "../components/ui";
-import { fmtDateTime, fmtINR, PAYMENT_STATUS } from "../utils/format";
+import { fmtDateTime } from "../utils/format";
 import { useStaff } from "./StaffAuth";
 import { StaffPaymentRow, TICKET_STATUS } from "./StaffDesk";
 
@@ -70,11 +70,6 @@ export function StatusBadge({ user }) {
   if (!user.email_verified) return <Badge tone="warning">Email not verified</Badge>;
   if (!user.onboarded) return <Badge tone="neutral">Setting up</Badge>;
   return <Badge tone="success">Active</Badge>;
-}
-
-export function PaymentBadge({ status }) {
-  const s = PAYMENT_STATUS[status] || { label: status, tone: "neutral" };
-  return <Badge tone={s.tone}>{s.label}</Badge>;
 }
 
 /** Searchable, paged customer list. */
@@ -177,7 +172,6 @@ export function CustomerDialog({ userId, onClose, actions }) {
             <Row k="Joined" v={fmtDateTime(u.created_on)} />
             <Row k="Last sign-in" v={u.last_login ? fmtDateTime(u.last_login) : "Never"} />
             <Row k="Signed-in devices" v={u.active_sessions} />
-            <Row k="Linked loans" v={u.loans_linked} />
           </div>
           <div>
             <h3 className="text-sm font-bold text-fg mb-2">Linked cards ({u.cards.length})</h3>
@@ -193,27 +187,10 @@ export function CustomerDialog({ userId, onClose, actions }) {
             )}
           </div>
           <div>
-            <h3 className="text-sm font-bold text-fg mb-2">Recent payments</h3>
-            {u.recent_payments.length === 0 ? <p className="text-sm text-muted">No payments yet.</p> : (
-              <ul className="space-y-2">
-                {u.recent_payments.map((p) => (
-                  <li key={p.payment_id} className="rounded-xl border border-line px-3.5 py-2.5 text-sm flex items-center justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block font-semibold text-fg tabular">{fmtINR(p.total)}</span>
-                      <span className="block text-xs text-muted truncate">{p.loan_label} · {fmtDateTime(p.created_at)} · {p.receipt_number}</span>
-                      {p.failure_reason && <span className="block text-xs text-danger-fg">{p.failure_reason}</span>}
-                    </span>
-                    <PaymentBadge status={p.status} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div>
             <h3 className="text-sm font-bold text-fg mb-2">Recent bill payments</h3>
             {u.recent_bill_payments.length === 0 ? <p className="text-sm text-muted">No bill payments yet.</p> : (
               <ul className="rounded-xl border border-line overflow-hidden">
-                {u.recent_bill_payments.map((p) => <StaffPaymentRow key={p.payment_id} p={{ ...p, kind: "BILL" }} />)}
+                {u.recent_bill_payments.map((p) => <StaffPaymentRow key={p.payment_id} p={p} />)}
               </ul>
             )}
           </div>

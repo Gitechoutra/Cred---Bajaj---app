@@ -4,7 +4,6 @@ Sent only to a verified email address; failures are logged and never break the r
 from portal.settings import app_logger, config
 
 from portal.helpers.email import send_email
-from portal.helpers.validators import money
 
 
 def _deliver(user, subject, body):
@@ -15,21 +14,6 @@ def _deliver(user, subject, body):
     except Exception:
         app_logger.warning('[notify] email alert failed')
         return False
-
-
-def payment_status_alert(txn):
-    """Called when a payment reaches SUCCESS or FAILED."""
-    user = txn.loan.user if txn.loan else None
-    if not user or not user.payment_alerts:
-        return False
-    label = f'{txn.loan.product_name or "loan"} {txn.loan.masked_number}'
-    if txn.status == 'SUCCESS':
-        return _deliver(user, 'Payment successful',
-                        f'Your payment of INR {money(txn.total)} towards {label} was confirmed. '
-                        f'Reference: {txn.receipt_number}.')
-    return _deliver(user, 'Payment failed',
-                    f'Your payment of INR {money(txn.total)} towards {label} did not go through. '
-                    f'{txn.failure_reason or ""} Reference: {txn.receipt_number}.')
 
 
 def login_alert(user, user_agent):

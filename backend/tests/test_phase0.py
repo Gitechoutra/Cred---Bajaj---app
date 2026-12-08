@@ -3,7 +3,7 @@ from fetched due dates and masked UPI IDs."""
 
 from datetime import date
 
-from portal.helpers.emi import add_months, today_ist
+from portal.helpers.dates import add_months
 from tests.conftest import auth, link_card, register, sign_up
 from tests.test_bills import ELEC, _fetch, _ok, _session, _verify, cashfree, provider  # noqa: F401  (fixtures)
 
@@ -104,23 +104,17 @@ def test_activity_feed_merges_every_kind(app, sent_otps, cashfree, provider):  #
     s = _ok(_session(c, token, ELEC, amount='1450.00', bill_token=f['bill_token']), 201)
     cashfree.pay(s['checkout']['order_id'])
     _ok(_verify(c, token, s['checkout']['order_id']))
-    # a payment recorded on a tracked loan
-    loan = _ok(c.post('/v1/tracked-loans', json={'category': 'LOAN', 'product_key': 'personal', 'lender_name': 'HDFC Bank',
-                                                 'principal': '100000', 'annual_rate': '12', 'tenure_months': 12,
-                                                 'first_emi_date': add_months(today_ist(), 1).isoformat()},
-                      headers=auth(token)), 201)['loan']
-    c.post(f"/v1/tracked-loans/{loan['id']}/payments", json={'kind': 'EMI'}, headers=auth(token))
     # a UPI hand-off
     c.post('/v1/scan/payments', json={'payee_vpa': 'shop@okaxis', 'payee_name': 'Corner Shop', 'amount': '120'}, headers=auth(token))
 
     feed = _ok(c.get('/v1/activity', headers=auth(token)))
     kinds = {i['kind'] for i in feed['items']}
-    assert kinds == {'BILL', 'RECORDED', 'UPI'} and feed['total'] == 3
+    assert kinds == {'BILL', 'UPI'} and feed['total'] == 2
     bill = next(i for i in feed['items'] if i['kind'] == 'BILL')
     assert bill['status_label'] == 'Paid' and bill['href'].startswith('/dashboard/bill-pay/payments/')
-    only = _ok(c.get('/v1/activity?kind=RECORDED', headers=auth(token)))['items']
-    assert [i['kind'] for i in only] == ['RECORDED'] and only[0]['amount'] == '8885.00'
-    page2 = _ok(c.get('/v1/activity?per_page=2&page=2', headers=auth(token)))
+    only = _ok(c.get('/v1/activity?kind=UPI', headers=auth(token)))['items']
+    assert [i['kind'] for i in only] == ['UPI'] and only[0]['amount'] == '120.00'
+    page2 = _ok(c.get('/v1/activity?per_page=1&page=2', headers=auth(token)))
     assert len(page2['items']) == 1 and page2['pages'] == 2
 
 

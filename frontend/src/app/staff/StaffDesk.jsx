@@ -13,16 +13,15 @@ export const TICKET_STATUS = {
   RESOLVED: { label: "Resolved", tone: "success" },
   CLOSED: { label: "Closed", tone: "neutral" },
 };
-const CATEGORY = { PAYMENT: "Payment", BILL: "Bills", CARD: "Cards", LOAN: "Loans", ACCOUNT: "Account", OTHER: "Other" };
+const CATEGORY = { PAYMENT: "Payment", BILL: "Bills", CARD: "Cards", ACCOUNT: "Account", OTHER: "Other" };
 const BILL_STATE = { PAID: ["Paid", "success"], PROCESSING: ["Processing", "warning"], AWAITING_PAYMENT: ["Awaiting payment", "neutral"],
   FAILED: ["Failed", "danger"], CANCELLED: ["Cancelled", "neutral"] };
-const EMI_STATE = { SUCCESS: ["Successful", "success"], FAILED: ["Failed", "danger"], PENDING: ["Pending", "warning"], CREATED: ["Awaiting payment", "neutral"] };
 
-/** A payment row for staff: EMI (kind EMI) or bill payment (kind BILL). */
+/** A bill payment row for staff. */
 export function StaffPaymentRow({ p, onOpenCustomer }) {
-  const [label, tone] = p.kind === "BILL" ? BILL_STATE[p.state] || [p.state, "neutral"] : EMI_STATE[p.status] || [p.status, "neutral"];
-  const what = p.kind === "BILL" ? `${p.category_name} · ${p.biller_name} ${p.account_label}` : `EMI · ${p.loan_label}`;
-  const reason = p.kind === "BILL" ? (p.failure_reason || p.fulfilment_message) : p.failure_reason;
+  const [label, tone] = BILL_STATE[p.state] || [p.state, "neutral"];
+  const what = `${p.category_name} · ${p.biller_name} ${p.account_label}`;
+  const reason = p.failure_reason || p.fulfilment_message;
   return (
     <li className="px-5 py-3.5 border-b border-line last:border-0 flex flex-wrap items-center justify-between gap-3 text-sm">
       <span className="min-w-0 flex-1">
@@ -34,7 +33,7 @@ export function StaffPaymentRow({ p, onOpenCustomer }) {
             : p.customer.email}</>}
         </span>
         {reason && <span className="block text-xs text-danger-fg">{reason}</span>}
-        {p.kind === "BILL" && p.refund_status && p.refund_status !== "NONE" && (
+        {p.refund_status && p.refund_status !== "NONE" && (
           <span className={`block text-xs ${p.refund_status === "FAILED" ? "text-danger-fg font-semibold" : "text-muted"}`}>
             Refund {p.refund_status === "FAILED" ? "could not be created — refund manually in Cashfree" : `requested${p.refund_ref ? ` · ${p.refund_ref}` : ""}`}
           </span>

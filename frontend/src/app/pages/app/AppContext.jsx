@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-/** Shared by every dashboard section: payment-provider config, the Pay Now dialog,
- *  and a version counter that bumps after a payment so sections reload their data. */
-export const AppCtx = createContext({ payCfg: null, openPay: () => {}, version: 0, lendersAvailable: false });
+/** Shared by every dashboard section: a version counter that bumps after a payment or a change,
+ *  so sections reload their data. */
+export const AppCtx = createContext({ version: 0, reload: () => {} });
 export const useApp = () => useContext(AppCtx);

@@ -2,7 +2,7 @@
 
 Register (name, mobile, email, password) → sign in with email + password → 6-digit code emailed to the
 registered address → choose bank → last 4 digits → OTP → credit card linked → MPIN (+ optional biometrics)
-→ registration complete → dashboard → pay linked loans with the linked card.
+→ registration complete → dashboard → pay bills with a credit card.
 
 - **backend/**: FastAPI + SQLAlchemy 2.0 + Alembic + MySQL (`Money`). Routers live in `portal/routes/*`, auth and
   rate limits are FastAPI dependencies (`portal/helpers/auth.py`, `portal/ratelimit.py`).
@@ -73,7 +73,7 @@ cd ../frontend && npm ci && npm run dev
 ```
 
 Useful extras: `python manage.py set-password --email you@example.com` (set a customer password),
-`python manage.py seed-demo` (DEV only: demo cards / loans / payments). Database rules — **never run
+`python manage.py seed-demo` (DEV only: demo cards). Database rules — **never run
 `alembic init` or create an "initial migration"** — are in [backend/migrations/README.md](backend/migrations/README.md).
 
 Tests: `cd backend && venv\Scripts\python -m pytest` · `cd frontend && npm test` · `npm run build`
@@ -135,7 +135,7 @@ verification) is stored. The MPIN and biometrics are the app lock when the app i
   `/password/reset { reset_id, otp, password, confirm_password }`. Codes: 10 minutes, single use, 5 wrong tries,
   60 s between resends, 5 per account per hour. A reset signs the account out everywhere and emails a notice.
 * **Delete account** (Settings → Account → Delete my account, `POST /v1/authentication/account/delete
-  { password, confirm: "DELETE" }`): erases name, email, mobile, password, MPIN, biometrics, cards, loan links and
+  { password, confirm: "DELETE" }`): erases name, email, mobile, password, MPIN, biometrics, cards, saved billers and
   scan history; payment records are kept (without contact details) as the law requires. Refused while a payment
   is in progress. Public instructions (for Google Play): `/delete-account`.
 * **Legal pages**: `/privacy`, `/terms`, `/refunds`, `/contact`, `/delete-account`. Fill in the business details in
@@ -173,41 +173,27 @@ verification) is stored. The MPIN and biometrics are the app lock when the app i
 Gmail: `smtp.gmail.com`, port 587 (STARTTLS) and an app password. The app refuses to start with `APP_ENV=PROD`
 while either provider is `console`.
 
-## Loans (master data)
+## Payments (Cashfree)
 
-Lenders live in the `loan_providers` table (`GET /v1/loans/providers`), seeded from
-`backend/portal/seeders/seed_loan_providers.py`. **No lender is listed at the moment**, so the Loans and EMIs
-pages show their empty states and linking a loan is not offered. Linking a loan is optional and not part of
-registration. A lender added there declares its `required_identifiers` (e.g. loan account number + customer ID)
-and a `verification_method`: `MOBILE_OTP` (the app sends its own OTP to the user's verified mobile; the lender
-shares no figures, so balance, EMI and due date show "—") or `LENDER_API` with an adapter. Identifiers are
-stored encrypted.
+Bills & Payments are paid with a credit card through **Cashfree Payment Gateway** (sandbox or production).
 
-## EMI payments (Cashfree)
-
-"Make a payment" pays an EMI or part-payment with the linked credit card the user picks, through
-**Cashfree Payment Gateway** (sandbox or production).
-
-1. `POST /v1/payments/quote` → fee and total. `POST /v1/payments/session` creates a Cashfree order (our order id =
-   the receipt number, e.g. `LE2612021530…`) and returns its `payment_session_id`.
+1. `POST /v1/bills/payments/review` → fee and total. `POST /v1/bills/payments/session` creates a Cashfree order
+   (our order id = the receipt number) and returns its `payment_session_id`.
 2. The browser opens Cashfree's secure pop-up with the JS SDK (`https://sdk.cashfree.com/js/v3/cashfree.js`,
    `checkout({ paymentSessionId, redirectTarget: "_modal" })`). Card details are entered there, never in Kredo.
-3. When the pop-up closes, `POST /v1/payments/verify { order_id }` makes the **server** fetch the order's payments
-   from Cashfree and only then updates the status. Closing without paying cancels (`/payments/{id}/cancel`) unless
-   Cashfree saw a real attempt. If checkout has to leave the page (some in-app browsers), Cashfree returns the
-   user to `/dashboard/payment-return?order_id=…`, which does the same server-side check.
+3. When the pop-up closes, `POST /v1/bills/payments/verify { order_id }` makes the **server** fetch the order's
+   payments from Cashfree and only then updates the status. If checkout has to leave the page (some in-app
+   browsers), Cashfree returns the user to `/dashboard/bill-pay/return?order_id=…`, which does the same check.
 4. `POST /v1/payments/webhook` receives Cashfree's signed webhooks (`x-webhook-signature` =
    Base64(HMAC-SHA256(`x-webhook-timestamp` + raw body, secret key))); unsigned or mis-signed calls get 401.
 
 Safeguards: the order id, amount and currency of every Cashfree payment are checked against our record; one
-idempotency key per payment (sent to Cashfree as `x-idempotency-key`); one unresolved payment per loan; the
-Cashfree secret never reaches the browser. Production mode is refused until `LOAN_SETTLEMENT_PROVIDER` is set,
-because collected EMIs must be remitted to the lender.
+idempotency key per payment (sent to Cashfree as `x-idempotency-key`); the Cashfree secret never reaches the browser.
 
 Configuration (`backend/.env`): `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV` (`sandbox` |
-`production`), optional `CASHFREE_NOTIFY_URL` (public https webhook URL), `CASHFREE_RETURN_URL`,
-`CASHFREE_PAYMENT_METHODS` (default `cc` = credit cards), `CASHFREE_API_VERSION` (default `2025-01-01`). Until the
-keys are set, the dashboard says payments are not available.
+`production`), optional `CASHFREE_NOTIFY_URL` (public https webhook URL), `CASHFREE_PAYMENT_METHODS` (default
+`cc` = credit cards), `CASHFREE_API_VERSION` (default `2025-01-01`). Paying billers also needs `BILLPAY_PROVIDER`
+(see `backend/portal/providers/bill_pay/README.md`).
 
 ## Docker
 
@@ -225,15 +211,15 @@ For a real domain set `PUBLIC_URL` / `PUBLIC_HOST` in `.env`, terminate HTTPS in
 
 ## Dashboard (`/dashboard`)
 
-A fixed top bar (and a fixed bottom tab bar on phones) with six sections; the active one is highlighted.
+A fixed top bar and a floating bottom bar (Home, Search, Scanner, History, Settings); the active tab is highlighted.
 
 | Section | Route | What it does |
 |---|---|---|
-| Home | `/dashboard` | Summary (total outstanding, upcoming EMI, next due date), a card per loan with loan amount, outstanding, EMI, due date, repayment progress and **Pay now**, upcoming payments, quick actions, recent activity |
-| Cards | `/dashboard/cards` | Linked credit cards: link, make primary, remove |
+| Home | `/dashboard` | Money transfer (linked cards with their outstanding, transfer to self), Bills & Payments and recent activity |
+| Search | `/dashboard/search` | Actions, cards, bill payments and scanned payees |
+| Cards | `/dashboard/cards` | Linked credit cards: link, make primary, card bills, remove |
 | Scanner | `/dashboard/scanner` | Scan a UPI QR (camera or image) and open it in the phone's UPI app; hand-offs are recorded (`/v1/scan/payments`) |
-| Bills | `/dashboard/bills` | Pending (overdue / being confirmed), upcoming and paid EMIs |
-| History | `/dashboard/history` | All EMI payments with status filters and receipts, plus scan-and-pay history |
+| Bills & Payments | `/dashboard/bill-pay` | Every bill category in one grid; saved billers and payees |
+| History | `/dashboard/history` | All activity, bill payments, transfers and scan-and-pay history |
 | Settings | `/dashboard/settings` | Profile, MPIN, biometrics, signed-in devices, email alert preferences, theme, sign out |
 
-Figures the lender doesn't share (loans verified via OTP) show "—" and "Not shared" — nothing is estimated.

@@ -33,7 +33,7 @@ from portal import db
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
 from portal.helpers.bill_forms import parse_amount
-from portal.helpers.emi import today_ist
+from portal.helpers.dates import today_ist
 from portal.helpers.encryption import blind_index, decrypt, encrypt
 from portal.helpers.onboarding import STEPS
 from portal.helpers.responses import fail, ok, server_error

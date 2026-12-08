@@ -68,7 +68,7 @@ export function PrivacyPage() {
           <li><strong>Account details:</strong> your name, mobile number and email address.</li>
           <li><strong>Security data:</strong> your password and 4-digit MPIN, stored only as salted one-way hashes (we cannot read them); if you enable fingerprint or face unlock, a public key from your device — your biometric data never leaves your device.</li>
           <li><strong>Linked cards:</strong> the bank and the last 4 digits of each credit card you link. We never ask for or store your full card number, CVV or expiry date.</li>
-          <li><strong>Loans:</strong> loan account numbers and customer IDs you link, stored encrypted, and the loan figures your lender shares with us.</li>
+          <li><strong>Bills:</strong> the billers you pay or save and the account details each biller needs (for example a consumer or mobile number), stored encrypted.</li>
           <li><strong>Payments:</strong> amount, fee, status, receipt number, the card used (last 4 digits) and the payment reference from our payment gateway.</li>
           <li><strong>Scan & pay history:</strong> UPI IDs and amounts from QR codes you scan in the app.</li>
           <li><strong>Device and security logs:</strong> IP address, browser/device type, sign-in times and a record of security-relevant actions (for example sign-ins and payments).</li>
@@ -77,7 +77,7 @@ export function PrivacyPage() {
       <Section title="2. Why we use it">
         <ul>
           <li>To create and secure your account, verify your email and mobile number, and keep you signed in.</li>
-          <li>To link your cards and loans and to process the payments you ask us to make.</li>
+          <li>To link your cards and to process the payments you ask us to make.</li>
           <li>To send you codes, payment receipts and the alerts you choose in Settings.</li>
           <li>To prevent fraud and misuse, and to meet our legal, tax and regulatory obligations.</li>
         </ul>
@@ -86,13 +86,13 @@ export function PrivacyPage() {
       <Section title="3. Who we share it with">
         <ul>
           <li><strong>Cashfree Payments</strong>, our payment gateway, to process your card payments. Card details are entered on Cashfree's secure page, not in {C.brand}.</li>
-          <li><strong>Your lender</strong>, to confirm that a loan belongs to you and to credit your payments.</li>
+          <li><strong>Our bill-payment partner</strong>, to fetch your bill and pay the biller you choose.</li>
           <li><strong>Service providers</strong> that send our emails and SMS and host our servers, only for those purposes and under confidentiality obligations.</li>
           <li><strong>Authorities</strong>, when the law requires it.</li>
         </ul>
       </Section>
       <Section title="4. How we protect it">
-        <p>All traffic is encrypted with HTTPS. Passwords and MPINs are hashed, loan numbers are encrypted, sessions expire and the app locks itself when idle. Access to customer data by our staff is limited by role and recorded.</p>
+        <p>All traffic is encrypted with HTTPS. Passwords and MPINs are hashed, bill account details are encrypted, sessions expire and the app locks itself when idle. Access to customer data by our staff is limited by role and recorded.</p>
       </Section>
       <Section title="5. How long we keep it">
         <p>We keep your account data while your account is open. When you delete your account we erase your name, email, mobile number, password, MPIN, biometric keys, linked cards and scan history. Records of payments are kept, without your contact details, for as long as the law requires (for example under tax and anti-money-laundering rules), and security logs for a limited period.</p>
@@ -122,7 +122,7 @@ export function TermsPage() {
     <LegalLayout title="Terms of Service"
       intro={`These terms govern your use of ${C.brand}, provided by ${legalName()}. By creating an account you agree to them.`}>
       <Section title="1. The service">
-        <p>{C.brand} lets you link your credit cards and loans, see what you owe, and pay loan EMIs with a linked credit card. {C.brand} is not a bank or a lender: your loan remains with your lender and your card with your bank. Card payments are processed by Cashfree Payments.</p>
+        <p>{C.brand} lets you link your credit cards, see what you owe on them, and pay your bills with a credit card. {C.brand} is not a bank: your card remains with your bank. Card payments are processed by Cashfree Payments.</p>
       </Section>
       <Section title="2. Eligibility and your account">
         <ul>
@@ -134,16 +134,16 @@ export function TermsPage() {
       <Section title="3. Payments">
         <ul>
           <li>The amount, any convenience fee and the total are shown before you pay. A payment is complete only once our payment gateway confirms it.</li>
-          <li>Your lender is credited after the payment is confirmed; the time this takes depends on the lender. Until your lender updates its records, the app shows payments made here separately.</li>
+          <li>The biller is paid after the payment is confirmed; the time it takes to show in the biller's records depends on the biller.</li>
           <li>Your card issuer's terms, interest and charges apply to card payments.</li>
           <li>Refunds and cancellations are covered by our <Link to="/refunds">Refunds & Cancellations policy</Link>.</li>
         </ul>
       </Section>
       <Section title="4. Acceptable use">
-        <p>Do not misuse the service: no fraud, no payments for loans that are not yours, no attempts to break, overload or reverse-engineer the service, and no use that breaks the law. We may suspend accounts that do.</p>
+        <p>Do not misuse the service: no fraud, no payments for accounts that are not yours to pay, no attempts to break, overload or reverse-engineer the service, and no use that breaks the law. We may suspend accounts that do.</p>
       </Section>
       <Section title="5. Availability and liability">
-        <p>We work to keep {C.brand} available and accurate but cannot guarantee uninterrupted service or the accuracy of figures supplied by lenders. To the extent the law allows, we are not liable for indirect losses, and our total liability for a payment is limited to the amount of that payment.</p>
+        <p>We work to keep {C.brand} available and accurate but cannot guarantee uninterrupted service or the accuracy of figures supplied by billers. To the extent the law allows, we are not liable for indirect losses, and our total liability for a payment is limited to the amount of that payment.</p>
       </Section>
       <Section title="6. Closing your account">
         <p>You can delete your account at any time (Settings → Account → Delete my account). We may suspend or close accounts that breach these terms, with notice where the law requires.</p>
@@ -161,7 +161,7 @@ export function TermsPage() {
 export function RefundsPage() {
   return (
     <LegalLayout title="Refunds & Cancellations"
-      intro={`How cancellations and refunds work for EMI and loan payments made through ${C.brand}.`}>
+      intro={`How cancellations and refunds work for bill payments made through ${C.brand}.`}>
       <Section title="1. Cancelling a payment">
         <p>You can cancel a payment any time before you complete it — simply close the payment window. No money is taken for a payment that was not completed.</p>
       </Section>
@@ -169,7 +169,7 @@ export function RefundsPage() {
         <p>If money left your account but the payment failed, the amount is reversed automatically to the same card by your bank and our payment gateway, usually within 5–7 working days. The payment shows as "Failed" in your History.</p>
       </Section>
       <Section title="3. Successful payments">
-        <p>A successful EMI or loan payment is passed on to your lender and generally cannot be reversed by {C.brand}. If you paid more than you owed, or paid the wrong loan, contact us with the receipt number; where the lender agrees, we will arrange a refund or adjustment.</p>
+        <p>A successful bill payment is passed on to the biller and generally cannot be reversed by {C.brand}. If the biller could not be paid, the amount is refunded to your card automatically. If you paid the wrong account, contact us with the receipt number; where the biller agrees, we will arrange a refund or adjustment.</p>
       </Section>
       <Section title="4. Duplicate payments and fees">
         <p>If the same amount was charged twice for one payment, the duplicate is refunded in full. A convenience fee, where charged, is refunded only when the payment itself failed or is refunded.</p>
@@ -183,7 +183,7 @@ export function RefundsPage() {
 
 export function ContactPage() {
   return (
-    <LegalLayout title="Contact us" intro="We're here to help with your account, cards, loans and payments.">
+    <LegalLayout title="Contact us" intro="We're here to help with your account, cards, bills and payments.">
       <Section title="Customer support">
         <ul>
           <li>Email: {C.supportEmail ? <a href={`mailto:${C.supportEmail}`}>{C.supportEmail}</a> : supportEmail()}</li>
@@ -215,7 +215,7 @@ export function DeleteAccountInfoPage() {
         <p className="mt-2">Can't sign in? <Link to="/forgot-password">Reset your password</Link> first, or email {supportEmail()} from your registered email address and we will delete the account for you within 7 days.</p>
       </Section>
       <Section title="What is deleted">
-        <p>Your name, email address, mobile number, password, MPIN, biometric keys, linked cards, loan links and scan history.</p>
+        <p>Your name, email address, mobile number, password, MPIN, biometric keys, linked cards, saved billers and scan history.</p>
       </Section>
       <Section title="What is kept">
         <p>Records of payments you made (amount, date, receipt number and the last 4 digits of the card), without your contact details, for as long as the law requires (for example under tax and anti-money-laundering rules), and security logs for a limited period. A payment that is still being processed must finish before the account can be deleted.</p>

@@ -14,7 +14,7 @@ export const TICKET_STATUS = {
   CLOSED: { label: "Closed", tone: "neutral" },
 };
 export const CATEGORY_LABEL = {
-  PAYMENT: "A payment", BILL: "Bills & recharges", CARD: "Cards", LOAN: "Loans & EMIs", ACCOUNT: "My account", OTHER: "Something else",
+  PAYMENT: "A payment", BILL: "Bills & recharges", CARD: "Cards", ACCOUNT: "My account", OTHER: "Something else",
 };
 
 function NewRequest({ onCreated, initialRef }) {
@@ -88,7 +88,7 @@ export function HelpPage() {
   return (
     <>
       <PageHeader back={{ to: "/dashboard", label: "Home" }} title="Help & support"
-        text="Raise a request about a payment, bill, card, loan or your account. Our team replies here and by email."
+        text="Raise a request about a payment, bill, card or your account. Our team replies here and by email."
         action={!creating && <Button size="sm" onClick={() => setCreating(true)}>New request</Button>} />
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] gap-6 items-start">
         <Card className="p-4 sm:p-6">

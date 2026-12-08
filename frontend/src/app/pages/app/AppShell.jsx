@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -8,15 +8,13 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { Logo } from "../../components/Logo";
-import { PaymentFlow } from "../../components/PaymentFlow";
-import { ModalShell, useToast } from "../../components/ui";
 import { AppCtx } from "./AppContext";
 
 /** Main navigation: a floating bottom bar. `match` lists the routes that keep a tab
  *  highlighted — Home covers the Money transfer pages it opens. */
 export const NAV = [
   { to: "/dashboard", label: "Home", icon: Home,
-    match: ["/dashboard", "/dashboard/bills", "/dashboard/cards", "/dashboard/emis", "/dashboard/loans"] },
+    match: ["/dashboard", "/dashboard/cards"] },
   { to: "/dashboard/search", label: "Search", icon: Search, match: ["/dashboard/search"] },
   { to: "/dashboard/scanner", label: "Scanner", icon: ScanLine, match: ["/dashboard/scanner"] },
   { to: "/dashboard/history", label: "History", icon: History, match: ["/dashboard/history"] },
@@ -33,36 +31,19 @@ const isActiveTab = (tab, pathname) => {
  * fixed floating bottom bar with the main sections. Neither moves while scrolling.
  */
 export function AppShell() {
-  const { status, user, api } = useAuth();
-  const toast = useToast();
+  const { status, user } = useAuth();
   const location = useLocation();
-  const [payCfg, setPayCfg] = useState(null);
-  const [lendersAvailable, setLendersAvailable] = useState(false);
-  const [paying, setPaying] = useState(null);
   const [version, setVersion] = useState(0);
-
-  const ready = status === "ready" && user?.onboarding?.complete;
-  useEffect(() => {
-    if (!ready) return;
-    api("/payments/config").then((r) => setPayCfg(r.ok ? r.data : { configured: false, message: r.message }));
-    api("/loans/providers").then((r) => setLendersAvailable(r.ok && r.data.configured));
-  }, [ready, api]);
 
   // Each section starts at the top.
   useEffect(() => { window.scrollTo({ top: 0 }); }, [location.pathname]);
-
-  const onPaymentFinished = useCallback((txn) => {
-    if (txn.status === "SUCCESS") toast("success", "Payment confirmed. Your dashboard is updated.");
-    else if (txn.status === "FAILED") toast("error", "The payment did not go through.");
-    setVersion((v) => v + 1);
-  }, [toast]);
 
   if (status === "signed_out") return <Navigate to="/welcome" replace />;
   if (!user) return null;                                   // locked: AppLock overlays this route
   if (!user.onboarding.complete) return <Navigate to={`/onboarding/${user.onboarding.next_step}`} replace />;
 
   return (
-    <AppCtx.Provider value={{ payCfg, openPay: setPaying, version, lendersAvailable, reload: () => setVersion((v) => v + 1) }}>
+    <AppCtx.Provider value={{ version, reload: () => setVersion((v) => v + 1) }}>
       <div className="min-h-dvh bg-page">
         <TopBar />
         <main className="pt-16 pb-36">
@@ -78,14 +59,6 @@ export function AppShell() {
         </main>
         <BottomBar />
       </div>
-
-      {paying && (
-        <ModalShell title={paying.open_payment_id ? "Payment status" : "Pay now"}
-          subtitle={`${paying.provider_name} · ${paying.masked_number}`}
-          onClose={() => { setPaying(null); setVersion((v) => v + 1); }}>
-          <PaymentFlow loan={paying} payment={payCfg || { configured: false }} onFinished={onPaymentFinished} />
-        </ModalShell>
-      )}
     </AppCtx.Provider>
   );
 }

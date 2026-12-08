@@ -16,6 +16,17 @@ from portal.database import Base
 from .base import CrudMixin, utcnow, new_public_id
 
 
+class PaymentStatus:
+    """Collection status of a bill payment at Cashfree (bill_payments.status)."""
+    CREATED = 'CREATED'        # order created, user has not paid yet
+    PENDING = 'PENDING'        # payment authorised / awaiting capture or confirmation
+    SUCCESS = 'SUCCESS'        # captured — confirmed server-to-server with Cashfree
+    FAILED = 'FAILED'
+    CANCELLED = 'CANCELLED'    # order abandoned with no payment attempt
+
+    OPEN = [CREATED, PENDING]
+
+
 class FulfilmentStatus:
     NOT_STARTED = 'NOT_STARTED'    # collection not confirmed yet
     PENDING = 'PENDING'            # sent to the biller, awaiting confirmation

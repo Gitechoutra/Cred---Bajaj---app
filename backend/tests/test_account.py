@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from tests.conftest import H, PASSWORD, auth, idem, link_loan, onboarded, register, use_fake_lender
+from tests.conftest import H, PASSWORD, auth, idem, onboarded, register
 
 EMAIL = 'asha@example.com'
 NEW = 'BrandNew456'
@@ -155,26 +155,6 @@ def test_delete_account_erases_personal_data(app, sent_otps):
     # The email and mobile can be used for a new account.
     from tests.conftest import sign_up
     assert sign_up(app.test_client()).status_code == 201
-
-
-def test_delete_keeps_payment_records(app, sent_otps, monkeypatch):
-    from portal.models.loan_payments import LoanPayments
-    from tests.test_payments import FakeCashfree
-    fake = FakeCashfree()
-    for name in ('create_order', 'fetch_order', 'fetch_order_payments'):
-        monkeypatch.setattr(f'portal.helpers.cashfree.{name}', getattr(fake, name))
-    use_fake_lender(app)
-    c, token = onboarded(app, sent_otps)
-    loan = link_loan(c, token)
-    s = c.post('/v1/payments/session', json={'loan_id': loan['loan_id'], 'amount': '100.00', 'idempotency_key': idem()},
-               headers=auth(token)).json()['response']
-    r = _delete(c, token)
-    assert r.status_code == 409 and r.json()['response']['code'] == 'PAYMENT_IN_PROGRESS'
-    fake.pay(s['checkout']['order_id'])
-    c.post('/v1/payments/verify', json={'order_id': s['checkout']['order_id']}, headers=auth(token))
-    assert _delete(c, token).status_code == 200
-    p = LoanPayments.query.one()
-    assert p.status == 'SUCCESS' and p.receipt_number == s['checkout']['order_id']    # kept for the law
 
 
 def test_deleted_account_cannot_be_reactivated_by_admin(app, sent_otps):

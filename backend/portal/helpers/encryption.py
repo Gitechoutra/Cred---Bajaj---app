@@ -22,7 +22,7 @@ def encrypt(plaintext):
 
 
 def blind_index(value):
-    """Keyed SHA-256 of a sensitive identifier (loan number, card fingerprint) so it
+    """Keyed SHA-256 of a sensitive identifier (card fingerprint, account number) so it
     can be matched for duplicates without being stored or searchable in clear."""
     import hashlib
     import hmac

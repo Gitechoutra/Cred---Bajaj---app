@@ -84,7 +84,7 @@ def user_payload(user):
         'biometric_enabled': user.webauthn_credentials.count() > 0,
         'notifications': {'payment_alerts': bool(user.payment_alerts), 'login_alerts': bool(user.login_alerts),
                           'reminders_enabled': bool(user.reminders_enabled), 'remind_cards': bool(user.remind_cards),
-                          'remind_bills': bool(user.remind_bills), 'remind_loans': bool(user.remind_loans),
+                          'remind_bills': bool(user.remind_bills),
                           'email_available': email_configured() and user.email_verified_at is not None},
         'created_on': iso(user.created_on),
         'onboarding': status_for(user),
@@ -712,20 +712,20 @@ def verify_email_otp(payload: Optional[OtpIn] = None, auth: Auth = Depends(auth_
 
 @router.patch('/preferences', summary='Notification preferences',
               description='Update email alert preferences. Body (booleans): payment_alerts, login_alerts, '
-                          'reminders_enabled (due-date reminders), remind_cards, remind_bills, remind_loans.',
+                          'reminders_enabled (due-date reminders), remind_cards, remind_bills.',
               dependencies=[rate_limit('30 per minute')])
 def preferences(payload: Optional[PreferencesIn] = None, auth: Auth = Depends(auth_required)):
     try:
         body = body_dict(payload)
         user = auth.user
-        for key in ('payment_alerts', 'login_alerts', 'reminders_enabled', 'remind_cards', 'remind_bills', 'remind_loans'):
+        for key in ('payment_alerts', 'login_alerts', 'reminders_enabled', 'remind_cards', 'remind_bills'):
             if key in body:
                 if not isinstance(body[key], bool):
                     return fail('Use true or false.', 400, code='VALIDATION_ERROR', errors={key: 'Use true or false.'})
                 setattr(user, key, body[key])
         db.session.commit()
         audit('PREFERENCES_UPDATED', user.user_id,
-              details={k: getattr(user, k) for k in ('payment_alerts', 'login_alerts', 'reminders_enabled', 'remind_cards', 'remind_bills', 'remind_loans')})
+              details={k: getattr(user, k) for k in ('payment_alerts', 'login_alerts', 'reminders_enabled', 'remind_cards', 'remind_bills')})
         return ok(user_payload(user))
     except Exception:
         db.session.rollback()

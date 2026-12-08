@@ -10,8 +10,7 @@ from sqlalchemy import func, or_
 from portal import db
 from portal.helpers.validators import money
 from portal.models.base import iso, utcnow
-from portal.models.bill_pay import BillPayments, FulfilmentStatus, RefundStatus
-from portal.models.loan_payments import LoanPayments, PaymentStatus
+from portal.models.bill_pay import BillPayments, FulfilmentStatus, PaymentStatus, RefundStatus
 from portal.models.support import SupportTickets, TicketCategory, TicketMessages, TicketStatus
 
 SUBJECT_MIN, SUBJECT_MAX = 5, 120
@@ -45,9 +44,8 @@ def new_reference():
 
 
 def payment_owned(user_id, ref):
-    """Is `ref` the transaction id of one of this customer's payments (EMI or bill)?"""
-    return bool(LoanPayments.query.filter_by(user_id=user_id, receipt_number=ref).first()
-                or BillPayments.query.filter_by(user_id=user_id, receipt_number=ref).first())
+    """Is `ref` the transaction id of one of this customer's bill payments?"""
+    return bool(BillPayments.query.filter_by(user_id=user_id, receipt_number=ref).first())
 
 
 def serialize_message(m, for_staff=False):
@@ -118,13 +116,8 @@ def ticket_counts():
 
 # ── payments, for staff ─────────────────────────────────────────────────────
 
-def _emi_row(p):
-    from portal.routes.payments.routes import serialize_payment
-    u = p.loan.user if p.loan else None
-    return {**serialize_payment(p), 'kind': 'EMI', 'customer': _who(u)}
-
-
-def _bill_row(p):
+def staff_bill_row(p):
+    """A bill payment as staff see it: the customer's receipt plus who the customer is."""
     from portal.routes.bills.routes import serialize_payment
     return {**serialize_payment(p), 'kind': 'BILL', 'customer': _who(p_user(p))}
 
@@ -139,29 +132,23 @@ def _who(u):
 
 
 def customer_payments(user_id, limit=50):
-    emi = (LoanPayments.query.filter(LoanPayments.user_id == user_id, LoanPayments.status != PaymentStatus.CANCELLED)
-           .order_by(LoanPayments.created_at.desc()).limit(limit).all())
     bills = (BillPayments.query.filter(BillPayments.user_id == user_id, BillPayments.status != PaymentStatus.CANCELLED)
              .order_by(BillPayments.created_at.desc()).limit(limit).all())
-    return {'emi': [_emi_row(p) for p in emi], 'bills': [_bill_row(p) for p in bills]}
+    return {'bills': [staff_bill_row(p) for p in bills]}
 
 
 def payment_issues(days=30):
     """Failed payments, payments stuck in progress for over 30 minutes, and bill refunds."""
     since, stale = utcnow() - timedelta(days=days), utcnow() - STUCK_AFTER
     S, F = PaymentStatus, FulfilmentStatus
-    failed = [_emi_row(p) for p in LoanPayments.query.filter(LoanPayments.status == S.FAILED, LoanPayments.created_at >= since)
-              .order_by(LoanPayments.created_at.desc()).limit(50)]
-    failed += [_bill_row(p) for p in BillPayments.query.filter(
+    failed = [staff_bill_row(p) for p in BillPayments.query.filter(
         or_(BillPayments.status == S.FAILED, BillPayments.fulfilment_status == F.FAILED), BillPayments.created_at >= since)
         .order_by(BillPayments.created_at.desc()).limit(50)]
-    stuck = [_emi_row(p) for p in LoanPayments.query.filter(LoanPayments.status == S.PENDING, LoanPayments.created_at <= stale,
-                                                            LoanPayments.created_at >= since)]
-    stuck += [_bill_row(p) for p in BillPayments.query.filter(
+    stuck = [staff_bill_row(p) for p in BillPayments.query.filter(
         BillPayments.created_at <= stale, BillPayments.created_at >= since,
         or_(BillPayments.status == S.PENDING,
             (BillPayments.status == S.SUCCESS) & BillPayments.fulfilment_status.in_([F.NOT_STARTED, F.PENDING])))]
-    refunds = [_bill_row(p) for p in BillPayments.query.filter(BillPayments.refund_status != RefundStatus.NONE,
+    refunds = [staff_bill_row(p) for p in BillPayments.query.filter(BillPayments.refund_status != RefundStatus.NONE,
                                                                BillPayments.created_at >= since)
                .order_by(BillPayments.created_at.desc()).limit(50)]
     key = lambda r: r['created_at'] or ''                         # noqa: E731

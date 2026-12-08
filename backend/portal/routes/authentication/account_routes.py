@@ -33,14 +33,10 @@ from portal.models.card_transfers import BankAccountStatus, BankAccounts, CardTr
 from portal.models.card_bills import CardBills
 from portal.models.reminders import ReminderLogs
 from portal.models.support import SupportTickets
-from portal.models.tracked_loans import TrackedLoanPayments, TrackedLoans
 from portal.models.base import new_public_id, utcnow
 from portal.models.card_link_attempts import CardLinkAttempts
 from portal.models.email_verifications import EmailVerifications
 from portal.models.linked_cards import LinkedCards, LinkedCardStatus
-from portal.models.loan_accounts import LoanAccounts, LoanLinkStatus
-from portal.models.loan_link_attempts import LoanLinkAttempts
-from portal.models.loan_payments import LoanPayments, PaymentStatus
 from portal.models.login_challenges import LoginChallenges
 from portal.models.otp_verifications import OTPVerifications
 from portal.models.password_resets import PasswordResets, PasswordResetStatus as PRS
@@ -307,7 +303,7 @@ def erase_customer(user):
     The caller commits."""
     uid = user.user_id
     for model in (WebAuthnCredentials, QrPayments, EmailVerifications, LoginChallenges, PasswordResets,
-                  CardLinkAttempts, LoanLinkAttempts):
+                  CardLinkAttempts):
         model.query.filter(model.user_id == uid).delete(synchronize_session=False)
     if user.mobile_number:
         OTPVerifications.query.filter_by(mobile_number=user.mobile_number).delete(synchronize_session=False)
@@ -315,9 +311,6 @@ def erase_customer(user):
         # Only the last 4 digits remain, for the receipts of past payments.
         card.status, card.is_primary, card.identifiers = LinkedCardStatus.REMOVED, False, None
         card.gateway_token_id = card.gateway_token_saved_at = None
-    # Self-tracked loans are the customer's own notes, not payment records: erase them.
-    TrackedLoanPayments.query.filter(TrackedLoanPayments.user_id == uid).delete(synchronize_session=False)
-    TrackedLoans.query.filter(TrackedLoans.user_id == uid).delete(synchronize_session=False)
     # Saved billers go; bill payment records stay (law), without the account details.
     BillPayments.query.filter(BillPayments.user_id == uid).update(
         {'saved_biller_id': None, 'details_encrypted': None}, synchronize_session=False)
@@ -332,8 +325,6 @@ def erase_customer(user):
         model.query.filter(model.user_id == uid).delete(synchronize_session=False)
     for t in SupportTickets.query.filter_by(user_id=uid).all():
         db.session.delete(t)                              # cascades to its messages
-    for loan in LoanAccounts.query.filter_by(user_id=uid):
-        loan.status, loan.customer_ref_encrypted = LoanLinkStatus.UNLINKED, None
     revoke_all_sessions(uid, 'ACCOUNT_DELETED')
     user.full_name = user.email = user.mobile_number = None
     user.password_hash = user.password_set_at = user.mpin_hash = user.mpin_set_at = None
@@ -358,10 +349,8 @@ def delete_account(payload: Optional[DeleteAccountIn] = None, auth: Auth = Depen
                 and check_password_hash(user.password_hash, password)):
             audit('ACCOUNT_DELETE', user.user_id, status='FAILED', details={'reason': 'password'})
             return fail('Incorrect password.', 400, code='VALIDATION_ERROR', errors={'password': 'Incorrect password.'})
-        if LoanPayments.query.filter(LoanPayments.user_id == user.user_id,
-                                     LoanPayments.status.in_(PaymentStatus.OPEN)).count() \
-                or CardTransfers.query.filter(CardTransfers.user_id == user.user_id,
-                                              CardTransfers.status.in_(TransferStatus.OPEN)).count():
+        if CardTransfers.query.filter(CardTransfers.user_id == user.user_id,
+                                      CardTransfers.status.in_(TransferStatus.OPEN)).count():
             return fail('A payment is still being processed. Wait for it to finish, then delete your account.',
                         409, code='PAYMENT_IN_PROGRESS')
 

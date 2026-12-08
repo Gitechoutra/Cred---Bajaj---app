@@ -180,7 +180,7 @@ def test_rbac_matrix(app, sent_otps):
     assert code('/v1/support/overview', admin_token) == 403
     assert code('/v1/support/overview', user_token) == 403
     # Customer APIs: customers only
-    for path in ('/v1/cards', '/v1/authentication/me', '/v1/payments', '/v1/onboarding/status'):
+    for path in ('/v1/cards', '/v1/authentication/me', '/v1/bills/payments', '/v1/onboarding/status'):
         assert code(path, user_token) == 200
         assert code(path, admin_token) == 403
         assert code(path, support_token) == 403

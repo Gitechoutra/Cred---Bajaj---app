@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Banner, Card, Skeleton } from "../components/ui";
-import { fmtDateTime, fmtINR } from "../utils/format";
 import { Segmented } from "../pages/app/Segmented";
 import { useStaff } from "./StaffAuth";
-import { CustomerDialog, CustomerSearch, PaymentBadge, Stat, useStaffQuery } from "./StaffShared";
-import { PaymentIssues, TicketsPanel } from "./StaffDesk";
+import { CustomerDialog, CustomerSearch, Stat, useStaffQuery } from "./StaffShared";
+import { PaymentIssues, StaffPaymentRow, TicketsPanel } from "./StaffDesk";
 
-function Overview() {
+function Overview({ onOpenCustomer }) {
   const { loading, data, error } = useStaffQuery("/support/overview");
   if (error) return <Banner tone="error">{error}</Banner>;
   if (loading && !data) return <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>;
@@ -22,20 +21,11 @@ function Overview() {
       <Card className="overflow-hidden">
         <div className="px-5 py-4 border-b border-line">
           <h2 className="font-bold text-fg">Recent failed payments</h2>
-          <p className="text-sm text-muted">Customers who may contact you about a declined EMI payment.</p>
+          <p className="text-sm text-muted">Customers who may contact you about a declined bill payment.</p>
         </div>
         {data.recent_failed_payments.length === 0 ? <p className="p-5 text-sm text-muted">No failed payments in the last 7 days.</p> : (
           <ul>
-            {data.recent_failed_payments.map((x) => (
-              <li key={x.payment_id} className="px-5 py-3.5 border-b border-line last:border-0 flex items-center justify-between gap-3 text-sm">
-                <span className="min-w-0">
-                  <span className="block font-semibold text-fg tabular">{fmtINR(x.total)} <span className="font-normal text-muted">· {x.customer_email}</span></span>
-                  <span className="block text-xs text-muted truncate">{x.loan_label} · {fmtDateTime(x.created_at)} · {x.receipt_number}</span>
-                  {x.failure_reason && <span className="block text-xs text-danger-fg">{x.failure_reason}</span>}
-                </span>
-                <PaymentBadge status={x.status} />
-              </li>
-            ))}
+            {data.recent_failed_payments.map((x) => <StaffPaymentRow key={x.payment_id} p={x} onOpenCustomer={onOpenCustomer} />)}
           </ul>
         )}
       </Card>
@@ -59,7 +49,7 @@ export function SupportDashboard() {
           { key: "issues", label: "Payment issues" }, { key: "customers", label: "Find a customer" },
         ]} />
       </div>
-      {tab === "overview" && <Overview />}
+      {tab === "overview" && <Overview onOpenCustomer={setOpen} />}
       {tab === "tickets" && <TicketsPanel onOpenCustomer={setOpen} />}
       {tab === "issues" && <PaymentIssues onOpenCustomer={setOpen} />}
       {tab === "customers" && <CustomerSearch onOpen={setOpen} />}

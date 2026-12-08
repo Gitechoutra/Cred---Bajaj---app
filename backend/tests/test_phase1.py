@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from portal.helpers.emi import add_months, today_ist
+from portal.helpers.dates import add_months, today_ist
 from portal.helpers.reminders import milestone, run_reminders
 from tests.conftest import auth, link_card, onboarded, register
 from tests.test_bills import _fetch, _ok, _session, _verify, cashfree, provider  # noqa: F401  (fixtures)
@@ -126,40 +126,37 @@ def test_milestones():
 def _setup_dues(app, sent_otps):
     c, token = register(app, sent_otps)
     card = _card(c, token, sent_otps)
-    _put_bill(c, token, card['card_id'], due_date=(TODAY + timedelta(days=3)).isoformat())
+    _put_bill(c, token, card['card_id'], due_date=(TODAY - timedelta(days=1)).isoformat())
     c.post('/v1/bills/saved', json={'category': 'ELECTRICITY', 'biller': 'ELECTRICITY:BESCOM', 'nickname': 'Home power',
                                     'details': {'state': 'Karnataka', 'account': '1234567890'},
                                     'next_due_date': (TODAY + timedelta(days=1)).isoformat(), 'frequency': 'MONTHLY'},
            headers=auth(token))
-    c.post('/v1/tracked-loans', json={'category': 'LOAN', 'product_key': 'personal', 'lender_name': 'HDFC Bank',
-                                      'principal': '100000', 'annual_rate': '12', 'tenure_months': 12, 'nickname': 'Bike fund',
-                                      'first_emi_date': add_months(TODAY, -1).isoformat(), 'emis_paid': 0}, headers=auth(token))
     return c, token, card
 
 
 def test_one_digest_per_day_never_repeated(app, sent_otps, mails):
     c, token, card = _setup_dues(app, sent_otps)
     stats = run_reminders(TODAY)
-    assert stats['users'] == 1 and stats['reminders'] == 3 and len(mails) == 1
+    assert stats['users'] == 1 and stats['reminders'] == 2 and len(mails) == 1
     m = mails[0]
-    assert m['to'] == 'asha@example.com' and 'overdue' in m['subject']          # the loan EMI is overdue
-    for text in ('HDFC Bank card •••• 4321', 'Home power', 'Bike fund', 'due tomorrow', 'Settings → Notifications'):
+    assert m['to'] == 'asha@example.com' and 'overdue' in m['subject']          # the card bill is overdue
+    for text in ('HDFC Bank card •••• 4321', 'Home power', 'due tomorrow', 'Settings → Notifications'):
         assert text in m['body']
-    assert '<table' in m['html'] and 'Bike fund' in m['html']
-    assert m['body'].index('Bike fund') < m['body'].index('Home power')       # overdue first
+    assert '<table' in m['html'] and 'Home power' in m['html']
+    assert m['body'].index('HDFC Bank card') < m['body'].index('Home power')  # overdue first
 
     assert run_reminders(TODAY)['reminders'] == 0 and len(mails) == 1        # same day: nothing new
-    # Two days later the card bill is due tomorrow (D1) and the saved bill is overdue.
+    # Two days later the saved bill is overdue too (the card's overdue reminder was already sent).
     later = run_reminders(TODAY + timedelta(days=2))
-    assert later['reminders'] == 2 and len(mails) == 2
+    assert later['reminders'] == 1 and len(mails) == 2
 
 
 def test_preferences_filter_reminders(app, sent_otps, mails):
     c, token, card = _setup_dues(app, sent_otps)
-    r = _ok(c.patch('/v1/authentication/preferences', json={'remind_cards': False, 'remind_loans': False}, headers=auth(token)))
+    r = _ok(c.patch('/v1/authentication/preferences', json={'remind_cards': False}, headers=auth(token)))
     assert r['notifications']['remind_cards'] is False and r['notifications']['reminders_enabled'] is True
     assert run_reminders(TODAY)['reminders'] == 1
-    assert 'Home power' in mails[0]['body'] and 'HDFC Bank card' not in mails[0]['body'] and 'Bike fund' not in mails[0]['body']
+    assert 'Home power' in mails[0]['body'] and 'HDFC Bank card' not in mails[0]['body']
     c.patch('/v1/authentication/preferences', json={'reminders_enabled': False}, headers=auth(token))
     assert run_reminders(TODAY + timedelta(days=1))['users'] == 0
     bad = c.patch('/v1/authentication/preferences', json={'remind_bills': 'yes'}, headers=auth(token))
@@ -171,7 +168,7 @@ def test_failed_send_is_retried_next_run(app, sent_otps, mails):
     mails.append('FAIL')
     assert run_reminders(TODAY)['reminders'] == 0
     mails.clear()
-    assert run_reminders(TODAY)['reminders'] == 3 and len(mails) == 1
+    assert run_reminders(TODAY)['reminders'] == 2 and len(mails) == 1
 
 
 def test_unverified_email_gets_no_reminders(app, sent_otps, mails):

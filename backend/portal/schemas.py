@@ -75,7 +75,6 @@ class PreferencesIn(RequestBody):
     reminders_enabled: Any = _f('Email due-date reminders (true / false)', True)
     remind_cards: Any = _f('… for credit-card bills', True)
     remind_bills: Any = _f('… for saved bills, rent and subscriptions', True)
-    remind_loans: Any = _f('… for loan EMIs', True)
 
 
 # ── Security ────────────────────────────────────────────────────────────────
@@ -103,37 +102,6 @@ class CardLinkVerifyIn(RequestBody):
     otp: Any = _f('6-digit OTP sent to the verified mobile', '123456')
 
 
-# ── Loans ───────────────────────────────────────────────────────────────────
-
-class LoanLinkStartIn(RequestBody):
-    provider_code: Any = _f('Lender code from /loans/providers')
-    identifiers: Any = _f("The lender's required identifiers",
-                          {'loan_account_number': 'LAN4482019', 'customer_id': 'CUST55120'})
-    identifier: Any = _f('Older clients: the loan account number alone')
-
-
-class LoanLinkVerifyIn(RequestBody):
-    attempt_id: Any = _f('attempt_id returned by /loans/link/start')
-    code: Any = _f('6-digit OTP', '123456')
-
-
-# ── Payments ────────────────────────────────────────────────────────────────
-
-class QuoteIn(RequestBody):
-    loan_id: Any = _f('Linked loan id')
-    amount: Any = _f('Amount in rupees (max 2 decimals)', '15240.00')
-    payment_type: Any = _f('EMI | PART_PAYMENT (default EMI)', 'EMI')
-
-
-class PaymentSessionIn(QuoteIn):
-    idempotency_key: Any = _f('16–64 chars [A-Za-z0-9_-], unique per payment')
-    card_id: Any = _f('Linked card to pay with (default: the primary card)')
-
-
-class PaymentVerifyIn(RequestBody):
-    order_id: Any = _f('checkout.order_id returned by /payments/session (also on the return URL)')
-
-
 # ── Scan ────────────────────────────────────────────────────────────────────
 
 class ScanPaymentIn(RequestBody):
@@ -142,41 +110,6 @@ class ScanPaymentIn(RequestBody):
     merchant_code: Any = _f('Merchant category code from the QR')
     amount: Any = _f('Amount from the QR, if any', '250.00')
     note: Any = _f('Note from the QR')
-
-
-# ── Tracked loans / EMI calculator ──────────────────────────────────────────
-
-class EmiCalculateIn(RequestBody):
-    principal: Any = _f('Loan amount in rupees', '500000')
-    annual_rate: Any = _f('Interest rate per year, % (reducing balance)', '10.5')
-    tenure_months: Any = _f('Tenure in months', 60)
-    first_emi_date: Any = _f('First EMI date, YYYY-MM-DD (default: a month from today)', '2027-01-05')
-    emi_amount: Any = _f('Optional: the EMI on your loan statement (calculated when omitted)')
-
-
-class TrackedLoanIn(EmiCalculateIn):
-    category: Any = _f('LOAN or EMI (a purchase on EMI)', 'LOAN')
-    product_key: Any = _f('Loan type: personal, home, car, mobile, laptop …', 'personal')
-    lender_name: Any = _f('Bank / NBFC name', 'HDFC Bank')
-    nickname: Any = _f('Optional label', 'Wedding loan')
-    account_last4: Any = _f('Optional: last 4 characters of the loan account number', '4821')
-    emis_paid: Any = _f('EMIs already paid before you started tracking', 0)
-    details: Any = _f("The loan type's own fields, e.g. {\"property_value\": \"5000000\"} — see GET /tracked-loans/products")
-
-
-class TrackedLoanPatchIn(EmiCalculateIn):
-    lender_name: Any = _f('Bank / NBFC name')
-    nickname: Any = _f('Optional label')
-    account_last4: Any = _f('Last 4 characters of the loan account number')
-    details: Any = _f("The loan type's own fields (only while no payment is recorded)")
-
-
-class TrackedPaymentIn(RequestBody):
-    kind: Any = _f('EMI or PREPAYMENT', 'EMI')
-    count: Any = _f('EMI only: how many unpaid instalments to mark paid (default 1)', 1)
-    amount: Any = _f('PREPAYMENT only: amount in rupees', '50000')
-    paid_on: Any = _f('Payment date, YYYY-MM-DD (default: today)', '2026-12-03')
-    note: Any = _f('Optional note', 'Paid via NetBanking')
 
 
 # ── Bills & Payments ────────────────────────────────────────────────────────
@@ -243,7 +176,7 @@ class CardBillPaymentIn(RequestBody):
 
 class TicketIn(RequestBody):
     subject: Any = _f('Short subject', 'Electricity bill paid but not credited')
-    category: Any = _f('PAYMENT | BILL | CARD | LOAN | ACCOUNT | OTHER', 'PAYMENT')
+    category: Any = _f('PAYMENT | BILL | CARD | ACCOUNT | OTHER', 'PAYMENT')
     message: Any = _f('What happened', 'I paid my BESCOM bill but it still shows due.')
     payment_ref: Any = _f('Optional: the transaction ID of the payment', 'BP2612031012447F432BF95')
 

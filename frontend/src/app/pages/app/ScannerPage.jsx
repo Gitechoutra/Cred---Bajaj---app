@@ -174,8 +174,7 @@ export function ScannerPage() {
           <div className="flex items-start gap-2 text-xs text-muted leading-relaxed">
             <Info className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
             <span>Kredo reads the QR and opens your UPI app (Google Pay, PhonePe, BHIM…) to complete the payment. UPI
-              payments inside Kredo would need NPCI approval as a UPI app and aren't enabled. To pay your loan EMI, use
-              Pay now on Home.</span>
+              payments inside Kredo would need NPCI approval as a UPI app and aren't enabled.</span>
           </div>
         </div>
       </div>

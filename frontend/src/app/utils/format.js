@@ -32,29 +32,6 @@ export const daysUntil = (iso, today = new Date()) => {
 
 export const titleCase = (s) => String(s || "").toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
-/** Payment status → label + tone. Tone drives colour; the label always carries the meaning too. */
-export const PAYMENT_STATUS = {
-  CREATED:   { label: "Awaiting payment", tone: "neutral" },
-  PENDING:   { label: "Pending",          tone: "warning" },
-  SUCCESS:   { label: "Successful",       tone: "success" },
-  FAILED:    { label: "Failed",           tone: "danger" },
-  CANCELLED: { label: "Cancelled",        tone: "neutral" },
-};
-
-export const LOAN_STATUS = {
-  ACTIVE:  { label: "Active",  tone: "success" },
-  OVERDUE: { label: "Overdue", tone: "danger" },
-  CLOSED:  { label: "Closed",  tone: "neutral" },
-};
-
-export const SETTLEMENT_LABEL = {
-  NOT_STARTED: "Not started",
-  NOT_CONFIGURED: "Lender not credited — settlement partner not configured (test mode)",
-  PENDING: "Being credited to your lender",
-  SETTLED: "Credited to your lender",
-  FAILED: "Lender credit failed — contact support",
-};
-
 export const timeAgo = (s, now = Date.now()) => {
   if (!s) return "—";
   const sec = Math.round((now - new Date(s).getTime()) / 1000);

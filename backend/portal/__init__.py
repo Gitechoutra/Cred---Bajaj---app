@@ -18,17 +18,16 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import database as db  # noqa: F401  (`from portal import db` → db.session, db.create_all, ...)
 
 API_PREFIX = '/v1'
-DESCRIPTION = ('Backend API for Kredo — registration, loan linking, app security, cards and EMI payments. '
+DESCRIPTION = ('Backend API for Kredo — registration, app security, cards, bill payments and card transfers. '
                'Every response is an envelope: {"bool": true|false, "status": <http code>, "response": {...}}.')
 
 TAGS = [
     {'name': 'authentication', 'description': 'Registration, email + password login with an emailed code, '
                                               'sessions and app unlock'},
     {'name': 'onboarding', 'description': 'Onboarding progress (account → card → security)'},
-    {'name': 'loans', 'description': 'Loan linking with lender-confirmed ownership'},
     {'name': 'security', 'description': 'MPIN, biometric (WebAuthn) enrolment and device sessions'},
     {'name': 'cards', 'description': 'Credit-card linking (OTP to the verified mobile)'},
-    {'name': 'payments', 'description': 'EMI payments through Cashfree Payment Gateway'},
+    {'name': 'payments', 'description': 'Cashfree payment webhook (bill payments)'},
     {'name': 'scan', 'description': 'Scanned UPI QR hand-offs'},
 ]
 
@@ -56,7 +55,7 @@ def bootstrap_database(cfg, logger):
     pending migrations itself at start-up — so a `git pull` that brings new migrations just works.
     Otherwise (PROD: the Docker entrypoint runs `python manage.py db upgrade` before Uvicorn) a
     database that is behind the code is reported loudly instead of failing later on missing columns.
-    Then the master data (card / loan providers, bill catalogue, staff accounts) is synced."""
+    Then the master data (card providers, bill catalogue, staff accounts) is synced."""
     from sqlalchemy import inspect
 
     from portal.migrate import schema_status, upgrade_database

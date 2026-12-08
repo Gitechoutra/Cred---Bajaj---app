@@ -11,8 +11,7 @@ from portal.helpers.onboarding import status_for
 from portal.helpers.validators import money
 from portal.models.base import iso, utcnow
 from portal.models.linked_cards import LinkedCards, LinkedCardStatus
-from portal.models.loan_accounts import LoanAccounts, LoanLinkStatus
-from portal.models.loan_payments import LoanPayments, PaymentStatus
+from portal.models.bill_pay import BillPayments, PaymentStatus
 from portal.models.user_sessions import SessionStatus, UserSessions
 from portal.models.users import UserRole, Users, UserStatus
 
@@ -62,19 +61,13 @@ def find_customer(public_id):
 
 def customer_detail(u):
     from portal.routes.cards.routes import serialize_card
-    from portal.routes.payments.routes import serialize_payment
 
     cards = (LinkedCards.query.filter_by(user_id=u.user_id, status=LinkedCardStatus.LINKED)
              .order_by(LinkedCards.is_primary.desc(), LinkedCards.created_on.asc()).all())
-    payments = (LoanPayments.query.filter(LoanPayments.user_id == u.user_id,
-                                          LoanPayments.status != PaymentStatus.CANCELLED)
-                .order_by(LoanPayments.created_at.desc()).limit(10).all())
     sessions = UserSessions.query.filter(UserSessions.user_id == u.user_id,
                                          UserSessions.status == SessionStatus.ACTIVE,
                                          UserSessions.expires_at > utcnow()).count()
-    loans = LoanAccounts.query.filter_by(user_id=u.user_id, status=LoanLinkStatus.VERIFIED).count()
     from portal.helpers.support import serialize_ticket
-    from portal.models.bill_pay import BillPayments
     from portal.models.support import SupportTickets
     from portal.routes.bills.routes import serialize_payment as bill_row
     bills = (BillPayments.query.filter(BillPayments.user_id == u.user_id, BillPayments.status != PaymentStatus.CANCELLED)
@@ -86,9 +79,7 @@ def customer_detail(u):
         'biometric_enabled': u.webauthn_credentials.count() > 0,
         'onboarding': status_for(u),
         'cards': [serialize_card(c) for c in cards],
-        'loans_linked': loans,
         'active_sessions': sessions,
-        'recent_payments': [serialize_payment(p) for p in payments],
         'recent_bill_payments': [bill_row(p) for p in bills],
         'tickets': [serialize_ticket(t, for_staff=True) for t in tickets],
         'mobile_verified': u.mobile_verified_at is not None,
@@ -96,11 +87,12 @@ def customer_detail(u):
 
 
 def payment_stats(since=None):
+    """Bill payments collected through Cashfree, by collection status."""
     def q(*statuses):
-        x = db.session.query(func.count(LoanPayments.payment_id), func.coalesce(func.sum(LoanPayments.total), 0)) \
-            .filter(LoanPayments.status.in_(statuses))
+        x = (db.session.query(func.count(BillPayments.bill_payment_id), func.coalesce(func.sum(BillPayments.total), 0))
+             .filter(BillPayments.status.in_(statuses)))
         if since is not None:
-            x = x.filter(LoanPayments.created_at >= since)
+            x = x.filter(BillPayments.created_at >= since)
         n, total = x.one()
         return {'count': int(n or 0), 'total': money(total or 0)}
     return {'success': q(PaymentStatus.SUCCESS), 'failed': q(PaymentStatus.FAILED), 'open': q(*PaymentStatus.OPEN)}

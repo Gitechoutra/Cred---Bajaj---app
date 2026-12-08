@@ -6,7 +6,7 @@ Management commands (replace the old `flask ...` CLI).
     python manage.py db upgrade                  # create the database if needed and update the schema (Alembic)
     python manage.py db migrate -m "message"     # autogenerate a migration from the models
     python manage.py db current                  # show the applied revision
-    python manage.py seed                        # sync the card / loan provider master data
+    python manage.py seed                        # sync the card provider master data
     python manage.py set-password --email you@example.com
     python manage.py seed-demo [--mobile +91…] [--clear]     # DEV only
     python manage.py send-reminders [--dry-run]               # due-date reminder emails (daily)
@@ -122,7 +122,7 @@ def db_current():
 
 @cli.command('seed')
 def seed():
-    """Sync the card / loan provider master data from portal/seeders."""
+    """Sync the card provider master data from portal/seeders."""
     db, _ = _init()
     from portal.seeders import run_all_seeders
     run_all_seeders()
@@ -260,7 +260,7 @@ def doctor():
 @click.option('--mobile', help='E.164 mobile of the user to seed (default: most recent user).')
 @click.option('--clear', is_flag=True, help='Remove the demo rows only.')
 def seed_demo(mobile, clear):
-    """DEV only: add demo loans, EMIs, cards and payments for one user."""
+    """DEV only: add demo linked cards for one user."""
     _init()
     from portal.models.users import Users
     from portal.seeders.seed_demo_data import clear_demo_data, seed_demo_data

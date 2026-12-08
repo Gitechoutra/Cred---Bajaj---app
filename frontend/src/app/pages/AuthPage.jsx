@@ -14,7 +14,7 @@ const JOURNEY = [
   { icon: MailCheck, title: "Verify your email", text: "A 6-digit code, once, when you sign up. Then just your password." },
   { icon: CreditCard, title: "Link your credit card", text: "Choose your bank and confirm with an OTP." },
   { icon: Fingerprint, title: "Secure the app", text: "4-digit MPIN, plus fingerprint or Face ID." },
-  { icon: LayoutDashboard, title: "Pay your EMIs", text: "With your linked credit card." },
+  { icon: LayoutDashboard, title: "Pay bills and more", text: "With your linked credit card." },
 ];
 
 const EMPTY = { full_name: "", mobile_number: "", email: "", password: "", confirm_password: "" };

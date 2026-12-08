@@ -289,8 +289,6 @@ function NotificationsSection() {
         <div className="mb-4"><Banner tone="warn">Email delivery isn't configured on the server yet, so alerts can't be sent. Your choices are still saved.</Banner></div>
       )}
       <ul className="divide-y divide-line">
-        <ToggleRow label="Payment alerts" text="When an EMI payment succeeds or fails." checked={!!prefs.payment_alerts}
-          busy={busy === "payment_alerts"} onChange={() => toggle("payment_alerts")} />
         <ToggleRow label="Sign-in alerts" text="When someone signs in to your account." checked={!!prefs.login_alerts}
           busy={busy === "login_alerts"} onChange={() => toggle("login_alerts")} />
         <ToggleRow label="Due-date reminders" text="An email 5 days and 1 day before a due date, on the day, and if it's missed."
@@ -302,8 +300,6 @@ function NotificationsSection() {
             busy={busy === "remind_cards"} onChange={() => toggle("remind_cards")} />
           <ToggleRow label="Saved bills" text="Electricity, mobile, rent, subscriptions and other saved billers." checked={!!prefs.remind_bills}
             busy={busy === "remind_bills"} onChange={() => toggle("remind_bills")} />
-          <ToggleRow label="Loan EMIs" text="Loans and EMIs you track or have linked." checked={!!prefs.remind_loans}
-            busy={busy === "remind_loans"} onChange={() => toggle("remind_loans")} />
         </ul>
       )}
     </Section>

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request
 from portal.helpers.auth import staff_required
 from portal.helpers.responses import fail, ok
 from portal.models.base import utcnow
-from portal.models.loan_payments import LoanPayments, PaymentStatus
+from portal.models.bill_pay import BillPayments, FulfilmentStatus, PaymentStatus
 from portal.models.users import UserRole
 
 from .common import customer_counts, customer_detail, customer_page, find_customer, payment_stats
@@ -21,16 +21,18 @@ router = APIRouter(prefix='/support', tags=['support portal'],
 @router.get('/overview', summary='Support overview',
             description='What needs attention: unverified customers and failed / unresolved payments in the last 7 days.')
 def overview():
-    from portal.routes.payments.routes import serialize_payment
+    from sqlalchemy import or_
+    from portal.helpers.support import staff_bill_row
     week = utcnow() - timedelta(days=7)
-    failed = (LoanPayments.query.filter(LoanPayments.status == PaymentStatus.FAILED, LoanPayments.created_at >= week)
-              .order_by(LoanPayments.created_at.desc()).limit(8).all())
+    failed = (BillPayments.query.filter(or_(BillPayments.status == PaymentStatus.FAILED,
+                                            BillPayments.fulfilment_status == FulfilmentStatus.FAILED),
+                                        BillPayments.created_at >= week)
+              .order_by(BillPayments.created_at.desc()).limit(8).all())
     c = customer_counts()
     return ok({
         'customers': {k: c[k] for k in ('total', 'unverified', 'suspended', 'new_last_7_days')},
         'payments_last_7_days': payment_stats(since=week),
-        'recent_failed_payments': [{**serialize_payment(p), 'customer_email': p.loan.user.email if p.loan else None}
-                                   for p in failed],
+        'recent_failed_payments': [staff_bill_row(p) for p in failed],
     })
 
 

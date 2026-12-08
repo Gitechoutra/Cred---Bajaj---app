@@ -14,7 +14,7 @@ class ReminderLogs(CrudMixin, Base):
 
     reminder_log_id = sa.Column(sa.Integer, primary_key=True, autoincrement=True)
     user_id = sa.Column(sa.Integer, sa.ForeignKey('users.user_id'), nullable=False, index=True)
-    item_type = sa.Column(sa.String(20), nullable=False)        # CARD_BILL | BILLER | TRACKED_LOAN | LOAN
+    item_type = sa.Column(sa.String(20), nullable=False)        # CARD_BILL | BILLER
     item_ref = sa.Column(sa.String(40), nullable=False)
     due_date = sa.Column(sa.Date, nullable=False)
     milestone = sa.Column(sa.String(10), nullable=False)        # D5 | D1 | D0 | OVERDUE

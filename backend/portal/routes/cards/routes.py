@@ -26,7 +26,7 @@ from portal import db
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
 from portal.helpers.card_bills import apply_payment, current_bill, open_bill, remaining, serialize_bill
-from portal.helpers.emi import today_ist
+from portal.helpers.dates import today_ist
 from portal.helpers.mobile import mark_verified, release_unverified
 from portal.helpers.onboarding import mark_complete_if_done
 from portal.helpers.responses import fail, ok, server_error

@@ -11,7 +11,7 @@ from decimal import Decimal
 
 import pytest
 
-from portal.helpers.emi import today_ist
+from portal.helpers.dates import today_ist
 from portal.providers.bill_pay.base import (
     BillPayProvider, BillProviderError, FetchedBill, PayResult, Plan,
 )

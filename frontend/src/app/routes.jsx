@@ -69,15 +69,8 @@ export const router = createBrowserRouter([
       { index: true, lazy: app("HomePage", "HomePage") },
       { path: "search", lazy: app("SearchPage", "SearchPage") },
       { path: "payments", element: <Navigate to="/dashboard" replace /> },
-      { path: "payment-return", lazy: app("PaymentReturnPage", "PaymentReturnPage") },   // Cashfree return_url
       { path: "cards", lazy: app("CardsPage", "CardsPage") },
       { path: "scanner", lazy: app("ScannerPage", "ScannerPage") },                       // heavy QR decoder
-      { path: "bills", lazy: app("BillsPage", "BillsPage") },
-      { path: "emis", lazy: app("EmisPage", "EmisPage") },
-      { path: "emis/:loanId", lazy: app("EmiDetailPage", "EmisPage") },
-      { path: "loans", lazy: app("LoansPage", "LoansPage") },
-      { path: "loans/:loanId", lazy: app("LoanDetailPage", "LoansPage") },
-      { path: "tracked/:trackedId", lazy: app("TrackedLoanPage", "TrackedLoans") },   // self-tracked loans / EMIs
       { path: "bill-pay", lazy: app("BillPayPage", "BillPay") },                       // Bills & Payments
       { path: "bill-pay/return", lazy: app("BillReturnPage", "BillPay") },             // Cashfree return_url (bills)
       { path: "bill-pay/payments/:paymentId", lazy: app("BillPaymentPage", "BillPay") },

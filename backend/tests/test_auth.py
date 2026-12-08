@@ -469,5 +469,5 @@ def test_logout_revokes_session(app, sent_otps):
 
 def test_protected_routes_need_auth(app):
     c = app.test_client()
-    for path in ('/v1/authentication/me', '/v1/loans', '/v1/payments', '/v1/onboarding/status', '/v1/cards'):
+    for path in ('/v1/authentication/me', '/v1/bills/payments', '/v1/onboarding/status', '/v1/cards'):
         assert c.get(path).status_code == 401

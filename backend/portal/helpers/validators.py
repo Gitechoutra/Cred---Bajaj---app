@@ -109,20 +109,6 @@ def validate_email(v, required=False):
     return (v, None) if EMAIL_RE.match(v) and len(v) <= 254 else (None, 'Enter a valid email address.')
 
 
-def normalize_identifier(v):
-    """Loan numbers / customer ids: uppercase, spaces and hyphens removed."""
-    return re.sub(r'[\s-]', '', str(v or '')).upper()
-
-
-def validate_identifier(v, pattern, label):
-    v = normalize_identifier(v)
-    if not v:
-        return None, f'{label} is required.'
-    if len(v) > 40 or not re.fullmatch(pattern, v):
-        return None, f'Enter a valid {label.lower()}.'
-    return v, None
-
-
 def validate_amount(v, label, required=False, allow_zero=True):
     """Parse a rupee amount as Decimal with at most 2 decimal places. Rejects
     floats-as-strings like '1e5', negatives and absurd magnitudes."""

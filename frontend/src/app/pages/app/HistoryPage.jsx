@@ -6,24 +6,15 @@ import { fmtDateTime, fmtINR } from "../../utils/format";
 import { Badge, Banner, Card, EmptyState, Skeleton } from "../../components/ui";
 import { useApp } from "./AppContext";
 import { PageHeader } from "./AppShell";
-import { PaymentList } from "./PaymentList";
 import { Segmented } from "./Segmented";
 import { ActivityList } from "./ActivityList";
 
-const FILTERS = [
-  { key: "", label: "All" },
-  { key: "SUCCESS", label: "Successful" },
-  { key: "OPEN", label: "In progress" },
-  { key: "FAILED", label: "Failed" },
-];
-
-/** History: everything in one feed, plus EMI payments (filterable), bill payments and UPI scans. */
+/** History: everything in one feed, plus bill payments, transfers and UPI scans. */
 export function HistoryPage() {
   const { version } = useApp();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") || "all";
+  const tab = ["bills", "transfers", "scan"].includes(params.get("tab")) ? params.get("tab") : "all";
   const setTab = (t) => setParams(t === "all" ? {} : { tab: t }, { replace: true });
-  const [status, setStatus] = useState("");
 
   return (
     <>
@@ -31,33 +22,17 @@ export function HistoryPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <Segmented id="history" label="History type" value={tab} onChange={setTab} tabs={[
           { key: "all", label: "All activity" },
-          { key: "payments", label: "EMI payments" },
           { key: "bills", label: "Bills" },
           { key: "transfers", label: "Transfers" },
           { key: "scan", label: "Scan & pay" },
         ]} />
-        {tab === "payments" && (
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
-            {FILTERS.map((f) => (
-              <button key={f.key || "all"} type="button" onClick={() => setStatus(f.key)} aria-pressed={status === f.key}
-                className={`h-8 px-3 rounded-full text-xs font-semibold border transition-colors
-                  ${status === f.key ? "bg-accent-soft border-mint-600/40 text-accent" : "border-line text-muted hover:text-fg"}`}>
-                {f.label}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
       <Card className="p-4 sm:p-6">
-        {tab === "all" ? <ActivityList version={version} emptyText="Payments, bills, recorded EMIs and scans appear here." />
+        {tab === "all" ? <ActivityList version={version} emptyText="Bill payments, transfers and scans appear here." />
           : tab === "bills" ? <ActivityList kind="BILL" version={version} emptyTitle="No bill payments yet"
               emptyText="Bills you pay from Bills & Payments appear here with their receipts." />
           : tab === "transfers" ? <ActivityList kind="TRANSFER" version={version} emptyTitle="No transfers yet"
               emptyText="Transfers from your credit card to your bank account appear here." />
-          : tab === "payments"
-          ? <PaymentList key={status} status={status} version={version} pageSize={15}
-              emptyTitle={status ? "No payments match this filter" : "No payments yet"}
-              emptyText="Payments you make appear here with their confirmed status." />
           : <ScanHistory />}
       </Card>
     </>

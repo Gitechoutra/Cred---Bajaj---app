@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { ChevronRight, Landmark, ReceiptText, ScanLine, Wallet } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, ReceiptText, ScanLine } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { fmtDate, fmtDateTime, fmtINR } from "../../utils/format";
+import { fmtDateTime, fmtINR } from "../../utils/format";
 import { Badge, Banner, Button, EmptyState, Skeleton } from "../../components/ui";
 
-const ICON = { EMI: Landmark, BILL: ReceiptText, RECORDED: Wallet, UPI: ScanLine };
+const ICON = { BILL: ReceiptText, TRANSFER: ArrowLeftRight, UPI: ScanLine };
 
 /** One row of the activity feed (GET /activity). */
 export function ActivityRow({ item }) {
@@ -21,7 +21,7 @@ export function ActivityRow({ item }) {
       </span>
       <span className="text-right shrink-0">
         <span className="block text-sm font-semibold text-fg tabular">{item.amount ? fmtINR(item.amount) : "—"}</span>
-        <span className="block text-[11px] text-subtle">{item.kind === "RECORDED" ? fmtDate(item.at) : fmtDateTime(item.at)}</span>
+        <span className="block text-[11px] text-subtle">{fmtDateTime(item.at)}</span>
       </span>
       {/* Wrapper does the hiding: Badge's own inline-flex would otherwise override `hidden`. */}
       <span className="hidden sm:block shrink-0"><Badge tone={item.tone}>{item.status_label}</Badge></span>
@@ -36,7 +36,7 @@ export function ActivityRow({ item }) {
   );
 }
 
-/** Paged activity feed: every EMI payment, bill payment, recorded loan payment and UPI scan. */
+/** Paged activity feed: every bill payment, card-to-bank transfer and UPI scan. */
 export function ActivityList({ kind = "", version = 0, pageSize = 15, emptyTitle = "No activity yet", emptyText }) {
   const { api } = useAuth();
   const [items, setItems] = useState(null);

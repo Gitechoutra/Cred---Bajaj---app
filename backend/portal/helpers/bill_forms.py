@@ -4,7 +4,7 @@ import re
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
-from portal.helpers.emi import add_months, today_ist
+from portal.helpers.dates import add_months, today_ist
 from portal.helpers.bill_catalogue import CATEGORY_BY_CODE, VEHICLE_RE
 
 MOBILE_RE = re.compile(r'[6-9]\d{9}')

@@ -5,7 +5,7 @@
     POST  /{portal}/tickets/{id}/messages       reply (emails the customer); status defaults to WAITING_ON_CUSTOMER
     PATCH /{portal}/tickets/{id}                status / priority
     GET   /{portal}/payment-issues              failed, stuck (> 30 min) and refunded payments, last 30 days
-    GET   /{portal}/users/{user_id}/payments    a customer's EMI and bill payments
+    GET   /{portal}/users/{user_id}/payments    a customer's bill payments
 """
 
 from typing import Optional
@@ -117,7 +117,7 @@ def add_desk_routes(router, role):
     def issues():
         return ok(payment_issues())
 
-    @router.get('/users/{user_id}/payments', summary="A customer's payments", description='EMI and bill payments, newest first.')
+    @router.get('/users/{user_id}/payments', summary="A customer's payments", description='Bill payments, newest first.')
     def user_payments(user_id: str):
         u = find_customer(user_id)
         if u is None:

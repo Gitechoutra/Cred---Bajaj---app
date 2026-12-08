@@ -2,11 +2,6 @@
  *  Advisory only: the server re-validates everything. Each fn returns an error
  *  string or "" when valid. */
 
-const AMOUNT_RE = /^\d+(\.\d{1,2})?$/;
-
-export const cleanAmount = (v) => String(v ?? "").replace(/,/g, "").trim();
-export const digitsOnly = (v) => String(v ?? "").replace(/\D/g, "");
-
 export function validateMobile(v) {
   const d = String(v || "").replace(/[\s-]/g, "").replace(/^\+?91(?=\d{10}$)/, "");
   return /^[6-9]\d{9}$/.test(d) ? "" : "Enter a valid 10-digit Indian mobile number.";
@@ -58,17 +53,6 @@ export function validateIdentifier(v, pattern, label) {
   } catch {
     return "";
   }
-}
-
-export function validatePaymentAmount(v, payable) {
-  const s = cleanAmount(v);
-  if (!s) return "Enter an amount.";
-  if (!/^\d+(\.\d+)?$/.test(s)) return "Enter a positive amount in rupees.";
-  if (!AMOUNT_RE.test(s)) return "Amount can have at most 2 decimal places.";
-  const n = Number(s);
-  if (n < 1) return "Minimum payment is ₹1.00.";
-  if (payable !== null && payable !== undefined && n > Number(payable)) return "Amount cannot exceed the payable balance.";
-  return "";
 }
 
 export const newIdempotencyKey = () =>

@@ -6,7 +6,7 @@ import { LinkedCardTile } from "../../components/LinkedCardTile";
 import { Banner, Button, Card } from "../../components/ui";
 import { StepHeader } from "./OnboardingPage";
 
-/** Step 02 — link a credit card with an OTP. Optional: cards are only needed to pay EMIs by card, and
+/** Step 02 — link a credit card with an OTP. Optional: cards are only needed to pay bills by card, and
  *  linking needs SMS, so the step can be skipped and done later from Cards. */
 export function CardStep({ onboarding, go }) {
   const { api, user, refreshUser } = useAuth();

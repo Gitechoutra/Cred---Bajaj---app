@@ -4,7 +4,7 @@ browser says about itself.
 
     account   → verified mobile (implicit: the user exists) + full name + verified email
     card      → at least one credit card linked after the card OTP check, or skipped (optional:
-                cards are needed only to pay EMIs by card, and linking needs an SMS provider)
+                cards are needed only to pay bills by card, and linking needs an SMS provider)
     security  → MPIN set (biometrics are an optional extra on top of the MPIN)
     dashboard → all of the above
 

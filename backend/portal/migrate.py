@@ -91,6 +91,6 @@ def upgrade_database(revision='head', log=print, seed=True):
     if seed:
         from portal.seeders import run_all_seeders
         run_all_seeders()
-        log('Master data synced (card / loan providers, bill catalogue, staff accounts).')
+        log('Master data synced (card providers, bill catalogue, staff accounts).')
     db.session.remove()
     return done

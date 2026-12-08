@@ -51,7 +51,7 @@ from portal.helpers.bill_forms import (
     account_of, clean, next_cycle, next_due_from_day, parse_amount, upgrade_details, validate_details,
 )
 from portal.helpers.card_bills import apply_payment, open_bill, remaining
-from portal.helpers.emi import today_ist
+from portal.helpers.dates import today_ist
 from portal.helpers.encryption import blind_index, decrypt, encrypt
 from portal.helpers.onboarding import STEPS
 from portal.helpers.responses import fail, ok, server_error
@@ -60,7 +60,7 @@ from portal.models.base import iso, utcnow
 from portal.models.bill_pay import (
     BillCategories, BillPayments, Billers, FulfilmentStatus, RefundStatus, SavedBillers,
 )
-from portal.models.loan_payments import PaymentStatus
+from portal.models.bill_pay import PaymentStatus
 from portal.providers.bill_pay import registry
 from portal.providers.bill_pay.base import BillPayNotConfigured, BillProviderError
 from portal.ratelimit import rate_limit
@@ -81,8 +81,7 @@ MONTHLY_BILLS = {'MOBILE_POSTPAID', 'BROADBAND', 'CABLE_TV', 'ELECTRICITY', 'CRE
 # ── configuration ───────────────────────────────────────────────────────────
 
 def gateway_config():
-    """Cashfree for bill collection (the loan-settlement rule of /payments does not apply here:
-    a bill is paid to the biller by the bill-payment provider)."""
+    """Cashfree for bill collection (the biller is paid by the bill-payment provider)."""
     configured = bool(config.get('CASHFREE_APP_ID') and config.get('CASHFREE_SECRET_KEY'))
     env = cf.environment()
     return {'configured': configured, 'environment': env if configured else None,
@@ -670,7 +669,7 @@ def _entity_amount(entity):
 
 
 def apply_gateway_payment(txn, entity, via):
-    """Same rules as EMI payments: order id, amount and currency must match; SUCCESS is terminal."""
+    """Order id, amount and currency must match; SUCCESS is terminal."""
     if str(entity.get('order_id') or '') != txn.provider_order_id:
         raise ValueError('order mismatch')
     status = entity.get('payment_status')
@@ -824,7 +823,7 @@ def reconcile_fulfilment(txn):
 
 
 def handle_gateway_webhook(order_id, payment, event):
-    """Called by /payments/webhook (already signature-verified) for orders that are bill payments."""
+    """Called by /payments/webhook (already signature-verified) with every Cashfree order notification."""
     txn = BillPayments.query.filter_by(provider_order_id=order_id).first()
     if txn is None:
         return False

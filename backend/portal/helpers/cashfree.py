@@ -46,31 +46,6 @@ def environment():
     return 'production' if config.get('CASHFREE_ENV') == 'production' else 'sandbox'
 
 
-def payment_config():
-    """What the app may tell the browser about payments. Never includes the secret."""
-    app_id, secret = config.get('CASHFREE_APP_ID') or '', config.get('CASHFREE_SECRET_KEY') or ''
-    configured = bool(app_id and secret)
-    env = environment()
-    mode = 'live' if env == 'production' else 'test'
-    settlement = config.get('LOAN_SETTLEMENT_PROVIDER') or ''
-    # Live money must not be collected for an EMI we cannot remit to the lender.
-    live_blocked = configured and mode == 'live' and not settlement
-    return {
-        'configured': configured and not live_blocked,
-        'provider': 'CASHFREE' if configured else None,
-        'mode': mode if configured else None,               # test | live (stored on each payment)
-        'environment': env if configured else None,         # sandbox | production (for the JS SDK)
-        'settlement_configured': bool(settlement),
-        'message': (
-            'The payment provider (Cashfree) has not been configured for this app, so EMIs cannot be collected.'
-            if not configured else
-            'Live payments are disabled until a lender settlement partner is configured.' if live_blocked else
-            'Test mode (Cashfree sandbox) — no real money moves and the lender is not credited.' if mode == 'test' else
-            None
-        ),
-    }
-
-
 def _headers(idempotency_key=None):
     h = {
         'x-client-id': config['CASHFREE_APP_ID'],
@@ -111,15 +86,15 @@ def idempotency_uuid(user_public_id, key):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f'lendease:{user_public_id}:{key}'))
 
 
-def return_url_for(order_id, return_path=None):
-    base = (f"{config['FRONTEND_URL']}{return_path}" if return_path
-            else config.get('CASHFREE_RETURN_URL') or f"{config['FRONTEND_URL']}/dashboard/payment-return")
+def return_url_for(order_id, return_path):
+    """Where Cashfree sends the browser after checkout when it cannot stay in the pop-up (in-app browsers)."""
+    base = f"{config['FRONTEND_URL']}{return_path}"
     sep = '&' if '?' in base else '?'
     return f'{base}{sep}order_id={quote(order_id)}'
 
 
 def create_order(*, order_id, amount: Decimal, customer_id, phone, email, name, note, tags, idempotency_key,
-                 return_path=None):
+                 return_path):
     """Create a Cashfree order. Returns the OrderEntity (incl. payment_session_id)."""
     meta = {'return_url': return_url_for(order_id, return_path)}
     if config.get('CASHFREE_NOTIFY_URL'):
