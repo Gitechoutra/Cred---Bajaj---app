@@ -5,7 +5,7 @@ import re
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 
 from portal import db
 from portal.helpers.validators import money
@@ -51,29 +51,56 @@ def payment_owned(user_id, ref):
 def serialize_message(m, for_staff=False):
     if m.author_role == 'USER':
         name = (m.author.full_name if m.author else None) if for_staff else 'You'
+    elif m.author_role == 'SYSTEM':
+        name = 'Kredo (automatic)' if for_staff else 'Kredo Support'
     else:
         # Staff see who answered; customers see the team, not an individual's account name.
         name = ((m.author.full_name if m.author else None) or m.author_role.title()) if for_staff else 'Kredo Support'
-    return {'id': m.public_id, 'author_role': m.author_role, 'author_name': name, 'body': m.body,
-            'created_at': iso(m.created_at)}
+    out = {'id': m.public_id, 'author_role': m.author_role, 'author_name': name, 'body': m.body,
+           'created_at': iso(m.created_at),
+           'attachments': [{'id': a.public_id, 'filename': a.filename, 'content_type': a.content_type, 'size': a.size}
+                           for a in m.attachments]}
+    if for_staff:
+        out['internal'] = bool(m.is_internal)
+    return out
+
+
+def visible_messages(t, for_staff=False):
+    """Customers never see internal notes."""
+    return list(t.messages) if for_staff else [m for m in t.messages if not m.is_internal]
 
 
 def serialize_ticket(t, messages=False, for_staff=False):
-    last = t.messages[-1] if t.messages else None
+    msgs = visible_messages(t, for_staff)
+    public = [m for m in msgs if not m.is_internal]
+    last = public[-1] if public else None
+    status = t.status
     out = {
         'id': t.public_id, 'reference': t.reference, 'subject': t.subject, 'category': t.category,
-        'status': t.status, 'priority': t.priority, 'payment_ref': t.payment_ref,
+        'status': status, 'priority': t.priority, 'payment_ref': t.payment_ref,
         'created_at': iso(t.created_at), 'updated_at': iso(t.updated_at), 'last_message_at': iso(t.last_message_at),
-        'closed_at': iso(t.closed_at), 'message_count': len(t.messages),
+        'closed_at': iso(t.closed_at), 'message_count': len(public),
         'last_author_role': last.author_role if last else None,
-        'awaiting_reply_from': 'SUPPORT' if t.status in (TicketStatus.OPEN, TicketStatus.IN_PROGRESS) else
-                               'CUSTOMER' if t.status == TicketStatus.WAITING_ON_CUSTOMER else None,
+        'awaiting_reply_from': 'SUPPORT' if status in TicketStatus.SUPPORT_TURN else
+                               'CUSTOMER' if status == TicketStatus.WAITING_ON_CUSTOMER else None,
     }
     if for_staff:
+        from portal.helpers.desk import sla_state, staff_brief
         u = t.user
-        out['customer'] = {'user_id': u.public_id, 'full_name': u.full_name, 'email': u.email} if u else None
+        out['customer'] = {'user_id': u.public_id, 'full_name': u.full_name, 'email': u.email,
+                           'mobile_number': u.masked_mobile, 'status': u.status} if u else None
+        out['assignee'] = staff_brief(t.assignee)
+        out['assigned_at'] = iso(t.assigned_at)
+        out['accepted_at'] = iso(t.accepted_at)
+        out['source'] = t.source
+        out['created_by'] = staff_brief(t.creator)
+        out['escalation_level'] = t.escalation_level
+        out['escalated_at'] = iso(t.escalated_at)
+        out['sla'] = sla_state(t)
+        out['note_count'] = sum(1 for m in msgs if m.is_internal)
+        out['attachment_count'] = len(t.attachments)
     if messages:
-        out['messages'] = [serialize_message(m, for_staff) for m in t.messages]
+        out['messages'] = [serialize_message(m, for_staff) for m in msgs]
     return out
 
 
@@ -84,34 +111,85 @@ def add_message(t, author, role, body):
     t.last_message_at = now
 
 
-def tickets_query(status='', q=''):
+SORTS = ('urgency', 'newest', 'oldest', 'updated', 'due')
+
+
+def tickets_query(status='', q='', assignee='', me=None, priority='', category='', source='', sla='', sort='', viewer=None):
+    """`assignee`: '' (anyone) | 'me' (needs `me`, the staff user id) | 'unassigned' | a staff public id.
+    `viewer` (a staff user) limits Support agents to their own tickets and the unassigned queue."""
+    from portal.helpers.desk import priority_rank, sla_filter, visible_tickets
+    from portal.models.support import TicketPriority, TicketSource
+    from portal.models.users import Users
     query = SupportTickets.query
+    if viewer is not None:
+        query = visible_tickets(query, viewer)
+    assignee = (assignee or '').strip()[:32]
+    if assignee == 'unassigned':
+        query = query.filter(SupportTickets.assigned_to.is_(None))
+    elif assignee == 'me' and me is not None:
+        query = query.filter(SupportTickets.assigned_to == me)
+    elif assignee and assignee != 'me':
+        staff = Users.query.filter_by(public_id=assignee).first()
+        query = query.filter(SupportTickets.assigned_to == (staff.user_id if staff else -1))
     status = (status or 'ACTIVE').upper()
     if status == 'ALL':
         pass
+    elif status == 'UNRESOLVED':
+        query = query.filter(SupportTickets.status.notin_([TicketStatus.RESOLVED, TicketStatus.CLOSED]))
+    elif status == 'NEEDS_REPLY':
+        query = query.filter(SupportTickets.status.in_(TicketStatus.SUPPORT_TURN))
     elif status not in TicketStatus.CHOICES:              # ACTIVE (default)
         query = query.filter(SupportTickets.status.in_(TicketStatus.ACTIVE))
     else:
         query = query.filter(SupportTickets.status == status)
+    priority = (priority or '').upper()
+    if priority in TicketPriority.CHOICES:
+        query = query.filter(SupportTickets.priority == priority)
+    category = (category or '').upper()
+    if category in TicketCategory.CHOICES:
+        query = query.filter(SupportTickets.category == category)
+    source = (source or '').upper()
+    if source in TicketSource.CHOICES:
+        query = query.filter(SupportTickets.source == source)
+    sla = (sla or '').upper()
+    if sla in ('BREACHED', 'AT_RISK', 'ON_TRACK'):
+        query = sla_filter(query, sla)
     q = (q or '').strip()[:60]
     if q:
-        from portal.models.users import Users
         like = f'%{q.lower()}%'
-        query = query.join(Users, Users.user_id == SupportTickets.user_id).filter(or_(
-            func.lower(SupportTickets.subject).like(like), func.lower(SupportTickets.reference).like(like),
-            func.lower(Users.email).like(like), func.lower(Users.full_name).like(like),
-            func.lower(func.coalesce(SupportTickets.payment_ref, '')).like(like)))
-    # High priority first, then the ones waiting longest for a reply.
-    return query.order_by((SupportTickets.priority == 'HIGH').desc(), SupportTickets.last_message_at.asc())
+        conds = [func.lower(SupportTickets.subject).like(like), func.lower(SupportTickets.reference).like(like),
+                 func.lower(Users.email).like(like), func.lower(Users.full_name).like(like),
+                 func.lower(func.coalesce(SupportTickets.payment_ref, '')).like(like), Users.public_id == q,
+                 SupportTickets.public_id == q]
+        digits = re.sub(r'\D', '', q)
+        if len(digits) >= 4:
+            conds.append(Users.mobile_number.like(f'%{digits}%'))
+        query = query.join(Users, Users.user_id == SupportTickets.user_id).filter(or_(*conds))
+    sort = (sort or 'urgency').lower()
+    T = SupportTickets
+    if sort == 'newest':
+        return query.order_by(T.created_at.desc(), T.ticket_id.desc())
+    if sort == 'oldest':
+        return query.order_by(T.created_at.asc(), T.ticket_id.asc())
+    if sort == 'updated':
+        return query.order_by(T.last_message_at.desc())
+    due = func.coalesce(case((T.first_response_at.is_(None), T.response_due_at), else_=T.resolution_due_at), T.created_at)
+    if sort == 'due':
+        return query.order_by(due.asc())
+    # Urgency (default): most urgent priority first, then the nearest SLA deadline.
+    return query.order_by(priority_rank().desc(), due.asc(), T.created_at.asc())
 
 
-def ticket_counts():
-    rows = dict(db.session.query(SupportTickets.status, func.count(SupportTickets.ticket_id))
-                .group_by(SupportTickets.status).all())
-    return {'open': rows.get(TicketStatus.OPEN, 0), 'in_progress': rows.get(TicketStatus.IN_PROGRESS, 0),
-            'waiting_on_customer': rows.get(TicketStatus.WAITING_ON_CUSTOMER, 0),
-            'resolved': rows.get(TicketStatus.RESOLVED, 0), 'closed': rows.get(TicketStatus.CLOSED, 0),
-            'needs_reply': rows.get(TicketStatus.OPEN, 0) + rows.get(TicketStatus.IN_PROGRESS, 0)}
+def ticket_counts(query=None):
+    base = query if query is not None else db.session.query(SupportTickets)
+    rows = dict(base.with_entities(SupportTickets.status, func.count(SupportTickets.ticket_id))
+                .group_by(SupportTickets.status).order_by(None).all())
+    g = lambda k: rows.get(k, 0)                              # noqa: E731
+    return {'open': g(TicketStatus.OPEN), 'assigned': g(TicketStatus.ASSIGNED), 'in_progress': g(TicketStatus.IN_PROGRESS),
+            'waiting_on_customer': g(TicketStatus.WAITING_ON_CUSTOMER), 'escalated': g(TicketStatus.ESCALATED),
+            'resolved': g(TicketStatus.RESOLVED), 'closed': g(TicketStatus.CLOSED),
+            'needs_reply': sum(g(s) for s in TicketStatus.SUPPORT_TURN),
+            'active': sum(g(s) for s in TicketStatus.ACTIVE), 'all': sum(rows.values())}
 
 
 # ── payments, for staff ─────────────────────────────────────────────────────

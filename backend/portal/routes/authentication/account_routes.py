@@ -324,7 +324,10 @@ def erase_customer(user):
     for model in (CardBills, ReminderLogs):
         model.query.filter(model.user_id == uid).delete(synchronize_session=False)
     for t in SupportTickets.query.filter_by(user_id=uid).all():
-        db.session.delete(t)                              # cascades to its messages
+        db.session.delete(t)                              # cascades to messages, notes, files, history, escalations
+    from portal.models.support import PaymentCases
+    for c in PaymentCases.query.filter_by(user_id=uid).all():
+        db.session.delete(c)                              # support investigations of their payments (and notes)
     revoke_all_sessions(uid, 'ACCOUNT_DELETED')
     user.full_name = user.email = user.mobile_number = None
     user.password_hash = user.password_set_at = user.mpin_hash = user.mpin_set_at = None

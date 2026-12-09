@@ -226,9 +226,10 @@ def test_staff_answer_tickets(app, sent_otps, monkeypatch, portal, creds):
     r = _ok(s.patch(f"/v1/{portal}/tickets/{t['id']}", json={'status': 'RESOLVED', 'priority': 'HIGH'}, headers=auth(st)))['ticket']
     assert r['status'] == 'RESOLVED' and r['priority'] == 'HIGH'
     assert _ok(s.get(f'/v1/{portal}/tickets?status=ALL&q=paid', headers=auth(st)))['total'] == 1
-    # A customer reply reopens a resolved request.
+    # A customer reply reopens a resolved request — back with the agent who answered first (they own it now).
     _ok(c.post(f"/v1/help/tickets/{t['id']}/messages", json={'message': 'Still not credited.'}, headers=auth(token)), 201)
-    assert _ok(s.get(f"/v1/{portal}/tickets/{t['id']}", headers=auth(st)))['ticket']['status'] == 'OPEN'
+    back = _ok(s.get(f"/v1/{portal}/tickets/{t['id']}", headers=auth(st)))['ticket']
+    assert back['status'] == 'IN_PROGRESS' and back['assignee']['email'] == creds[0]
 
 
 def test_customers_cannot_use_staff_desk(app, sent_otps):

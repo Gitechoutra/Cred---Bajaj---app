@@ -285,3 +285,59 @@ def test_account_deletion_erases_bank_details(app, sent_otps, provider):
     row = BankAccounts.query.one()
     assert row.status == 'REMOVED' and row.account_number_encrypted is None and row.name_at_bank is None
     assert CardTransfers.query.one().status == 'SUCCESS'                         # the record is kept
+
+
+# ── below every bill category, and managing saved accounts ──────────────────
+
+def test_transfer_for_a_bill_category_without_a_saved_bill(app, sent_otps, provider):
+    c, token, card, bill, bank = _setup(app, sent_otps)
+    base = {'card_id': card['card_id'], 'bank_account_id': bank['id'], 'amount': '1200'}
+    r = c.post('/v1/card-transfers', json={**base, 'category': 'NOT_A_THING', 'idempotency_key': idem()}, headers=auth(token))
+    assert r.status_code == 400 and 'category' in r.json()['response']['errors']
+    assert CardTransfers.query.count() == 0
+
+    rv = _ok(c.post('/v1/card-transfers/review', json={**base, 'category': 'electricity'}, headers=auth(token)))
+    assert rv['for'] == 'Electricity Bill' and 'fee_percent' in rv
+    t = _ok(c.post('/v1/card-transfers', json={**base, 'category': 'ELECTRICITY', 'idempotency_key': idem()},
+                   headers=auth(token)), 201)['transfer']
+    row = CardTransfers.query.one()
+    assert row.bill_category == 'ELECTRICITY' and row.bill_name == 'Electricity Bill' and row.saved_biller_id is None
+    assert t['transfer_id']
+    got = lambda q: [h['transfer_id'] for h in _ok(c.get(f'/v1/card-transfers?{q}', headers=auth(token)))['transfers']]  # noqa: E731
+    assert got('category=ELECTRICITY') == [t['transfer_id']] and got('category=WATER') == []
+
+
+def test_edit_saved_bank_account(app, sent_otps, provider):
+    c, token, card, bill, bank = _setup(app, sent_otps)
+    lst = _ok(c.get('/v1/card-transfers/bank-accounts', headers=auth(token)))
+    assert lst['max'] == 5 and lst['bank_accounts'][0]['transfers'] == 0
+    url = f"/v1/card-transfers/bank-accounts/{bank['id']}"
+    r = c.put(url, json=BANK, headers=auth(token))                                # nothing changed
+    assert r.status_code == 400 and r.json()['response']['code'] == 'NO_CHANGE'
+
+    t = _ok(_create(c, token, card, bank, bill), 201)['transfer']
+    new = {**BANK, 'account_number': '60200987654321', 'confirm_account_number': '60200987654321', 'ifsc': 'ICIC0000456'}
+    r = c.put(url, json=new, headers=auth(token))
+    assert r.status_code == 409 and r.json()['response']['code'] == 'TRANSFER_IN_PROGRESS'
+    provider.settle(t['transaction_id'], 'SUCCESS', bank_ref='UTR7')
+    _ok(c.get(f"/v1/card-transfers/{t['transfer_id']}", headers=auth(token)))
+    assert _ok(c.get('/v1/card-transfers/bank-accounts', headers=auth(token)))['bank_accounts'][0]['transfers'] == 1
+
+    bad = {**new, 'account_number': '60200987650000', 'confirm_account_number': '60200987650000'}
+    assert c.put(url, json=bad, headers=auth(token)).status_code == 422             # fails verification: old one kept
+    assert [b['id'] for b in _ok(c.get('/v1/card-transfers/bank-accounts', headers=auth(token)))['bank_accounts']] == [bank['id']]
+
+    b2 = _ok(c.put(url, json=new, headers=auth(token)))['bank_account']
+    assert b2['id'] != bank['id'] and b2['masked_number'] == '•••• 4321' and b2['ifsc'] == 'ICIC0000456'
+    assert [b['id'] for b in _ok(c.get('/v1/card-transfers/bank-accounts', headers=auth(token)))['bank_accounts']] == [b2['id']]
+    db.session.expire_all()
+    old = BankAccounts.query.filter_by(public_id=bank['id']).one()
+    assert old.status == 'REMOVED' and old.account_number_encrypted is None
+    past = _ok(c.get(f"/v1/card-transfers/{t['transfer_id']}", headers=auth(token)))['transfer']
+    assert past['status'] == 'SUCCESS' and '6789' in json.dumps(past)             # history keeps the old account
+    assert c.put(url, json=new, headers=auth(token)).status_code == 404            # the retired one can't be edited
+
+    from portal.providers.card_transfer import registry
+    registry.set_test_provider(None)
+    r = c.put(f"/v1/card-transfers/bank-accounts/{b2['id']}", json=BANK, headers=auth(token))
+    assert r.status_code == 503 and r.json()['response']['code'] == 'CARD_TRANSFER_NOT_SUPPORTED'

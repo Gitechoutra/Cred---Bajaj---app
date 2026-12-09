@@ -145,10 +145,12 @@ def create_app(config_name=None) -> FastAPI:
             bootstrap_database(config, logger)
             from portal import scheduler
             scheduler.start()                       # daily due-date reminders (REMINDERS_ENABLED)
+            scheduler.start_desk()                  # support desk: SLA breaches, alerts (not when TESTING)
         yield
         if not config.get('TESTING'):
             from portal import scheduler
             scheduler.stop()
+            scheduler.stop_desk()
         if db.engine is not None:
             db.engine.dispose()
 

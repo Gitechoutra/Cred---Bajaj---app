@@ -15,7 +15,8 @@ class UserStatus:
 
 class UserRole:
     """USER = a customer (registers in the app). ADMIN / SUPPORT = staff accounts, created and
-    kept in sync from .env at startup (portal/seeders/seed_staff_accounts.py) — at most one each."""
+    kept in sync from .env at startup (portal/seeders/seed_staff_accounts.py). Admin can add more SUPPORT
+    accounts (support agents / senior support) in the console; their desk level lives in staff_profiles."""
     USER = 'USER'
     ADMIN = 'ADMIN'
     SUPPORT = 'SUPPORT'

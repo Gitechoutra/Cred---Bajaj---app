@@ -1,4 +1,4 @@
-"""In-process daily job runner (due-date reminders).
+"""In-process job runners: daily due-date reminders, and the support-desk sweep (every minute).
 
 Started with the API (portal/__init__.py lifespan) when REMINDERS_ENABLED is on. It runs once a day
 at REMINDER_HOUR_IST (and once shortly after start-up, so a restart late in the day still sends
@@ -57,3 +57,33 @@ def start():
 
 def stop():
     _stop.set()
+
+
+# ── support desk: SLA breaches, overlooked tickets, payment-failure tickets (every minute) ──
+
+_desk_stop = threading.Event()
+_desk_thread = None
+
+
+def _desk_loop(every):
+    from portal.helpers.desk import sweep_if_due
+    while not _desk_stop.wait(every):
+        try:
+            sweep_if_due(min_interval=every // 2)
+        finally:
+            db.session.remove()
+
+
+def start_desk(every=60):
+    """Started with the API (not in TESTING). The same sweep also runs on desk requests, at most every 30 s."""
+    global _desk_thread
+    if config.get('TESTING') or (_desk_thread and _desk_thread.is_alive()):
+        return
+    _desk_stop.clear()
+    _desk_thread = threading.Thread(target=_desk_loop, args=(every,), name='kredo-desk', daemon=True)
+    _desk_thread.start()
+    app_logger.info('[desk] SLA / escalation sweep started (every minute)')
+
+
+def stop_desk():
+    _desk_stop.set()

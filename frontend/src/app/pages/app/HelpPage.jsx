@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
-import { ChevronRight, LifeBuoy, Send } from "lucide-react";
+import { ChevronRight, LifeBuoy, Paperclip, Send } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDateTime } from "../../utils/format";
 import { Badge, Banner, Button, Card, EmptyState, Field, Skeleton, inputCls, useToast } from "../../components/ui";
@@ -8,14 +8,30 @@ import { PageHeader } from "./AppShell";
 
 export const TICKET_STATUS = {
   OPEN: { label: "Waiting for support", tone: "warning" },
+  ASSIGNED: { label: "With an agent", tone: "warning" },
+  ESCALATED: { label: "With a senior specialist", tone: "warning" },
   IN_PROGRESS: { label: "In progress", tone: "warning" },
   WAITING_ON_CUSTOMER: { label: "Support replied", tone: "success" },
   RESOLVED: { label: "Resolved", tone: "neutral" },
   CLOSED: { label: "Closed", tone: "neutral" },
 };
 export const CATEGORY_LABEL = {
-  PAYMENT: "A payment", BILL: "Bills & recharges", CARD: "Cards", ACCOUNT: "My account", OTHER: "Something else",
+  PAYMENT: "A payment", BILL: "Bills & recharges", CARD: "Cards", ACCOUNT: "My account", COMPLAINT: "A complaint", OTHER: "Something else",
 };
+
+/** A file support attached to a reply; downloaded with the session (it is not a public link). */
+function AttachmentLink({ ticketId, a }) {
+  const { download } = useAuth();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button type="button" disabled={busy} title={`Download ${a.filename}`}
+      onClick={async () => { setBusy(true); const r = await download(`/help/tickets/${ticketId}/attachments/${a.id}`, a.filename); setBusy(false); if (!r.ok) toast("error", r.message); }}
+      className="inline-flex items-center gap-1.5 max-w-full h-8 px-2.5 rounded-lg border border-line-strong bg-surface text-xs text-fg hover:bg-surface-2 disabled:opacity-60">
+      <Paperclip className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden /><span className="truncate">{a.filename}</span>
+    </button>
+  );
+}
 
 function NewRequest({ onCreated, initialRef }) {
   const { api } = useAuth();
@@ -179,6 +195,11 @@ export function TicketPage() {
                   <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${mine ? "bg-accent-soft border border-mint-600/30" : "bg-surface-2 border border-line"}`}>
                     <p className="text-xs font-semibold text-muted">{m.author_name} · {fmtDateTime(m.created_at)}</p>
                     <p className="text-sm text-fg mt-1 whitespace-pre-wrap break-words">{m.body}</p>
+                    {m.attachments?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {m.attachments.map((a) => <AttachmentLink key={a.id} ticketId={t.id} a={a} />)}
+                      </div>
+                    )}
                   </div>
                 </li>
               );

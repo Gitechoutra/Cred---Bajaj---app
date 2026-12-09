@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { AlertTriangle, ArrowRightLeft, CheckCircle2, ChevronRight, Clock, CreditCard, Landmark, Loader2, Plus, ReceiptText, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, CheckCircle2, ChevronRight, Clock, CreditCard, Landmark, Loader2, Pencil, Plus, ReceiptText, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtDateTime, fmtINR } from "../../utils/format";
 import { DUE_STATE, dueText } from "../../utils/bills";
 import { newIdempotencyKey } from "../../utils/validation";
-import { Badge, Banner, Button, Card, EmptyState, Field, ModalShell, Row, Skeleton, inputCls, useToast } from "../../components/ui";
+import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, Field, ModalShell, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { useApp } from "./AppContext";
 import { PageHeader } from "./AppShell";
 
@@ -24,6 +24,7 @@ export const TRANSFER_STATE = {
   CANCELLED: { label: "Cancelled", tone: "neutral" },
 };
 const OPEN = ["CREATED", "PROCESSING"];
+const BANK_ACCOUNTS = "/dashboard/bill-pay/bank-accounts";
 
 export function useTransferConfig() {
   const { api } = useAuth();
@@ -59,7 +60,8 @@ export function OtherBillsPage() {
   return (
     <>
       <PageHeader back={{ to: "/dashboard/bill-pay", label: "Bills & Payments" }} title="Other Bills"
-        text="All the bills you've added. Pay / Transfer moves money from your linked credit card to your own bank account." />
+        text="All the bills you've added. Pay / Transfer moves money from your linked credit card to your own bank account."
+        action={<Link to={BANK_ACCOUNTS} className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline underline-offset-4"><Landmark className="w-4 h-4" aria-hidden />Saved bank accounts</Link>} />
 
       {cfg && !cfg.available && (
         <div className="mb-6">
@@ -135,8 +137,8 @@ export function TransferRow({ t }) {
 
 /* ── Pay / Transfer dialog ──────────────────────────────────────────────── */
 
-/** Also opened from Home → Transfer to self, where there is no bill (`bill` is null). */
-export function TransferDialog({ bill = null, cfg, onClose }) {
+/** Also opened from Home → Transfer to self (no bill) and below every bill category (`category`, no saved bill). */
+export function TransferDialog({ bill = null, category = null, cfg, onClose }) {
   const { api } = useAuth();
   const navigate = useNavigate();
   const [cards, setCards] = useState(null);
@@ -168,7 +170,8 @@ export function TransferDialog({ bill = null, cfg, onClose }) {
     loadBanks();
   }, [api, loadBanks]);
 
-  const body = { card_id: cardId, bank_account_id: bankId, amount: amount.trim(), ...(bill ? { saved_biller_id: bill.id } : {}) };
+  const body = { card_id: cardId, bank_account_id: bankId, amount: amount.trim(),
+    ...(bill ? { saved_biller_id: bill.id } : category ? { category: category.code } : {}) };
 
   const doReview = async () => {
     setBusy(true); setErrors({}); setNotice("");
@@ -191,8 +194,8 @@ export function TransferDialog({ bill = null, cfg, onClose }) {
   };
 
   return (
-    <ModalShell title={bill ? "Pay / Transfer" : "Transfer to self"} onClose={onClose} busy={busy}
-      subtitle={bill ? `${bill.nickname || bill.biller_name} · ${bill.category_name}` : "From your credit card to your own bank account"}>
+    <ModalShell title={bill ? "Pay / Transfer" : category ? "Credit card → bank transfer" : "Transfer to self"} onClose={onClose} busy={busy}
+      subtitle={bill ? `${bill.nickname || bill.biller_name} · ${bill.category_name}` : category ? `${category.emoji} ${category.name} · to your own bank account` : "From your credit card to your own bank account"}>
       {!available ? (
         <div className="space-y-4">
           <Banner tone="warn" icon={AlertTriangle} title="Not available">{cfg?.reason}</Banner>
@@ -202,10 +205,11 @@ export function TransferDialog({ bill = null, cfg, onClose }) {
       ) : review ? (
         <div className="space-y-4">
           <div className="rounded-2xl border border-line bg-surface-2 p-4">
+            {review.for && <Row k="For" v={review.for} />}
             <Row k="From card" v={review.card.masked_number} />
             <Row k="To your bank account" v={`${review.bank_account.bank_name || review.bank_account.ifsc} ${review.bank_account.masked_number}`} />
             <Row k="Amount to your account" v={<span className="tabular">{fmtINR(review.amount)}</span>} />
-            <Row k="Fee" v={<span className="tabular">{fmtINR(review.fee)}</span>} />
+            <Row k={Number(review.fee_percent) > 0 ? `Fee (${Number(review.fee_percent)}%)` : "Fee"} v={<span className="tabular">{fmtINR(review.fee)}</span>} />
             <Row k="Charged to your card" v={<span className="tabular font-bold">{fmtINR(review.total)}</span>} strong />
           </div>
           <p className="text-xs text-muted">You'll authorise the charge on your card on the provider's secure page. Your card issuer may treat this as a cash-advance-type transaction and charge its own fees and interest.</p>
@@ -233,7 +237,10 @@ export function TransferDialog({ bill = null, cfg, onClose }) {
           </fieldset>
 
           <fieldset>
-            <legend className="text-sm font-medium text-fg mb-1.5">Your bank account</legend>
+            <legend className="w-full flex items-center justify-between gap-2 text-sm font-medium text-fg mb-1.5">
+              Your bank account
+              {banks?.length > 0 && <Link to={BANK_ACCOUNTS} className="text-xs font-semibold text-accent hover:underline underline-offset-4">Manage</Link>}
+            </legend>
             {banks === null ? <Skeleton className="h-14" /> : (
               <div className="space-y-2">
                 {banks.map((b) => (
@@ -279,10 +286,11 @@ function Choice({ name, checked, onChange, icon: Icon, title, sub }) {
   );
 }
 
-function BankAccountForm({ onAdded, onCancel }) {
+/** Add a bank account, or — with `account` — replace a saved one with corrected details (verified again). */
+function BankAccountForm({ account = null, onAdded, onCancel }) {
   const { api, user } = useAuth();
   const toast = useToast();
-  const [f, setF] = useState({ holder_name: user?.full_name || "", account_number: "", confirm_account_number: "", ifsc: "" });
+  const [f, setF] = useState({ holder_name: user?.full_name || "", account_number: "", confirm_account_number: "", ifsc: account?.ifsc || "" });
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -291,7 +299,8 @@ function BankAccountForm({ onAdded, onCancel }) {
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setErrors({}); setNotice("");
-    const r = await api("/card-transfers/bank-accounts", { method: "POST", body: f });
+    const r = account ? await api(`/card-transfers/bank-accounts/${account.id}`, { method: "PUT", body: f })
+      : await api("/card-transfers/bank-accounts", { method: "POST", body: f });
     setBusy(false);
     if (r.ok) { toast("success", r.data.message); onAdded(r.data.bank_account); return; }
     setErrors(r.errors); setNotice(Object.keys(r.errors).length ? "" : r.message);
@@ -299,8 +308,11 @@ function BankAccountForm({ onAdded, onCancel }) {
 
   return (
     <form onSubmit={submit} className="rounded-2xl border border-line p-4 space-y-3" noValidate>
-      <p className="text-sm font-semibold text-fg">Add your bank account</p>
-      <p className="text-xs text-muted">It must be in your own name. The bank confirms the account and the name on it before it can be used.</p>
+      <p className="text-sm font-semibold text-fg">{account ? `Update ${account.bank_name || account.ifsc} ${account.masked_number}` : "Add your bank account"}</p>
+      <p className="text-xs text-muted">
+        It must be in your own name. The bank confirms the account and the name on it before it can be used.
+        {account && " Enter the full account number again — it's never shown back. Past transfers keep the old details."}
+      </p>
       <Field label="Account holder name" error={errors.holder_name}>{(p) => <input {...p} className={inputCls(errors.holder_name)} value={f.holder_name} onChange={set("holder_name")} autoComplete="name" />}</Field>
       <Field label="Account number" error={errors.account_number}>{(p) => <input {...p} inputMode="numeric" className={inputCls(errors.account_number)} value={f.account_number} onChange={set("account_number")} autoComplete="off" />}</Field>
       <Field label="Confirm account number" error={errors.confirm_account_number}>{(p) => <input {...p} inputMode="numeric" className={inputCls(errors.confirm_account_number)} value={f.confirm_account_number} onChange={set("confirm_account_number")} autoComplete="off" onPaste={(e) => e.preventDefault()} />}</Field>
@@ -308,9 +320,179 @@ function BankAccountForm({ onAdded, onCancel }) {
       {notice && <Banner tone="error">{notice}</Banner>}
       <div className="flex gap-2">
         <Button variant="secondary" size="sm" onClick={onCancel} disabled={busy}>Cancel</Button>
-        <Button type="submit" size="sm" loading={busy}>Verify & add</Button>
+        <Button type="submit" size="sm" loading={busy}>{account ? "Verify & save" : "Verify & add"}</Button>
       </div>
     </form>
+  );
+}
+
+/* ── below every bill category ──────────────────────────────────────────── */
+
+/**
+ * "Credit card → bank transfer" under a bill category's form. `bill` is the saved bill being viewed, if any.
+ * Availability, limits, fees and status all come from the server; nothing here assumes a transfer worked.
+ */
+export function CategoryTransferPanel({ cat, bill = null }) {
+  const { api } = useAuth();
+  const cfg = useTransferConfig();
+  const [open, setOpen] = useState(false);
+  const [recent, setRecent] = useState(null);
+
+  const load = useCallback(async () => {
+    const q = bill ? `saved_biller_id=${encodeURIComponent(bill.id)}` : `category=${encodeURIComponent(cat.code)}`;
+    const r = await api(`/card-transfers?${q}&limit=5`);
+    setRecent(r.ok ? r.data.transfers : []);
+  }, [api, bill, cat.code]);
+  useEffect(() => { load(); }, [load]);
+
+  const available = !!cfg?.available;
+  return (
+    <Card className="p-5 sm:p-6" aria-labelledby={`xfer-${cat.code}`}>
+      <div className="flex flex-wrap items-start gap-3">
+        <span aria-hidden className="w-11 h-11 rounded-2xl bg-accent-soft flex items-center justify-center shrink-0"><ArrowRightLeft className="w-5 h-5 text-accent" /></span>
+        <div className="min-w-0 flex-1 basis-56">
+          <h2 id={`xfer-${cat.code}`} className="text-base font-bold text-fg flex flex-wrap items-center gap-2">
+            Credit card → bank transfer
+            {cfg && <Badge tone={available ? "success" : "neutral"}>{available ? "Available" : "Unavailable"}</Badge>}
+          </h2>
+          <p className="text-sm text-muted mt-1">
+            Move money from your linked credit card to your own verified bank account{bill ? ` for ${bill.nickname || bill.biller_name}` : ` for your ${cat.name.toLowerCase()}`}.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Link to={BANK_ACCOUNTS} className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl text-sm font-semibold text-accent hover:bg-accent-soft whitespace-nowrap flex-1 sm:flex-none">
+            <Landmark className="w-4 h-4" aria-hidden />Bank accounts
+          </Link>
+          <Button size="sm" className="whitespace-nowrap flex-1 sm:flex-none" onClick={() => setOpen(true)} disabled={!cfg}>
+            <ArrowRightLeft className="w-4 h-4" aria-hidden />Transfer amount
+          </Button>
+        </div>
+      </div>
+
+      {cfg === null ? <Skeleton className="h-12 mt-4" /> : available ? (
+        cfg.limits && (
+          <p className="text-xs text-muted mt-4 flex items-start gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-mint-600 shrink-0" aria-hidden />
+            <span>
+              {fmtINR(cfg.limits.min, { decimals: 0 })} – {fmtINR(cfg.limits.max, { decimals: 0 })} per transfer · {fmtINR(cfg.limits.daily, { decimals: 0 })} a day
+              {Number(cfg.fee_percent) > 0 ? ` · ${Number(cfg.fee_percent)}% fee` : ""}. You authorise every charge on the provider's secure page — your card number, CVV and PIN never reach Kredo.
+            </span>
+          </p>
+        )
+      ) : (
+        <div className="mt-4"><Banner tone="warn" icon={AlertTriangle} title="Not available right now">{cfg.reason} No money is charged.</Banner></div>
+      )}
+
+      {recent?.length > 0 && (
+        <div className="mt-4 border-t border-line pt-2">
+          <p className="text-xs font-semibold text-muted uppercase tracking-wide pt-2">Recent transfers</p>
+          <ul className="divide-y divide-line">{recent.map((t) => <TransferRow key={t.transfer_id} t={t} />)}</ul>
+          <Link to="/dashboard/history?tab=transfers" className="inline-block mt-2 text-xs font-semibold text-accent hover:underline underline-offset-4">All transfers</Link>
+        </div>
+      )}
+
+      {open && <TransferDialog bill={bill} category={bill ? null : cat} cfg={cfg} onClose={() => { setOpen(false); load(); }} />}
+    </Card>
+  );
+}
+
+/* ── /dashboard/bill-pay/bank-accounts ───────────────────────────────────── */
+
+/** Saved beneficiaries: the customer's own verified bank accounts — view, update (re-verified) and remove. */
+export function BankAccountsPage() {
+  const { api } = useAuth();
+  const toast = useToast();
+  const cfg = useTransferConfig();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [mode, setMode] = useState(null);          // null | {add:true} | {edit: account}
+  const [removing, setRemoving] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const r = await api("/card-transfers/bank-accounts");
+    if (r.ok) { setData(r.data); setError(""); } else setError(r.message);
+  }, [api]);
+  useEffect(() => { load(); }, [load]);
+
+  const remove = async () => {
+    setBusy(true);
+    const r = await api(`/card-transfers/bank-accounts/${removing.id}`, { method: "DELETE" });
+    setBusy(false);
+    if (!r.ok) { toast("error", r.message); return; }
+    toast("success", r.data.message || "Bank account removed.");
+    setRemoving(null); load();
+  };
+
+  const list = data?.bank_accounts || [];
+  const available = !!cfg?.available;
+  const full = data && list.length >= (data.max || 5);
+  return (
+    <>
+      <PageHeader back={{ to: "/dashboard/bill-pay", label: "Bills & Payments" }} title="Saved bank accounts"
+        text="Your own bank accounts that credit card transfers can be sent to. Each one is verified with the bank in your name." />
+
+      {cfg && !available && (
+        <div className="mb-6"><Banner tone="warn" icon={AlertTriangle} title="Credit card to bank transfers aren't available">{cfg.reason} Accounts can't be added or updated until then.</Banner></div>
+      )}
+
+      <Card className="p-4 sm:p-6 max-w-3xl">
+        {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner>
+          : data === null ? <div className="space-y-2.5">{[0, 1].map((i) => <Skeleton key={i} className="h-20" />)}</div>
+          : (
+            <>
+              {list.length === 0 && !mode && (
+                <EmptyState icon={Landmark} title="No saved bank accounts"
+                  text={available ? "Add your own bank account to receive money from your credit card." : "You can add one once transfers are available."} />
+              )}
+              <ul className="divide-y divide-line">
+                {list.map((b) => (
+                  <li key={b.id} className="py-4">
+                    {mode?.edit?.id === b.id ? (
+                      <BankAccountForm account={b} onCancel={() => setMode(null)} onAdded={() => { setMode(null); load(); }} />
+                    ) : (
+                      <div className="flex flex-wrap sm:flex-nowrap items-start gap-3">
+                        <span aria-hidden className="w-11 h-11 rounded-2xl bg-surface-2 flex items-center justify-center shrink-0"><Landmark className="w-5 h-5 text-accent" /></span>
+                        <div className="min-w-0 flex-1 basis-48">
+                          <p className="text-sm font-bold text-fg truncate tabular">{b.bank_name || b.ifsc} {b.masked_number}</p>
+                          <p className="text-xs text-muted truncate">{b.holder_name} · IFSC {b.ifsc}</p>
+                          <p className="text-xs text-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <Badge tone="success">Verified{b.verified_at ? ` ${fmtDate(b.verified_at)}` : ""}</Badge>
+                            <span>{b.transfers ? `${b.transfers} transfer${b.transfers === 1 ? "" : "s"}` : "Not used yet"}{b.last_used_at ? ` · last ${fmtDate(b.last_used_at)}` : ""}</span>
+                          </p>
+                        </div>
+                        <div className="flex gap-2 ml-auto">
+                          <Button size="sm" variant="secondary" onClick={() => setMode({ edit: b })} disabled={!available || !!mode} aria-label={`Edit ${b.masked_number}`}>
+                            <Pencil className="w-4 h-4" aria-hidden />Edit
+                          </Button>
+                          <Button size="sm" variant="secondary" onClick={() => setRemoving(b)} disabled={!!mode} aria-label={`Remove ${b.masked_number}`}>
+                            <Trash2 className="w-4 h-4" aria-hidden />Remove
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <div className="pt-4">
+                {mode?.add ? (
+                  <BankAccountForm onCancel={() => setMode(null)} onAdded={() => { setMode(null); load(); }} />
+                ) : (
+                  <Button variant="secondary" onClick={() => setMode({ add: true })} disabled={!available || full || !!mode}>
+                    <Plus className="w-4 h-4" aria-hidden />Add a bank account
+                  </Button>
+                )}
+                {full && !mode && <p className="text-xs text-muted mt-2">You can save up to {data.max} accounts. Remove one to add another.</p>}
+              </div>
+            </>
+          )}
+      </Card>
+
+      {removing && (
+        <ConfirmDialog danger title="Remove this bank account?" confirmLabel="Remove" busy={busy} onClose={() => setRemoving(null)} onConfirm={remove}
+          message={`${removing.bank_name || removing.ifsc} ${removing.masked_number} will no longer be available for transfers. Past transfers to it stay in your history.`} />
+      )}
+    </>
   );
 }
 

@@ -16,4 +16,5 @@ from .password_resets import PasswordResets                    # noqa: F401
 from .bill_pay import BillCategories, Billers, SavedBillers, BillPayments   # noqa: F401
 from .card_bills import CardBills                                  # noqa: F401
 from .reminders import ReminderLogs                                # noqa: F401
-from .support import SupportTickets, TicketMessages               # noqa: F401
+from .support import (SupportTickets, TicketMessages, TicketAttachments, TicketEvents, TicketEscalations,   # noqa: F401
+                      SlaRules, StaffProfiles, StaffNotifications, PaymentCases, PaymentCaseNotes)

@@ -156,6 +156,7 @@ class CardTransferIn(RequestBody):
     card_id: Any = _f('A linked credit card (GET /cards)')
     bank_account_id: Any = _f('A verified bank account of yours (GET /card-transfers/bank-accounts)')
     saved_biller_id: Any = _f('The bill this transfer is for (GET /bills/saved)')
+    category: Any = _f('Or the bill category it is for (e.g. ELECTRICITY), when there is no saved bill')
     amount: Any = _f('Amount to credit to the bank account, in rupees', '2500.00')
     idempotency_key: Any = _f('Unique key per transfer attempt (16–64 chars)')
 
@@ -187,10 +188,69 @@ class TicketMessageIn(RequestBody):
 
 
 class StaffReplyIn(RequestBody):
-    message: Any = _f('Reply to the customer')
+    message: Any = _f('Reply to the customer (or the internal note)')
     status: Any = _f('Optional new status: IN_PROGRESS | WAITING_ON_CUSTOMER (default) | RESOLVED')
+    internal: Any = _f('true = internal note, visible to staff only (no email, status unchanged)')
+    attachments: Any = _f('Up to 3 files: [{filename, data (base64)}], PNG / JPEG / GIF / PDF / TXT / CSV, max 5 MB each')
 
 
 class TicketPatchIn(RequestBody):
-    status: Any = _f('OPEN | IN_PROGRESS | WAITING_ON_CUSTOMER | RESOLVED | CLOSED')
-    priority: Any = _f('NORMAL | HIGH')
+    status: Any = _f('OPEN | ASSIGNED | IN_PROGRESS | WAITING_ON_CUSTOMER | RESOLVED | CLOSED')
+    priority: Any = _f('LOW | MEDIUM | HIGH | CRITICAL')
+    assignee: Any = _f('Staff account public id, "me", or null to unassign (Admin; agents may only take "me")')
+
+
+class StaffTicketIn(RequestBody):
+    customer: Any = _f("Customer's public id")
+    subject: Any = _f('Subject')
+    category: Any = _f('PAYMENT | BILL | CARD | ACCOUNT | COMPLAINT | OTHER')
+    priority: Any = _f('LOW | MEDIUM | HIGH | CRITICAL')
+    message: Any = _f('First message, visible to the customer')
+    payment_ref: Any = _f('Optional transaction ID')
+    source: Any = _f('STAFF (default) | COMPLAINT')
+
+
+class EscalateIn(RequestBody):
+    level: Any = _f('SENIOR | ADMIN')
+    reason: Any = _f('COMPLEX_ISSUE | PAYMENT_UNRESOLVED | REFUND_ISSUE | CUSTOMER_COMPLAINT | SLA_RISK | NEEDS_AUTHORISATION | OTHER')
+    details: Any = _f('What has been tried and what is needed')
+
+
+class EscalationResolveIn(RequestBody):
+    resolution: Any = _f('What was decided')
+    outcome: Any = _f('RETURN (back to the agent) | TAKE_OVER (assign to me) | RESOLVE (resolve the ticket)')
+
+
+class NotificationsReadIn(RequestBody):
+    ids: Any = _f('Notification ids to mark read')
+    all: Any = _f('true = mark every notification read')
+
+
+class AvailabilityIn(RequestBody):
+    available: Any = _f('true / false')
+
+
+class PaymentCaseIn(RequestBody):
+    status: Any = _f('INVESTIGATING | RESOLVED')
+    note: Any = _f('What was found / done')
+    resolution: Any = _f('How it was resolved (required to resolve)')
+
+
+class SlaRulesIn(RequestBody):
+    rules: Any = _f('[{priority, first_response_minutes, resolution_minutes}]')
+
+
+class AgentIn(RequestBody):
+    full_name: Any = _f('Name')
+    email: Any = _f('Sign-in email')
+    password: Any = _f('Initial password (share it securely; the agent signs in at /support/login)')
+    level: Any = _f('AGENT | SENIOR')
+    max_active_tickets: Any = _f('Capacity (1-100)')
+
+
+class AgentPatchIn(RequestBody):
+    level: Any = _f('AGENT | SENIOR')
+    available: Any = _f('true / false')
+    max_active_tickets: Any = _f('Capacity (1-100)')
+    status: Any = _f('ACTIVE | SUSPENDED')
+    password: Any = _f('New password')

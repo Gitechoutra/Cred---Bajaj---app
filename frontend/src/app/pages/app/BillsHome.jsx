@@ -95,45 +95,47 @@ function SavedChooser({ cat, saved, onClose }) {
   );
 }
 
-/** "More": every bill and payment, grouped (Utilities, Telecom, Housing, Education, …) with a search. */
-function AllBillsSheet({ groups, saved, onOpen, onClose }) {
+/** Every bill category, group by group (Utilities, Education, Telecom, …) — the layout of the Bills & Payments
+ *  page, also used by Home → More. "Other Bills" (pay / transfer to your own saved bills) sits in Other Payments. */
+export const OTHER_BILLS = { code: "OTHER_BILLS", name: "Other Bills", emoji: "🧾" };
+export function BillGroups({ groups, onPick, withOtherBills = true }) {
+  const navigate = useNavigate();
+  const all = withOtherBills && !groups.some((g) => g.code === "OTHER")
+    ? [...groups, { code: "OTHER", name: "Other", emoji: "🧾", categories: [] }] : groups;
+  return (
+    <div className="space-y-6">
+      {all.map((g) => {
+        const cats = withOtherBills && g.code === "OTHER" ? [...g.categories, OTHER_BILLS] : g.categories;
+        if (!cats.length) return null;
+        return (
+          <section key={g.code} aria-labelledby={`grp-${g.code}`}>
+            <h2 id={`grp-${g.code}`} className="text-sm font-bold text-fg mb-2.5 flex items-center gap-2"><span aria-hidden>{g.emoji}</span>{g.name}</h2>
+            <CategoryList categories={cats} cols="grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"
+              onPick={(c) => (c === OTHER_BILLS ? navigate("/dashboard/bill-pay/other") : onPick(c))} />
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Home → More: every bill and payment, in the same category-wise layout as the Bills & Payments page, with search. */
+function AllBillsSheet({ groups, onOpen, onClose }) {
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
-  const shown = groups.map((g) => ({
+  const shown = needle ? groups.map((g) => ({
     ...g,
-    categories: g.categories.filter((c) => !needle || `${c.name} ${c.short_name || ""} ${g.name}`.toLowerCase().includes(needle)),
-  })).filter((g) => g.categories.length);
+    categories: g.categories.filter((c) => `${c.name} ${c.short_name || ""} ${g.name}`.toLowerCase().includes(needle)),
+  })).filter((g) => g.categories.length) : groups;
   return (
-    <ModalShell wide title="All bills & payments" subtitle="Monthly bills, recharges, rent, fees and more." onClose={onClose}>
-      <label className="relative block mb-4">
+    <ModalShell wide="xl" title="Bills & Payments" subtitle="Recharges, utilities, rent, fees and more — choose a bill to pay." onClose={onClose}>
+      <label className="relative block mb-6">
         <span className="sr-only">Search bills</span>
         <Search className="w-4 h-4 text-subtle absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden />
         <input autoFocus className={`${inputCls()} pl-10`} placeholder="Search — electricity, rent, school fees…" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
-      {shown.length === 0 ? <p className="text-sm text-muted py-6 text-center">No bills match “{q}”.</p> : (
-        <div className="space-y-5">
-          {shown.map((g) => (
-            <section key={g.code} aria-label={g.name}>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">{g.name}</p>
-              <ul className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                {g.categories.map((c) => {
-                  const st = tileStatus(c.code, saved);
-                  return (
-                    <li key={c.code} className="min-w-0">
-                      <button type="button" onClick={() => { onClose(); onOpen(c); }} aria-label={`${c.name}${st ? ` · ${st.text}` : ""}`}
-                        className="w-full h-full flex flex-col items-center text-center gap-1.5 px-1.5 py-3 rounded-2xl border border-line bg-surface hover:border-mint-600/50 hover:shadow-[var(--shadow-card)] transition-[border-color,box-shadow]">
-                        <span aria-hidden className="w-11 h-11 rounded-2xl bg-surface-2 flex items-center justify-center text-[24px]">{c.emoji}</span>
-                        <span className="text-[12px] font-semibold leading-tight text-fg line-clamp-2">{c.name}</span>
-                        {st && <span className="text-[10.5px] font-semibold text-mint-700">{st.text}</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
+      {shown.length === 0 ? <p className="text-sm text-muted py-6 text-center">No bills match “{q}”.</p>
+        : <BillGroups groups={shown} withOtherBills={!needle} onPick={(c) => { onClose(); onOpen(c); }} />}
     </ModalShell>
   );
 }
@@ -256,7 +258,7 @@ export function BillsHomeSection() {
         </div>
       )}
 
-      {more && data && <AllBillsSheet groups={data.groups} saved={saved} onOpen={open} onClose={() => setMore(false)} />}
+      {more && data && <AllBillsSheet groups={data.groups} onOpen={open} onClose={() => setMore(false)} />}
       {chooser && <SavedChooser cat={chooser} saved={savedFor(chooser.code)} onClose={() => setChooser(null)} />}
     </section>
   );

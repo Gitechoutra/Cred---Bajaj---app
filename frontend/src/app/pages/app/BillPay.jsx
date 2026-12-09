@@ -14,7 +14,7 @@ import {
 import { useApp } from "./AppContext";
 import { PageHeader } from "./AppShell";
 import { Segmented } from "./Segmented";
-import { CategoryList } from "./BillsHome";
+import { BillGroups } from "./BillsHome";
 import { categoryHref, useBillCatalogue } from "./billData";
 
 const OPEN = ["AWAITING_PAYMENT", "PROCESSING"];
@@ -313,8 +313,6 @@ function PaymentRow({ p }) {
   );
 }
 
-const OTHER_BILLS = { code: "OTHER_BILLS", name: "Other Bills", emoji: "🧾" };
-
 /** /dashboard/bill-pay — categories, saved billers and payments with tabs, search and filters. */
 export function BillPayPage() {
   const { api } = useAuth();
@@ -373,16 +371,7 @@ export function BillPayPage() {
 
       {catError ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={retry}>Retry</Button>}>{catError}</Banner>
         : !data ? <Skeleton className="h-64 mb-8" /> : (
-          <div className="space-y-6 mb-10">
-            {/* "Other Bills" (pay / transfer to your own saved bills) sits in Other Payments. */}
-            {(data.groups.some((g) => g.code === "OTHER") ? data.groups : [...data.groups, { code: "OTHER", name: "Other", emoji: "🧾", categories: [] }]).map((g) => (
-              <section key={g.code} aria-labelledby={`grp-${g.code}`}>
-                <h2 id={`grp-${g.code}`} className="text-sm font-bold text-fg mb-2.5 flex items-center gap-2"><span aria-hidden>{g.emoji}</span>{g.name}</h2>
-                <CategoryList categories={g.code === "OTHER" ? [...g.categories, OTHER_BILLS] : g.categories}
-                  onPick={(c) => navigate(c === OTHER_BILLS ? "/dashboard/bill-pay/other" : categoryHref(c.code))} cols="grid-cols-3 sm:grid-cols-4 lg:grid-cols-6" />
-              </section>
-            ))}
-          </div>
+          <div className="mb-10"><BillGroups groups={data.groups} onPick={(c) => navigate(categoryHref(c.code))} /></div>
         )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">

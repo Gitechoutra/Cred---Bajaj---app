@@ -180,7 +180,7 @@ export function ModalShell({ title, subtitle, onClose, children, busy = false, w
       <motion.div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
         initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className={`bg-surface border border-line rounded-t-[28px] sm:rounded-[var(--radius-card)] w-full ${wide ? "sm:max-w-2xl" : "sm:max-w-md"} shadow-[var(--shadow-pop)] max-h-[92dvh] flex flex-col outline-none`}>
+        className={`bg-surface border border-line rounded-t-[28px] sm:rounded-[var(--radius-card)] w-full ${wide === "xl" ? "sm:max-w-5xl" : wide ? "sm:max-w-2xl" : "sm:max-w-md"} shadow-[var(--shadow-pop)] max-h-[92dvh] flex flex-col outline-none`}>
         <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-line flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h2 className="text-lg font-bold text-fg">{title}</h2>

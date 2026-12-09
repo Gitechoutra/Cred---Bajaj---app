@@ -187,6 +187,43 @@
   --le-gold-soft: #2A2416;
 }
 
+/* Admin console: always the premium dark palette, whatever the customer theme is. Scoped to the console's
+   own subtree (its dialogs render inside it too), so customer pages are unaffected. */
+.admin-theme {
+  color-scheme: dark;
+  --le-page: #070B0A;
+  --le-page-tint: #051A13;
+  --le-surface: #0F1513;
+  --le-surface-2: #17201D;
+  --le-line: #222C29;
+  --le-line-strong: #33403C;
+  --le-fg: #F4F6F5;
+  --le-muted: #9AA5A3;
+  --le-subtle: #6B7674;
+  --le-accent: #5CFCD1;
+  --le-accent-soft: #10201B;
+  --le-on-primary: #0A0F0D;
+  --le-danger-fg: #FCA5A5;
+  --le-danger-soft: #2A1414;
+  --le-warning-fg: #FCD34D;
+  --le-warning-soft: #2A2110;
+  --le-success-fg: #5CFCD1;
+  --le-success-soft: #10201B;
+  --le-gold-fg: #E9D9A6;
+  --le-gold-soft: #2A2416;
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -18px rgb(0 0 0 / 0.8);
+  --shadow-pop: 0 32px 64px -20px rgb(0 0 0 / 0.85);
+  background: var(--le-page);
+  color: var(--le-fg);
+}
+.admin-glow {
+  background:
+    radial-gradient(70% 60% at 0% 0%, rgb(0 245 184 / 0.07), transparent 60%),
+    radial-gradient(50% 50% at 100% 0%, rgb(201 179 122 / 0.05), transparent 60%),
+    var(--le-page);
+  background-attachment: fixed;
+}
+
 html, body, #root { min-height: 100%; }
 body {
   background: var(--le-page);

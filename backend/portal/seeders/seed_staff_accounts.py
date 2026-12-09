@@ -55,7 +55,8 @@ def _sync_role(role, email_key, password_key, name_key):
     accounts = Users.query.filter_by(role=role).order_by(Users.user_id).all()
     account = accounts[0] if accounts else None
     if len(accounts) > 1:
-        logger.warning(f'[staff] {role}: {len(accounts)} accounts found; keeping the oldest in sync')
+        logger.info(f'[staff] {role}: {len(accounts)} accounts; the oldest is kept in sync with .env '
+                    '(the others are managed in Admin → Support team)')
 
     holder = Users.query.filter_by(email=email).first()
     if holder is not None and (account is None or holder.user_id != account.user_id):

@@ -144,6 +144,27 @@ export function AuthProvider({ children }) {
     return r;
   }, [refresh, lock, toSignedOut]);
 
+  /** Download a protected file (e.g. a support attachment) with the session token and save it. */
+  const download = useCallback(async (path, filename, retried = false) => {
+    let res;
+    try {
+      res = await fetch(`${API_BASE}${path}`, { credentials: "same-origin",
+        headers: tokenRef.current ? { Authorization: `Bearer ${tokenRef.current}` } : {} });
+    } catch { return NETWORK_ERROR; }
+    if (!res.ok) {
+      const r = await parse(res);
+      if (res.status === 401 && !retried && ["TOKEN_EXPIRED", "AUTH_REQUIRED", "TOKEN_INVALID"].includes(r.code) && (await refresh())) {
+        return download(path, filename, true);
+      }
+      return r;
+    }
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = filename || "attachment"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    return { ok: true };
+  }, [refresh]);
+
   /** Re-read the profile + server-side onboarding state. */
   const refreshUser = useCallback(async () => {
     const r = await api("/authentication/me");
@@ -209,9 +230,9 @@ export function AuthProvider({ children }) {
   }, [toSignedOut]);
 
   const value = useMemo(() => ({
-    status, user, lockInfo, notice, api, setSession, refreshUser, lock, logout,
+    status, user, lockInfo, notice, api, download, setSession, refreshUser, lock, logout,
     unlockWithMpin, unlockWithBiometric, requireUnlock, clearNotice: () => setNotice(""),
-  }), [status, user, lockInfo, notice, api, setSession, refreshUser, lock, logout, unlockWithMpin, unlockWithBiometric, requireUnlock]);
+  }), [status, user, lockInfo, notice, api, download, setSession, refreshUser, lock, logout, unlockWithMpin, unlockWithBiometric, requireUnlock]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

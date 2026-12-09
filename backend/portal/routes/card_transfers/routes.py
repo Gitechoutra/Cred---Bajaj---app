@@ -1,11 +1,13 @@
 """
-Credit card → own bank account transfers (Bills → Other Bills → Pay / Transfer).
+Credit card → own bank account transfers (below every bill category, Bills → Other Bills → Pay / Transfer,
+and Home → Transfer to self).
 
 Availability
   GET    /config                       is a provider configured? limits, fee, what is used today / this month
 Bank accounts (the customer's own, verified by the provider)
   GET    /bank-accounts
   POST   /bank-accounts                verify (penny drop + holder name) and save
+  PUT    /bank-accounts/{id}           replace with new details (verified again; the old record is retired)
   DELETE /bank-accounts/{id}
 Transfers
   POST   /review                       validate and price a transfer (nothing is created)
@@ -32,6 +34,7 @@ from sqlalchemy.exc import IntegrityError
 from portal import db
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
+from portal.helpers.bill_catalogue import CATEGORY_BY_CODE
 from portal.helpers.bill_forms import parse_amount
 from portal.helpers.dates import today_ist
 from portal.helpers.encryption import blind_index, decrypt, encrypt
@@ -178,7 +181,13 @@ def transfer_config(auth: Auth = Depends(auth_required)):
 def bank_list(auth: Auth = Depends(auth_required)):
     rows = BankAccounts.query.filter_by(user_id=auth.user.user_id, status=BankAccountStatus.VERIFIED) \
         .order_by(BankAccounts.created_at.desc()).all()
-    return ok({'bank_accounts': [serialize_bank(b) for b in rows]})
+    use = dict((r[0], (r[1], r[2])) for r in db.session.query(
+        CardTransfers.bank_account_id, func.count(CardTransfers.transfer_id), func.max(CardTransfers.created_at))
+        .filter(CardTransfers.bank_account_id.in_([b.bank_account_id for b in rows] or [-1]),
+                CardTransfers.status == TransferStatus.SUCCESS).group_by(CardTransfers.bank_account_id).all())
+    return ok({'bank_accounts': [{**serialize_bank(b), 'transfers': int(use.get(b.bank_account_id, (0, None))[0]),
+                                  'last_used_at': iso(use.get(b.bank_account_id, (0, None))[1])} for b in rows],
+               'max': MAX_BANK_ACCOUNTS})
 
 
 @router.post('/bank-accounts', summary='Add and verify a bank account', status_code=201,
@@ -187,8 +196,29 @@ def bank_list(auth: Auth = Depends(auth_required)):
                          'when no provider is configured (nothing is stored).',
              dependencies=[rate_limit('5 per minute'), rate_limit('20 per day')])
 def bank_add(payload: Optional[BankAccountIn] = None, auth: Auth = Depends(step_required(*STEPS))):
+    return _verify_and_save(auth.user, body_dict(payload))
+
+
+@router.put('/bank-accounts/{account_id}', summary='Edit a saved bank account',
+            description='Replaces the account with new details. The new details are verified with the bank exactly like '
+                        'a new account (penny drop + your name); only then is the old record retired, so past transfers '
+                        'keep showing the account they went to. 503 CARD_TRANSFER_NOT_SUPPORTED when no provider is '
+                        'configured (nothing changes).',
+            dependencies=[rate_limit('5 per minute'), rate_limit('20 per day')])
+def bank_edit(account_id: str, payload: Optional[BankAccountIn] = None, auth: Auth = Depends(step_required(*STEPS))):
+    old = BankAccounts.query.filter_by(public_id=str(account_id)[:32], user_id=auth.user.user_id,
+                                       status=BankAccountStatus.VERIFIED).first()
+    if old is None:
+        return fail('Bank account not found.', 404, code='NOT_FOUND')
+    if CardTransfers.query.filter(CardTransfers.bank_account_id == old.bank_account_id,
+                                  CardTransfers.status.in_(TransferStatus.OPEN)).count():
+        return fail('A transfer to this account is still being processed. Try again when it has finished.',
+                    409, code='TRANSFER_IN_PROGRESS')
+    return _verify_and_save(auth.user, body_dict(payload), replacing=old)
+
+
+def _verify_and_save(user, body, replacing=None):
     try:
-        user, body = auth.user, body_dict(payload)
         provider = registry.get_provider()
         if provider is None:
             return _not_supported()
@@ -212,9 +242,11 @@ def bank_add(payload: Optional[BankAccountIn] = None, auth: Auth = Depends(step_
 
         acct_hash = blind_index(f'bank:{ifsc[:4]}:{number}')
         row = BankAccounts.query.filter_by(user_id=user.user_id, account_hash=acct_hash).first()
-        if row is not None and row.status == BankAccountStatus.VERIFIED:
+        if row is not None and row.status == BankAccountStatus.VERIFIED and row is not replacing:
             return fail('This bank account is already added.', 409, code='DUPLICATE')
-        if BankAccounts.query.filter_by(user_id=user.user_id, status=BankAccountStatus.VERIFIED).count() >= MAX_BANK_ACCOUNTS:
+        if row is not None and row is replacing and holder == (replacing.holder_name or ''):
+            return fail('Nothing changed — these are the saved details.', 400, code='NO_CHANGE')
+        if replacing is None and BankAccounts.query.filter_by(user_id=user.user_id, status=BankAccountStatus.VERIFIED).count() >= MAX_BANK_ACCOUNTS:
             return fail(f'You can add up to {MAX_BANK_ACCOUNTS} bank accounts. Remove one first.', 400, code='LIMIT_REACHED')
 
         try:
@@ -239,7 +271,12 @@ def bank_add(payload: Optional[BankAccountIn] = None, auth: Auth = Depends(step_
         row.account_number_encrypted, row.last4, row.ifsc = encrypt(number), number[-4:], ifsc
         row.status, row.provider, row.verification_ref = BankAccountStatus.VERIFIED, provider.name[:30], v.provider_ref
         row.failure_reason, row.verified_at = None, utcnow()
+        if replacing is not None and replacing is not row:
+            replacing.status, replacing.account_number_encrypted = BankAccountStatus.REMOVED, None
         db.session.commit()
+        if replacing is not None:
+            audit('BANK_ACCOUNT_UPDATED', user.user_id, 'BANK_ACCOUNT', row.public_id, details={'replaced': replacing.public_id})
+            return ok({'bank_account': serialize_bank(row), 'message': 'Bank account verified and updated.'})
         audit('BANK_ACCOUNT_ADDED', user.user_id, 'BANK_ACCOUNT', row.public_id)
         return ok({'bank_account': serialize_bank(row), 'message': 'Bank account verified and added.'}, 201)
     except IntegrityError:
@@ -247,7 +284,7 @@ def bank_add(payload: Optional[BankAccountIn] = None, auth: Auth = Depends(step_
         return fail('This bank account is already added.', 409, code='DUPLICATE')
     except Exception:
         db.session.rollback()
-        return server_error(logger, 'card-transfers/bank-add')
+        return server_error(logger, 'card-transfers/bank-save')
 
 
 @router.delete('/bank-accounts/{account_id}', summary='Remove a bank account',
@@ -289,6 +326,11 @@ def _validate(user, body):
         saved = SavedBillers.query.filter_by(public_id=str(body['saved_biller_id'])[:32], user_id=user.user_id).first()
         if saved is None:
             errors['saved_biller_id'] = 'That bill was not found.'
+    category = None
+    if not saved and body.get('category'):
+        category = CATEGORY_BY_CODE.get(str(body['category']).upper()[:40])
+        if category is None:
+            errors['category'] = 'Unknown bill category.'
     lim = limits()
     amount = parse_amount(body.get('amount')) if body.get('amount') not in (None, '') else None
     if amount is None or amount <= 0:
@@ -313,7 +355,8 @@ def _validate(user, body):
         return None, fail(f"This exceeds your monthly transfer limit (₹{left:,.2f} left this month).", 400,
                           code='TRANSFER_LIMIT', errors={'amount': f'At most ₹{left:,.2f} this month.'})
     fee = _fee(amount)
-    return {'card': card, 'bank': bank, 'saved': saved, 'amount': amount, 'fee': fee, 'total': amount + fee}, None
+    return {'card': card, 'bank': bank, 'saved': saved, 'category': category, 'amount': amount, 'fee': fee,
+            'total': amount + fee}, None
 
 
 @router.post('/review', summary='Review a transfer', description='Validates and prices a transfer. Creates nothing.',
@@ -324,6 +367,9 @@ def review(payload: Optional[CardTransferIn] = None, auth: Auth = Depends(step_r
         if err:
             return err
         return ok({'amount': money(ctx['amount']), 'fee': money(ctx['fee']), 'total': money(ctx['total']),
+                   'fee_percent': str(_dec('CARD_TRANSFER_FEE_PERCENT', '0')),
+                   'for': (ctx['saved'].nickname or ctx['saved'].biller_name) if ctx['saved']
+                   else (ctx['category']['name'] if ctx['category'] else None),
                    'currency': 'INR', 'card': {'card_id': ctx['card'].public_id, 'masked_number': f"•••• {ctx['card'].last4}"},
                    'bank_account': serialize_bank(ctx['bank']), **availability()})
     except Exception:
@@ -421,8 +467,9 @@ def create_transfer(payload: Optional[CardTransferIn] = None, auth: Auth = Depen
         saved = ctx['saved']
         t = CardTransfers(user_id=user.user_id, card_id=ctx['card'].card_id, bank_account_id=ctx['bank'].bank_account_id,
                           saved_biller_id=saved.saved_biller_id if saved else None,
-                          bill_name=(saved.nickname or saved.biller_name)[:120] if saved else None,
-                          bill_category=saved.category_code if saved else None,
+                          bill_name=(saved.nickname or saved.biller_name)[:120] if saved
+                          else (ctx['category']['name'][:120] if ctx['category'] else None),
+                          bill_category=saved.category_code if saved else (ctx['category']['code'] if ctx['category'] else None),
                           amount=ctx['amount'], fee=ctx['fee'], total=ctx['total'], currency='INR',
                           provider=provider.name[:30], provider_mode=provider.mode(), txn_ref=txn_ref,
                           idempotency_key=key, status=TransferStatus.CREATED)
@@ -507,6 +554,9 @@ def history(request: Request, auth: Auth = Depends(auth_required)):
     status = (request.query_params.get('status') or '').upper()
     if status in TransferStatus.ALL:
         q = q.filter(CardTransfers.status == status)
+    cat = (request.query_params.get('category') or '').upper()[:40]
+    if cat:
+        q = q.filter(CardTransfers.bill_category == cat)
     sid = clean_text(request.query_params.get('saved_biller_id'))[:32]
     if sid:
         s = SavedBillers.query.filter_by(public_id=sid, user_id=auth.user.user_id).first()

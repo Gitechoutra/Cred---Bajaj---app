@@ -6,11 +6,13 @@ Help & support for customers: raise a request and talk to the support team.
     GET  /tickets/{id}          one request with its conversation
     POST /tickets/{id}/messages reply
     POST /tickets/{id}/close    close a request
+    GET  /tickets/{id}/attachments/{aid}   a file support attached to a reply
 """
 
 from typing import Optional
 
 from fastapi import Depends
+from fastapi.responses import Response
 
 from portal import db
 from portal.helpers.audit import audit
@@ -21,7 +23,8 @@ from portal.helpers.support import (
     serialize_ticket, validate_message,
 )
 from portal.models.base import utcnow
-from portal.models.support import SupportTickets, TicketStatus
+from portal.helpers import desk
+from portal.models.support import SupportTickets, TicketAttachments, TicketPriority, TicketSource, TicketStatus
 from portal.ratelimit import rate_limit
 from portal.schemas import TicketIn, TicketMessageIn, body_dict
 
@@ -44,7 +47,7 @@ def my_tickets(auth: Auth = Depends(auth_required)):
 
 
 @router.post('/tickets', summary='Raise a support request', status_code=201,
-             description='Body: subject, category (PAYMENT | BILL | CARD | ACCOUNT | OTHER), message, '
+             description='Body: subject, category (PAYMENT | BILL | CARD | ACCOUNT | COMPLAINT | OTHER), message, '
                          'payment_ref (optional transaction ID of one of your payments).',
              dependencies=[rate_limit('5 per minute'), rate_limit('20 per day')])
 def create_ticket(payload: Optional[TicketIn] = None, auth: Auth = Depends(auth_required)):
@@ -69,15 +72,20 @@ def create_ticket(payload: Optional[TicketIn] = None, auth: Auth = Depends(auth_
         if errors:
             return _invalid(errors)
         active = SupportTickets.query.filter(SupportTickets.user_id == user.user_id,
-                                             SupportTickets.status.in_(TicketStatus.ACTIVE)).count()
+                                             SupportTickets.status.in_(TicketStatus.ACTIVE),
+                                             SupportTickets.source != TicketSource.PAYMENT_FAILURE).count()
         if active >= MAX_ACTIVE_TICKETS:
             return fail(f'You already have {active} open requests. Reply on one of them, or close one first.', 409,
                         code='TOO_MANY_OPEN_TICKETS')
+        complaint = category == 'COMPLAINT'
         t = SupportTickets(reference=new_reference(), user_id=user.user_id, subject=subject, category=category,
-                           payment_ref=ref, status=TicketStatus.OPEN,
-                           priority='HIGH' if category == 'PAYMENT' and ref else 'NORMAL')
+                           payment_ref=ref, status=TicketStatus.OPEN, created_at=utcnow(),
+                           source=TicketSource.COMPLAINT if complaint else TicketSource.CUSTOMER,
+                           priority=TicketPriority.HIGH if complaint or (category == 'PAYMENT' and ref) else TicketPriority.MEDIUM)
         add_message(t, user, 'USER', message)
         db.session.add(t)
+        db.session.flush()
+        desk.on_created(t, user)
         db.session.commit()
         audit('TICKET_CREATED', user.user_id, 'TICKET', t.public_id, details={'category': category})
         return ok({'ticket': serialize_ticket(t, messages=True),
@@ -106,7 +114,7 @@ def reply(ticket_id: str, payload: Optional[TicketMessageIn] = None, auth: Auth 
         if err:
             return _invalid({'message': err})
         add_message(t, auth.user, 'USER', message)
-        t.status = TicketStatus.OPEN                    # back to support (also reopens a resolved request)
+        desk.customer_replied(t)                        # back to support (also reopens a resolved request)
         db.session.commit()
         return ok({'ticket': serialize_ticket(t, messages=True)}, 201)
     except Exception:
@@ -128,3 +136,20 @@ def close(ticket_id: str, auth: Auth = Depends(auth_required)):
     except Exception:
         db.session.rollback()
         return server_error(logger, 'help/close')
+
+
+@router.get('/tickets/{ticket_id}/attachments/{attachment_id}', summary='Download a file attached to a reply')
+def attachment(ticket_id: str, attachment_id: str, auth: Auth = Depends(auth_required)):
+    t = _own(auth, ticket_id)
+    a = TicketAttachments.query.filter_by(public_id=str(attachment_id)[:32], ticket_id=t.ticket_id).first() if t else None
+    # Files on internal staff notes are never available to the customer.
+    if a is None or a.message is None or a.message.is_internal:
+        return fail('File not found.', 404, code='NOT_FOUND')
+    return file_response(a)
+
+
+def file_response(a):
+    safe = a.filename.replace('"', '')
+    return Response(content=a.data, media_type=a.content_type, headers={
+        'Content-Disposition': f'attachment; filename="{safe}"', 'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; sandbox"})

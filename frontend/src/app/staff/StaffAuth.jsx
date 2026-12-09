@@ -109,6 +109,27 @@ export function StaffAuthProvider({ portal, children }) {
     return r;
   }, [refresh, signedOut]);
 
+  /** Download a protected file (ticket attachment) with the session token and save it. */
+  const download = useCallback(async (path, filename, retried = false) => {
+    let res;
+    try {
+      res = await fetch(`/v1${path}`, { credentials: "same-origin",
+        headers: { ...CSRF, ...(token.current ? { Authorization: `Bearer ${token.current}` } : {}) } });
+    } catch { return NETWORK_ERROR; }
+    if (!res.ok) {
+      const r = await parse(res);
+      if (!retried && ["TOKEN_EXPIRED", "AUTH_REQUIRED", "TOKEN_INVALID"].includes(r.code) && (await refresh())) {
+        return download(path, filename, true);
+      }
+      return r;
+    }
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = filename || "attachment"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    return { ok: true };
+  }, [refresh]);
+
   const login = useCallback(async (email, password) => {
     const r = await post(`/${portal}/auth/login`, { email, password });
     if (r.ok) accept(r.data);
@@ -120,8 +141,8 @@ export function StaffAuthProvider({ portal, children }) {
     signedOut(null);
   }, [portal, signedOut]);
 
-  const value = useMemo(() => ({ portal, meta: PORTALS[portal], status, user, notice, api, login, logout }),
-    [portal, status, user, notice, api, login, logout]);
+  const value = useMemo(() => ({ portal, meta: PORTALS[portal], status, user, notice, api, download, login, logout }),
+    [portal, status, user, notice, api, download, login, logout]);
   return <StaffCtx.Provider value={value}>{children}</StaffCtx.Provider>;
 }
 

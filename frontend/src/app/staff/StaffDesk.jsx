@@ -8,12 +8,14 @@ import { useStaffQuery } from "./StaffShared";
 
 export const TICKET_STATUS = {
   OPEN: { label: "Needs reply", tone: "danger" },
+  ASSIGNED: { label: "Assigned", tone: "warning" },
+  ESCALATED: { label: "Escalated", tone: "danger" },
   IN_PROGRESS: { label: "In progress", tone: "warning" },
   WAITING_ON_CUSTOMER: { label: "Waiting on customer", tone: "neutral" },
   RESOLVED: { label: "Resolved", tone: "success" },
   CLOSED: { label: "Closed", tone: "neutral" },
 };
-const CATEGORY = { PAYMENT: "Payment", BILL: "Bills", CARD: "Cards", ACCOUNT: "Account", OTHER: "Other" };
+const CATEGORY = { PAYMENT: "Payment", BILL: "Bills", CARD: "Cards", ACCOUNT: "Account", COMPLAINT: "Complaint", OTHER: "Other" };
 const BILL_STATE = { PAID: ["Paid", "success"], PROCESSING: ["Processing", "warning"], AWAITING_PAYMENT: ["Awaiting payment", "neutral"],
   FAILED: ["Failed", "danger"], CANCELLED: ["Cancelled", "neutral"] };
 

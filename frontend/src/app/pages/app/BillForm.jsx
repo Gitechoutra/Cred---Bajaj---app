@@ -13,6 +13,7 @@ import { useApp } from "./AppContext";
 import { PageHeader } from "./AppShell";
 import { BillReceipt, useBillCheckout } from "./BillPay";
 import { categoryHref, useBillCatalogue } from "./billData";
+import { CategoryTransferPanel } from "./OtherBills";
 
 const FREQ = [["", "Doesn't repeat"], ["MONTHLY", "Every month"], ["QUARTERLY", "Every 3 months"], ["HALF_YEARLY", "Every 6 months"], ["YEARLY", "Every year"]];
 const UPPER = ["vehicle", "ifsc", "pan", "ref", "account"];
@@ -571,6 +572,13 @@ export function BillCategoryPage() {
           </Card>
         )}
       </div>
+
+      {/* Credit card → own bank account, below every bill category */}
+      {!review && (
+        <div className={`mt-6 ${compact ? "max-w-2xl" : ""}`}>
+          <CategoryTransferPanel cat={cat} bill={saved || null} />
+        </div>
+      )}
     </>
   );
 }
