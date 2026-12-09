@@ -244,7 +244,7 @@ def _verify_and_save(user, body, replacing=None):
         row = BankAccounts.query.filter_by(user_id=user.user_id, account_hash=acct_hash).first()
         if row is not None and row.status == BankAccountStatus.VERIFIED and row is not replacing:
             return fail('This bank account is already added.', 409, code='DUPLICATE')
-        if row is not None and row is replacing and holder == (replacing.holder_name or ''):
+        if row is not None and row is replacing and holder == (replacing.holder_name or '') and ifsc == replacing.ifsc:
             return fail('Nothing changed — these are the saved details.', 400, code='NO_CHANGE')
         if replacing is None and BankAccounts.query.filter_by(user_id=user.user_id, status=BankAccountStatus.VERIFIED).count() >= MAX_BANK_ACCOUNTS:
             return fail(f'You can add up to {MAX_BANK_ACCOUNTS} bank accounts. Remove one first.', 400, code='LIMIT_REACHED')

@@ -341,3 +341,11 @@ def test_edit_saved_bank_account(app, sent_otps, provider):
     registry.set_test_provider(None)
     r = c.put(f"/v1/card-transfers/bank-accounts/{b2['id']}", json=BANK, headers=auth(token))
     assert r.status_code == 503 and r.json()['response']['code'] == 'CARD_TRANSFER_NOT_SUPPORTED'
+
+
+def test_edit_moves_same_account_to_a_new_branch_ifsc(app, sent_otps, provider):
+    c, token, card, bill, bank = _setup(app, sent_otps)
+    r = c.put(f"/v1/card-transfers/bank-accounts/{bank['id']}", json={**BANK, 'ifsc': 'HDFC0009999'}, headers=auth(token))
+    b = _ok(r)['bank_account']
+    assert b['ifsc'] == 'HDFC0009999' and b['masked_number'] == '•••• 6789'
+    assert [x['ifsc'] for x in _ok(c.get('/v1/card-transfers/bank-accounts', headers=auth(token)))['bank_accounts']] == ['HDFC0009999']
