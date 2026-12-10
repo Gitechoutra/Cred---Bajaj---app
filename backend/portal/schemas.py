@@ -33,6 +33,7 @@ class RegisterIn(RequestBody):
     email: Any = _f('Email address', 'asha@example.com')
     password: Any = _f('8–128 characters, at least one letter and one digit', 'Secret123')
     confirm_password: Any = _f('Same as password', 'Secret123')
+    referral_code: Any = _f('Optional referral code')
 
 
 class LoginIn(RequestBody):
@@ -75,6 +76,7 @@ class PreferencesIn(RequestBody):
     reminders_enabled: Any = _f('Email due-date reminders (true / false)', True)
     remind_cards: Any = _f('… for credit-card bills', True)
     remind_bills: Any = _f('… for saved bills, rent and subscriptions', True)
+    remind_loans: Any = _f('… for loan EMIs you track', True)
 
 
 # ── Security ────────────────────────────────────────────────────────────────
@@ -110,6 +112,41 @@ class ScanPaymentIn(RequestBody):
     merchant_code: Any = _f('Merchant category code from the QR')
     amount: Any = _f('Amount from the QR, if any', '250.00')
     note: Any = _f('Note from the QR')
+
+
+# ── Tracked loans / EMI calculator ──────────────────────────────────────────
+
+class EmiCalculateIn(RequestBody):
+    principal: Any = _f('Loan amount in rupees', '500000')
+    annual_rate: Any = _f('Interest rate per year, % (reducing balance)', '10.5')
+    tenure_months: Any = _f('Tenure in months', 60)
+    first_emi_date: Any = _f('First EMI date, YYYY-MM-DD (default: a month from today)', '2027-01-05')
+    emi_amount: Any = _f('Optional: the EMI on your loan statement (calculated when omitted)')
+
+
+class TrackedLoanIn(EmiCalculateIn):
+    category: Any = _f('LOAN or EMI (a purchase on EMI)', 'LOAN')
+    product_key: Any = _f('Loan type: personal, home, car, mobile, laptop …', 'personal')
+    lender_name: Any = _f('Bank / NBFC name', 'HDFC Bank')
+    nickname: Any = _f('Optional label', 'Wedding loan')
+    account_last4: Any = _f('Optional: last 4 characters of the loan account number', '4821')
+    emis_paid: Any = _f('EMIs already paid before you started tracking', 0)
+    details: Any = _f("The loan type's own fields, e.g. {\"property_value\": \"5000000\"} — see GET /tracked-loans/products")
+
+
+class TrackedLoanPatchIn(EmiCalculateIn):
+    lender_name: Any = _f('Bank / NBFC name')
+    nickname: Any = _f('Optional label')
+    account_last4: Any = _f('Last 4 characters of the loan account number')
+    details: Any = _f("The loan type's own fields (only while no payment is recorded)")
+
+
+class TrackedPaymentIn(RequestBody):
+    kind: Any = _f('EMI or PREPAYMENT', 'EMI')
+    count: Any = _f('EMI only: how many unpaid instalments to mark paid (default 1)', 1)
+    amount: Any = _f('PREPAYMENT only: amount in rupees', '50000')
+    paid_on: Any = _f('Payment date, YYYY-MM-DD (default: today)', '2026-12-03')
+    note: Any = _f('Optional note', 'Paid via NetBanking')
 
 
 # ── Bills & Payments ────────────────────────────────────────────────────────
@@ -203,7 +240,7 @@ class TicketPatchIn(RequestBody):
 class StaffTicketIn(RequestBody):
     customer: Any = _f("Customer's public id")
     subject: Any = _f('Subject')
-    category: Any = _f('PAYMENT | BILL | CARD | ACCOUNT | COMPLAINT | OTHER')
+    category: Any = _f('PAYMENT | REFUND | BILL | CARD | ACCOUNT | LOGIN | REWARDS | COMPLAINT | OTHER')
     priority: Any = _f('LOW | MEDIUM | HIGH | CRITICAL')
     message: Any = _f('First message, visible to the customer')
     payment_ref: Any = _f('Optional transaction ID')
@@ -254,3 +291,112 @@ class AgentPatchIn(RequestBody):
     max_active_tickets: Any = _f('Capacity (1-100)')
     status: Any = _f('ACTIVE | SUSPENDED')
     password: Any = _f('New password')
+
+
+# ── Money platform ──────────────────────────────────────────────────────────
+
+class CardDetailsIn(RequestBody):
+    nickname: Any = _f('Your name for the card', 'Travel card')
+    network: Any = _f('VISA | MASTERCARD | RUPAY | AMEX | DINERS')
+    holder_name: Any = _f('Name on the card')
+    expiry_month: Any = _f('1-12')
+    expiry_year: Any = _f('e.g. 2029')
+    credit_limit: Any = _f('Credit limit in rupees', '200000')
+    statement_day: Any = _f('Day of the month the statement is generated (1-31)')
+    due_day: Any = _f('Day of the month the payment is due (1-31)')
+
+
+class ChangePasswordIn(RequestBody):
+    current_password: Any = _f('Your password now')
+    new_password: Any = _f('The new password')
+    confirm_password: Any = _f('The new password again')
+
+
+class ReferralIn(RequestBody):
+    code: Any = _f('Referral code', 'KX7M2QPA')
+
+
+class CreditScoreIn(RequestBody):
+    score: Any = _f('300-900', 760)
+    bureau: Any = _f('CIBIL | EXPERIAN | EQUIFAX | CRIF')
+    checked_on: Any = _f('YYYY-MM-DD')
+
+
+class FeeRuleIn(RequestBody):
+    name: Any = _f('Name', 'Rent fee')
+    fee_category: Any = _f('CARD_BILL | UTILITY | RECHARGE | RENT | EDUCATION | LOAN | BENEFICIARY | OTHER | ALL')
+    bill_category: Any = _f('Optional: one bill type only')
+    payment_method: Any = _f('ANY | CREDIT_CARD')
+    kind: Any = _f('PERCENT | FLAT | SLAB')
+    percent: Any = _f('% of the amount')
+    flat: Any = _f('Flat rupees (added to the percentage)')
+    slabs: Any = _f('[{upto, percent, flat}] — the last upto is null')
+    min_fee: Any = _f('Minimum fee')
+    max_fee: Any = _f('Maximum fee')
+    exempt_upto: Any = _f('No fee up to this amount')
+    tax_percent: Any = _f('GST on the fee, %')
+    provider_percent: Any = _f('Gateway charge passed to the customer, %')
+    effective_from: Any = _f('ISO date-time (default now)')
+    effective_to: Any = _f('ISO date-time, optional')
+    override_reason: Any = _f('Why the fee is not below a verified benchmark')
+
+
+class FeePreviewIn(FeeRuleIn):
+    category: Any = _f('Bill type to price (default: what the rule covers)')
+    amount: Any = _f('Amount in rupees')
+
+
+class BenchmarkIn(RequestBody):
+    fee_category: Any = _f('Fee category')
+    competitor: Any = _f('CRED')
+    percent: Any = _f('% of the amount')
+    flat: Any = _f('Flat rupees')
+    source: Any = _f('Where you saw it (URL or description)')
+    verified_on: Any = _f('YYYY-MM-DD')
+    note: Any = _f('Optional')
+
+
+class OfferIn(RequestBody):
+    title: Any = _f('Title')
+    description: Any = _f('Short description')
+    merchant: Any = _f('Merchant')
+    terms: Any = _f('Terms and conditions')
+    url: Any = _f('INFO offers: https link')
+    kind: Any = _f('FEE_PERCENT | FEE_FLAT | BONUS_POINTS | INFO')
+    code: Any = _f('Coupon code')
+    value: Any = _f('% / rupees / points')
+    max_discount: Any = _f('Cap in rupees')
+    min_amount: Any = _f('Minimum payment')
+    fee_category: Any = _f('Fee category or ALL')
+    audience: Any = _f('ALL | NEW')
+    starts_at: Any = _f('ISO date-time')
+    ends_at: Any = _f('ISO date-time')
+    total_limit: Any = _f('Uses overall')
+    per_user_limit: Any = _f('Uses per customer')
+    is_active: Any = _f('true / false')
+
+
+class RewardSettingsIn(RequestBody):
+    enabled: Any = _f('true / false')
+
+
+class PointsAdjustIn(RequestBody):
+    points: Any = _f('+ / − points')
+    reason: Any = _f('Why')
+
+
+class RefundIn(RequestBody):
+    amount: Any = _f('Rupees (default: everything left)')
+    reason: Any = _f('Why')
+
+
+class ToggleIn(RequestBody):
+    is_active: Any = _f('true / false')
+    provider_biller_id: Any = _f('Biller id at the bill-payment provider')
+
+
+class BroadcastIn(RequestBody):
+    title: Any = _f('Title')
+    body: Any = _f('Message')
+    path: Any = _f('Where it opens, e.g. /dashboard/rewards')
+    audience: Any = _f('ALL | ONBOARDED')

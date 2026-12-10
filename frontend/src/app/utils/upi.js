@@ -67,4 +67,15 @@ export function buildUpiLink(parsed, amount) {
   return `${parsed.raw}${sep}am=${encodeURIComponent(Number(amount).toFixed(2))}${cu}`;
 }
 
+/** A UPI ID typed by hand, in the same shape as a scanned code. Only the format can be checked here: who owns
+ *  the ID is shown by the UPI app before paying. */
+export const isValidVpa = (v) => VPA_RE.test(String(v ?? "").trim());
+export function upiFromId(vpa, amount, note) {
+  const id = String(vpa ?? "").trim();
+  if (!isValidVpa(id)) return { kind: "invalid-upi", reason: "Enter a UPI ID like name@bank." };
+  const q = [`pa=${id}`, ...(amount ? [`am=${Number(amount).toFixed(2)}`] : []), "cu=INR",
+    ...(clean(note, 80) ? [`tn=${encodeURIComponent(clean(note, 80))}`] : [])];
+  return { ...classifyQr(`upi://pay?${q.join("&")}`), manual: true };
+}
+
 export const isValidUpiAmount = (v) => AMOUNT_RE.test(String(v ?? "").trim()) && Number(v) > 0;

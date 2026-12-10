@@ -16,7 +16,8 @@ export const TICKET_STATUS = {
   CLOSED: { label: "Closed", tone: "neutral" },
 };
 export const CATEGORY_LABEL = {
-  PAYMENT: "A payment", BILL: "Bills & recharges", CARD: "Cards", ACCOUNT: "My account", COMPLAINT: "A complaint", OTHER: "Something else",
+  PAYMENT: "Failed or pending payment", REFUND: "Refund", BILL: "Bills & recharges", CARD: "Credit cards", ACCOUNT: "My account",
+  LOGIN: "Signing in or OTP", REWARDS: "Rewards & offers", COMPLAINT: "A complaint", OTHER: "Something else",
 };
 
 /** A file support attached to a reply; downloaded with the session (it is not a public link). */

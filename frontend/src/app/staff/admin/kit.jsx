@@ -228,6 +228,9 @@ export const TXN_STATUS = {
   HANDED_OFF: { label: "Sent to UPI app", dot: "bg-neutral-300", cls: "text-muted bg-surface-2 border-line-strong" },
 };
 
+/** A bill payment's refund, in words. */
+export const REFUND_LABEL = { REQUESTED: "Refund on its way", PARTIAL: "Partly refunded", REFUNDED: "Refunded", FAILED: "Refund failed" };
+
 export function Pill({ status, map = TXN_STATUS, children }) {
   const s = map[status] || { label: status, dot: "bg-neutral-400", cls: "text-muted bg-surface-2 border-line-strong" };
   return (

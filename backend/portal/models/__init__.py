@@ -18,3 +18,7 @@ from .card_bills import CardBills                                  # noqa: F401
 from .reminders import ReminderLogs                                # noqa: F401
 from .support import (SupportTickets, TicketMessages, TicketAttachments, TicketEvents, TicketEscalations,   # noqa: F401
                       SlaRules, StaffProfiles, StaffNotifications, PaymentCases, PaymentCaseNotes)
+from .tracked_loans import TrackedLoans, TrackedLoanPayments        # noqa: F401
+from .platform import (PlatformSettings, FeeRules, FeeBenchmarks, LedgerEntries, Refunds, WebhookEvents,   # noqa: F401
+                       ReconciliationRuns, RewardLedger, Offers, OfferRedemptions, ReferralCodes, Referrals,
+                       CreditScores, AppNotifications, Broadcasts)

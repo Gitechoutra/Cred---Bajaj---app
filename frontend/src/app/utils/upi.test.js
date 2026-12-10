@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildUpiLink, classifyQr } from "./upi";
+import { buildUpiLink, classifyQr, upiFromId } from "./upi";
 
 describe("UPI QR parsing", () => {
   it("parses a merchant UPI code", () => {
@@ -33,5 +33,17 @@ describe("UPI QR parsing", () => {
   });
   it("refuses invalid amounts when building a link", () => {
     expect(buildUpiLink(classifyQr("upi://pay?pa=asha@okhdfc"), "abc")).toBeNull();
+  });
+});
+
+describe("a UPI ID typed by hand", () => {
+  it("becomes a payment like a scanned code", () => {
+    const r = upiFromId(" asha@okaxis ", "120.5", "Lunch & tea");
+    expect(r.kind).toBe("upi");
+    expect(r.manual).toBe(true);
+    expect(r.payee).toMatchObject({ vpa: "asha@okaxis", amount: "120.50", note: "Lunch & tea" });
+  });
+  it("rejects bad IDs, and text that tries to add parameters", () => {
+    for (const v of ["", "asha", "asha@", "a@b", "x@ok&am=1", "x@ok?pn=y"]) expect(upiFromId(v, "1").kind).toBe("invalid-upi");
   });
 });

@@ -1,8 +1,58 @@
 # Kredo — Implementation Report
 
-Updated: 2 Dec 2026 · Location: `Desktop\CRED` · Database: MySQL `Fintech`
+Updated: 10 Dec 2026 · Database: MySQL `Money`
 
-## Latest change: Bajaj Finance removed
+## Latest change: money platform
+
+Kredo was extended into a full card, bills, loans and rewards app. Existing screens and flows were kept.
+
+### What was added
+
+| Area | What it does | Where |
+|---|---|---|
+| Home | Card outstanding, loans, month's spend and rewards, from the customer's own data; unknown shows "—" | `HomeMoney.jsx`, `routes/money/insights.py` |
+| Cards | Nickname, network, limit, expiry, statement and due days, utilization | `CardDetails.jsx`, `routes/cards` |
+| Loans and EMI | Calculator, schedule, recording EMIs and prepayments, overdue reminders. Kredo does not pay the lender | `LoansPage.jsx`, `TrackedLoans.jsx`, `routes/tracked` |
+| Fees | Versioned rules (percent, flat or slabs) with tax, caps and free limits; each payment keeps the fee it was charged | `helpers/fees.py`, Admin → Fees |
+| Ledger | Double-entry, append-only record of every settled payment and refund | `helpers/settlement.py`, Admin → Refunds & checks |
+| Refunds | Full or partial through Cashfree, retried with the same reference so nobody is refunded twice | same |
+| Reconciliation | Compares open payments, refunds and transfers with the gateway | `helpers/reconcile.py` |
+| Rewards | Points, coupons and referrals. They reduce only Kredo's fee and its tax | `helpers/rewards.py`, Admin → Offers & rewards |
+| Insights | Spending by month and type, duplicate payments, credit use, hand-entered credit scores | `InsightsPage.jsx` |
+| History | One list of bills, transfers, scans and loan payments, with filters, CSV and PDF receipts | `Transactions.jsx`, `routes/money/transactions.py` |
+| Notifications | Bell with unread count; notices from Admin | `NotificationsPage.jsx`, Admin → Notices |
+| Account | Change password, account activity | `SettingsPage.jsx`, `routes/security` |
+| Admin | Revenue, fees, refunds and checks, offers and rewards, notices, bill types, integrations | `frontend/src/app/staff/admin` |
+
+### What needs an outside provider
+
+The screens and adapters exist. Until a provider is connected the app says so and charges nothing.
+
+| Feature | Needs | Setting |
+|---|---|---|
+| Paying bills, recharges, rent, fees | A contract with a BBPS agent institution | `BILLPAY_PROVIDER` |
+| Card to own bank account, account verification | A provider authorised for card-funded transfers | `CARD_TRANSFER_PROVIDER` |
+| Card limits, balances and statements | A card issuer or Account Aggregator | not built: entered by hand |
+| Credit score | A credit bureau contract | not built: entered by hand |
+| UPI inside Kredo | Not possible without a bank or NPCI licence; Kredo opens the customer's UPI app | — |
+
+### Deliberate choices
+
+- Competitor fees start empty. Add one only after checking it, with its source.
+- Sign-up codes have 6 digits, as asked for earlier; the master specification says five.
+- Own-account transfers earn no points, so they can't be used to collect rewards.
+
+### Upgrading
+
+Migration `b6e1d4c8f027` only adds tables and columns. It is applied with `python manage.py db upgrade` (or when the API
+starts in development). It was upgraded, rolled back and upgraded again on a throwaway MySQL 8 database.
+
+### Tests
+
+- Backend: `venv\Scripts\python -m pytest` in `backend`.
+- Frontend: `npx vitest run` in `frontend`.
+
+## Earlier: Bajaj Finance removed
 
 The app is now a CRED-style credit-card app with no Bajaj Finance functionality. Sections below this one are
 the earlier history and describe Bajaj features that no longer exist.

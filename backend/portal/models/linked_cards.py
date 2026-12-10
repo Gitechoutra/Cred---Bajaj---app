@@ -26,6 +26,16 @@ class LinkedCards(CrudMixin, Base):
     identifiers = sa.Column(sa.JSON, nullable=True)                   # other declared identifiers (non-sensitive)
     verification_method = sa.Column(sa.String(20), nullable=False)
 
+    # Entered by the customer (no issuer feed). Never a full card number or CVV.
+    nickname = sa.Column(sa.String(40), nullable=True)
+    network = sa.Column(sa.String(12), nullable=True)                 # VISA | MASTERCARD | RUPAY | AMEX | DINERS
+    holder_name = sa.Column(sa.String(100), nullable=True)
+    expiry_month = sa.Column(sa.SmallInteger, nullable=True)
+    expiry_year = sa.Column(sa.SmallInteger, nullable=True)
+    credit_limit = sa.Column(sa.Numeric(14, 2), nullable=True)
+    statement_day = sa.Column(sa.SmallInteger, nullable=True)         # day of the month the statement is generated
+    due_day = sa.Column(sa.SmallInteger, nullable=True)
+
     status = sa.Column(sa.String(20), nullable=False, default=LinkedCardStatus.LINKED, index=True)
     is_primary = sa.Column(sa.Boolean, nullable=False, default=False)
     gateway_token_id = sa.Column(sa.String(64), nullable=True)

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
-  Bell, LifeBuoy, CreditCard, Fingerprint, History, KeyRound, Landmark, Plus, ReceiptText, ScanLine, Search, Smartphone, UserRound, X,
+  BarChart3, Bell, Gift, LifeBuoy, CreditCard, Fingerprint, History, KeyRound, Landmark, Plus, ReceiptText, ScanLine, Search, Smartphone, UserRound, X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { BankLogo } from "../../components/BankLogo";
@@ -18,11 +18,16 @@ const ACTIONS = [
   { label: "Link a credit card", keywords: "add link new card bank", to: "/dashboard/cards", icon: Plus },
   { label: "Payment history", keywords: "history transactions receipts payments", to: "/dashboard/history", icon: History },
   { label: "Edit profile", keywords: "profile name email account", to: "/dashboard/settings#profile", icon: UserRound },
-  { label: "Change MPIN", keywords: "mpin pin security password change", to: "/dashboard/settings#security", icon: KeyRound },
+  { label: "Change MPIN", keywords: "mpin pin security change", to: "/dashboard/settings#security", icon: KeyRound },
   { label: "Biometric unlock", keywords: "biometrics fingerprint face id security", to: "/dashboard/settings#security", icon: Fingerprint },
   { label: "Signed-in devices", keywords: "devices sessions sign out logout security", to: "/dashboard/settings#security", icon: Smartphone },
-  { label: "Notifications", keywords: "notifications alerts email reminders due", to: "/dashboard/settings#notifications", icon: Bell },
+  { label: "Notifications", keywords: "notifications bell alerts", to: "/dashboard/notifications", icon: Bell },
+  { label: "Reminder settings", keywords: "notifications alerts email reminders due", to: "/dashboard/settings#notifications", icon: Bell },
   { label: "Transfer to self", keywords: "transfer self bank account card to bank money send move", to: "/dashboard/self-transfer", icon: Landmark },
+  { label: "Loans & EMIs", keywords: "loans emi calculator prepayment track schedule interest", to: "/dashboard/loans", icon: Landmark },
+  { label: "Rewards & offers", keywords: "rewards points offers coupons cashback refer invite friend referral", to: "/dashboard/rewards", icon: Gift },
+  { label: "Insights & credit score", keywords: "insights spending credit score cibil utilization analytics", to: "/dashboard/insights", icon: BarChart3 },
+  { label: "Change password", keywords: "password security change", to: "/dashboard/settings#security", icon: KeyRound },
   { label: "Help & support", keywords: "help support contact complaint issue ticket problem refund", to: "/dashboard/help", icon: LifeBuoy },
 ];
 

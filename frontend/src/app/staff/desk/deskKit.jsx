@@ -78,7 +78,7 @@ export const PRIORITY = {
 };
 export const PRIORITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
 
-export const CATEGORY = { PAYMENT: "Payment", BILL: "Bills", CARD: "Cards", ACCOUNT: "Account", COMPLAINT: "Complaint", OTHER: "Other" };
+export const CATEGORY = { PAYMENT: "Payment", REFUND: "Refund", BILL: "Bills", CARD: "Cards", ACCOUNT: "Account", LOGIN: "Sign-in / OTP", REWARDS: "Rewards", COMPLAINT: "Complaint", OTHER: "Other" };
 export const SOURCE = { CUSTOMER: "Customer request", COMPLAINT: "Complaint", PAYMENT_FAILURE: "Payment failure (automatic)", STAFF: "Logged by staff" };
 export const LEVEL = { ADMIN: "Admin", SENIOR: "Senior support", AGENT: "Support agent" };
 export const ESCALATION_REASONS = [

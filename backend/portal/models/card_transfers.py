@@ -82,6 +82,11 @@ class CardTransfers(CrudMixin, Base):
     fee = sa.Column(sa.Numeric(14, 2), nullable=False, default=0)
     total = sa.Column(sa.Numeric(14, 2), nullable=False)                   # charged to the card
     currency = sa.Column(sa.String(3), nullable=False, default='INR')
+    # Money breakdown (helpers/fees.py): total = amount + fee + provider_charge + tax − discount.
+    tax = sa.Column(sa.Numeric(14, 2), nullable=False, default=0, server_default='0')
+    provider_charge = sa.Column(sa.Numeric(14, 2), nullable=False, default=0, server_default='0')
+    discount = sa.Column(sa.Numeric(14, 2), nullable=False, default=0, server_default='0')
+    fee_snapshot = sa.Column(sa.JSON, nullable=True)                      # the rule this was priced with
 
     provider = sa.Column(sa.String(30), nullable=False)
     provider_mode = sa.Column(sa.String(10), nullable=False, default='test')

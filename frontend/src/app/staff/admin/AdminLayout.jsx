@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  Activity, ArrowRight, BellRing, CreditCard, Gauge, Headset, LayoutDashboard, LifeBuoy, LogOut, Menu, ScrollText, Search, Settings,
-  ShieldAlert, ShieldCheck, Timer, UserSearch, Users, UsersRound, Wallet, X,
+  Activity, ArrowRight, BellRing, CreditCard, Gauge, Gift, Headset, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Menu, Percent, Plug, ScrollText, Search, Settings,
+  ShieldAlert, ShieldCheck, Store, Timer, TrendingUp, Undo2, UserSearch, Users, UsersRound, Wallet, X,
 } from "lucide-react";
 import { Logo, LogoMark } from "../../components/Logo";
 import { useStaff } from "../StaffAuth";
@@ -28,6 +28,15 @@ const ADMIN_NAV = [
     { to: "/admin/sla", label: "SLA rules", icon: Timer },
     { to: "/admin/notifications", label: "Notifications", icon: BellRing, badge: "unread" },
     { to: "/admin/desk-activity", label: "Desk activity", icon: Activity },
+  ] },
+  { title: "Money", items: [
+    { to: "/admin/revenue", label: "Revenue", icon: TrendingUp },
+    { to: "/admin/fees", label: "Fees", icon: Percent },
+    { to: "/admin/operations", label: "Refunds & checks", icon: Undo2 },
+    { to: "/admin/growth", label: "Offers & rewards", icon: Gift },
+    { to: "/admin/notices", label: "Notices", icon: Megaphone },
+    { to: "/admin/catalogue", label: "Bill types", icon: Store },
+    { to: "/admin/integrations", label: "Integrations", icon: Plug },
   ] },
   { title: "Governance", items: [
     { to: "/admin/audit", label: "Audit logs", icon: ScrollText },
@@ -126,7 +135,7 @@ function Sidebar({ nav, badges, user, logout, onNavigate, tag, roleLabel, id }) 
           {tag.icon}{tag.label}
         </span>
       </div>
-      <div className="flex-1 overflow-y-auto p-3 pt-4">
+      <div className="flex-1 overflow-y-auto p-3 pt-4 [scrollbar-width:thin] [scrollbar-color:var(--le-line-strong,#2a3a35)_transparent]">
         <NavItems nav={nav} badges={badges} onNavigate={onNavigate} id={id} />
       </div>
       <div className="p-3 border-t border-line/70">

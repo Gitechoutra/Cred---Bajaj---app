@@ -17,7 +17,7 @@ const JOURNEY = [
   { icon: LayoutDashboard, title: "Pay bills and more", text: "With your linked credit card." },
 ];
 
-const EMPTY = { full_name: "", mobile_number: "", email: "", password: "", confirm_password: "" };
+const EMPTY = { full_name: "", mobile_number: "", email: "", password: "", confirm_password: "", referral_code: "" };
 
 /** Password field with a show / hide toggle. */
 function PasswordInput({ fieldProps, error, value, onChange, autoComplete, placeholder }) {
@@ -42,7 +42,7 @@ export function AuthPage() {
   const [params] = useSearchParams();                 // ?mode=signin|register (links from the landing page)
   const [mode, setMode] = useState(params.get("mode") === "signin" ? "signin" : "register");
   const [step, setStep] = useState("details");        // details | otp
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState({ ...EMPTY, referral_code: (params.get("ref") || "").toUpperCase().slice(0, 12) });
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -103,6 +103,7 @@ export function AuthPage() {
     const r = await publicPost("/authentication/register", {
       full_name: form.full_name.trim(), mobile_number: form.mobile_number, email: form.email.trim(),
       password: form.password, confirm_password: form.confirm_password,
+      referral_code: form.referral_code.trim() || undefined,
     });
     setBusy(false);
     if (r.ok) { toCodeScreen(r.data); return; }
@@ -172,7 +173,7 @@ export function AuthPage() {
     setCodeNote({ tone: "error", text: r.message });
   };
 
-  const switchMode = (m) => { setMode(m); setErrors({}); setBanner(null); setForm((f) => ({ ...EMPTY, email: f.email })); };
+  const switchMode = (m) => { setMode(m); setErrors({}); setBanner(null); setForm((f) => ({ ...EMPTY, email: f.email, referral_code: f.referral_code })); };
 
   return (
     <div className="min-h-dvh grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] bg-page">
@@ -274,6 +275,11 @@ export function AuthPage() {
                   <Field label="Confirm password" error={errors.confirm_password}>
                     {(p) => <PasswordInput fieldProps={p} error={errors.confirm_password} value={form.confirm_password}
                       onChange={set("confirm_password")} autoComplete="new-password" placeholder="Type it again" />}
+                  </Field>
+                )}
+                {mode === "register" && (
+                  <Field label="Referral code" optional error={errors.referral_code}>
+                    {(p) => <input {...p} className={`${inputCls(errors.referral_code)} uppercase`} value={form.referral_code} onChange={set("referral_code")} maxLength={12} autoComplete="off" />}
                   </Field>
                 )}
                 <Button type="submit" size="lg" className="w-full !mt-6" loading={busy}>

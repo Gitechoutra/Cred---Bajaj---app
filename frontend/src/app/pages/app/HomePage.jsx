@@ -8,13 +8,14 @@ import { useApp } from "./AppContext";
 import { CardsTile, TransferTile, list } from "./HomeWidgets";
 import { BillsHomeSection } from "./BillsHome";
 import { ActivityRow } from "./ActivityList";
+import { HomeMoney } from "./HomeMoney";
 
 const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 };
 
-/** Home: Money transfer (Cards · Transfer to self), Bills & Payments and recent activity. */
+/** Home: Money transfer (Cards · Transfer to self), Bills & Payments, totals with what is due, and recent activity. */
 export function HomePage() {
   const { api, user } = useAuth();
   const { version } = useApp();
@@ -51,6 +52,8 @@ export function HomePage() {
 
       {/* Bills & Payments */}
       <BillsHomeSection />
+
+      <HomeMoney version={version} />
 
       <Card className="p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3 mb-3">

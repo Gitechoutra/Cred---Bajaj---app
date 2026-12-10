@@ -44,6 +44,7 @@ from sqlalchemy.exc import IntegrityError
 
 from portal import db
 from portal.helpers import cashfree as cf
+from portal.helpers import fees, rewards, settlement
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
 from portal.helpers.bill_catalogue import CATEGORIES, CATEGORY_BY_CODE, GROUPS
@@ -101,8 +102,13 @@ def availability(category_code):
     return {'live': True, 'reason': None}
 
 
-def _fee():
-    return Decimal(config.get('BILL_PAYMENT_FEE_INR') or '0').quantize(CENT)
+def _price(user, ctx, body):
+    """The payment's price (helpers/fees.py) with the coupon / points chosen. Returns (quote, applied, error response)."""
+    q = fees.quote(ctx['cat']['code'], ctx['amount'])
+    try:
+        return q, rewards.apply_to_quote(user.user_id, ctx['cat']['code'], q, body), None
+    except rewards.OfferError as e:
+        return None, None, fail(str(e), 400, code='OFFER_INVALID', errors={'offer_code': str(e)})
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────
@@ -261,7 +267,8 @@ def serialize_payment(p):
         'category': p.category_code, 'category_name': cat.get('name'), 'emoji': cat.get('emoji'),
         'biller_name': p.biller_name, 'account_label': p.account_label, 'saved_biller_id': p.saved_biller.public_id if p.saved_biller else None,
         'plan_description': p.plan_description, 'bill_ref': p.bill_ref,
-        'amount': money(p.amount), 'fee': money(p.fee), 'total': money(p.total), 'currency': p.currency,
+        'amount': money(p.amount), 'fee': money(p.fee), 'tax': money(p.tax), 'provider_charge': money(p.provider_charge),
+        'discount': money(p.discount), 'total': money(p.total), 'currency': p.currency,
         'state': display_status(p), 'status': p.status, 'fulfilment_status': p.fulfilment_status,
         'fulfilment_ref': p.fulfilment_ref, 'fulfilment_message': p.fulfilment_message,
         'refund_status': p.refund_status, 'refund_ref': p.refund_ref,
@@ -288,7 +295,7 @@ def catalogue(auth: Auth = Depends(auth_required)):
                 if c['group'] == code and c['code'] in active]
         if cats:
             groups.append({'code': code, 'name': name, 'emoji': emoji, 'categories': cats})
-    return ok({'groups': groups, 'gateway': gateway_config(), 'fee': money(_fee())})
+    return ok({'groups': groups, 'gateway': gateway_config(), 'fee': money(fees.quote('OTHER', Decimal('0')).fee)})
 
 
 @router.get('/billers', summary='Billers of a category', description='Query: category (required), state (optional).')
@@ -691,10 +698,18 @@ def payment_review(payload: Optional[BillPaymentIn] = None, auth: Auth = Depends
         ctx, err = _validate_payment(auth.user, body)
         if err:
             return err
-        fee = _fee()
+        q, applied, err = _price(auth.user, ctx, body)
+        if err:
+            return err
         return ok({'category': ctx['cat']['code'], 'category_name': ctx['cat']['name'], 'biller_name': ctx['biller'].name,
-                   'account_label': ctx['label'], 'amount': money(ctx['amount']), 'fee': money(fee),
-                   'total': money(ctx['amount'] + fee), 'due_date': ctx['due'], 'currency': 'INR',
+                   'account_label': ctx['label'], **q.payload(),
+                   'rewards': {'offer_code': applied['offer'].code if applied['offer'] else None,
+                               'offer_title': applied['offer'].title if applied['offer'] else None,
+                               'offer_discount': money(applied['offer_discount']), 'bonus_points': applied['bonus_points'],
+                               'points_used': applied['points'], 'points_value': money(applied['points_value']),
+                               'points_available': applied['points_available'],
+                               'points_available_value': money(applied['points_available_value'])},
+                   'due_date': ctx['due'], 'currency': 'INR',
                    'card': {'card_id': ctx['card'].public_id, 'label': _card_label(ctx['card'])},
                    **availability(ctx['cat']['code']), 'mode': gateway_config()['mode']})
     except Exception:
@@ -742,6 +757,7 @@ def apply_gateway_payment(txn, entity, via):
         err = entity.get('error_details') or {}
         txn.failure_reason = (entity.get('payment_message') or err.get('error_description') or 'The payment was declined.')[:255]
     txn.verified_via, txn.last_reconciled_at = via, utcnow()
+    settlement.sync_bill(txn)
     return txn
 
 
@@ -782,13 +798,10 @@ def reconcile_gateway(txn, source='RECONCILE'):
 
 
 def _refund(txn, why='Bill payment failed at the biller'):
-    try:
-        r = cf.create_refund(txn.provider_order_id, refund_id=f'RF{txn.receipt_number}'[:40], amount=txn.total,
-                             note=f'{why} ({txn.receipt_number})')
-        txn.refund_status, txn.refund_ref = RefundStatus.REQUESTED, str((r or {}).get('cf_refund_id') or f'RF{txn.receipt_number}')[:64]
-    except cf.CashfreeError as e:
-        txn.refund_status = RefundStatus.FAILED
-        logger.error(f'[bills/refund] refund for {txn.receipt_number} failed: {e}')
+    """Return everything the customer paid."""
+    r = settlement.start_refund(txn, txn.total, why)
+    if r.provider_ref:
+        txn.refund_ref = r.provider_ref
 
 
 def _apply_result(txn, result):
@@ -807,6 +820,7 @@ def _apply_result(txn, result):
                 apply_payment(bill, min(Decimal(txn.amount), remaining(bill)))
     elif result.status == 'FAILED' and txn.refund_status == RefundStatus.NONE:
         _refund(txn)
+    settlement.sync_bill(txn)
 
 
 def _linked_card(user_id, biller_code, last4):
@@ -857,6 +871,7 @@ def fulfil(txn):
         txn.fulfilment_message = (f"Paid with a different card than the one you chose ({_card_label(txn.card)}), so the "
                                   "bill was not paid. The full amount is being refunded to the card used.")[:255]
         _refund(txn, 'Paid with a card other than the one chosen')
+        settlement.sync_bill(txn)
         return
     provider = registry.get_provider(txn.category_code)
     biller = Billers.query.filter_by(code=txn.biller_code).first()
@@ -926,6 +941,7 @@ def _blocking(user, acct_hash, bill_ref):
                 return p, 'PAYMENT_IN_PROGRESS'          # cannot prove it is safe to start another
         if p.status == PaymentStatus.CREATED and now - p.created_at >= RESUME_WINDOW:
             p.status = PaymentStatus.CANCELLED              # abandoned checkout
+            settlement.sync_bill(p)
             continue
         if p.status in PaymentStatus.OPEN or p.status == PaymentStatus.SUCCESS:
             return p, 'PAYMENT_IN_PROGRESS'                 # collecting, or paying the biller
@@ -1012,18 +1028,24 @@ def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depend
             else:
                 db.session.flush()
 
-        fee = _fee()
+        rewards.lock_user(user.user_id)                            # points / coupons: one payment at a time
+        q, applied, err = _price(user, ctx, body)
+        if err:
+            db.session.rollback()
+            return err
         order_id = f'BP{utcnow():%y%m%d%H%M%S}{secrets.token_hex(4).upper()}'   # also the transaction ID
         txn = BillPayments(
             user_id=user.user_id, saved_biller_id=saved.saved_biller_id if saved else None,
             category_code=ctx['cat']['code'], biller_code=ctx['biller'].code, biller_name=ctx['biller'].name,
             account_label=ctx['label'], details_encrypted=encrypt(json.dumps(ctx['details'], default=str)),
             account_hash=ctx['hash'], bill_ref=ctx['bill_ref'], plan_id=ctx['plan_id'], plan_description=ctx['plan_desc'],
-            amount=ctx['amount'], fee=fee, total=ctx['amount'] + fee, currency='INR', provider='CASHFREE',
+            amount=ctx['amount'], fee=q.fee, tax=q.tax, provider_charge=q.provider_charge, discount=q.discount,
+            total=q.total, fee_snapshot=q.snapshot, currency='INR', provider='CASHFREE',
             provider_mode=cfg['mode'], provider_order_id=order_id, idempotency_key=key, receipt_number=order_id,
             card_id=ctx['card'].card_id)
         db.session.add(txn)
         db.session.flush()
+        rewards.hold(user.user_id, order_id, applied)
         try:
             order = cf.create_order(
                 order_id=order_id, amount=txn.total, customer_id=user.public_id,
@@ -1167,6 +1189,7 @@ def payment_cancel(payment_id: str, auth: Auth = Depends(auth_required)):
                             503, code='PAYMENT_PROVIDER_ERROR', payment=serialize_payment(txn))
             if not had_attempt and txn.status == PaymentStatus.CREATED:
                 txn.status = PaymentStatus.CANCELLED
+                settlement.sync_bill(txn)
             db.session.commit()
             fulfil(txn)
             db.session.commit()

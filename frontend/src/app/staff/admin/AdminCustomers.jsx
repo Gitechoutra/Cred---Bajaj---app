@@ -9,6 +9,7 @@ import { useStaff } from "../StaffAuth";
 import { TICKET_STATUS } from "../StaffDesk";
 import { TransactionTable } from "./AdminPayments";
 import { AuditTable } from "./AdminAudit";
+import { PointsButton } from "./AdminGrowth";
 import { Avatar, Empty, ErrorState, KV, PageTitle, Pager, Panel, Pill, SearchBox, Select, TableSkeleton, Tabs, useAdmin, useFilters } from "./kit";
 
 const CUSTOMER_STATUS = {
@@ -164,9 +165,12 @@ export function AdminCustomer() {
             <p className="text-xs text-subtle mt-0.5">Last sign-in {u.last_login ? fmtDateTime(u.last_login) : "never"} · {u.active_sessions} signed-in device{u.active_sessions === 1 ? "" : "s"} · ID <span className="font-mono">{u.user_id}</span></p>
           </div>
           {u.status !== "DELETED" && (
-            <Button variant={u.status === "ACTIVE" ? "danger" : "primary"} onClick={() => setDialog(true)}>
-              {u.status === "ACTIVE" ? <><Ban className="w-4 h-4" aria-hidden />Suspend</> : <><UserCheck className="w-4 h-4" aria-hidden />Reactivate</>}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <PointsButton customer={u} />
+              <Button variant={u.status === "ACTIVE" ? "danger" : "primary"} onClick={() => setDialog(true)}>
+                {u.status === "ACTIVE" ? <><Ban className="w-4 h-4" aria-hidden />Suspend</> : <><UserCheck className="w-4 h-4" aria-hidden />Reactivate</>}
+              </Button>
+            </div>
           )}
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">

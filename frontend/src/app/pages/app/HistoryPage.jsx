@@ -3,18 +3,19 @@ import { useSearchParams } from "react-router";
 import { ScanLine } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDateTime, fmtINR } from "../../utils/format";
-import { Badge, Banner, Card, EmptyState, Skeleton } from "../../components/ui";
+import { Badge, Banner, Button, Card, EmptyState, Skeleton } from "../../components/ui";
 import { useApp } from "./AppContext";
 import { PageHeader } from "./AppShell";
 import { Segmented } from "./Segmented";
-import { ActivityList } from "./ActivityList";
+import { Transactions } from "./Transactions";
 
-/** History: everything in one feed, plus bill payments, transfers and UPI scans. */
+/** History: every transaction in one list, or one type at a time. */
 export function HistoryPage() {
   const { version } = useApp();
   const [params, setParams] = useSearchParams();
-  const tab = ["bills", "transfers", "scan"].includes(params.get("tab")) ? params.get("tab") : "all";
-  const setTab = (t) => setParams(t === "all" ? {} : { tab: t }, { replace: true });
+  const tab = ["bills", "transfers", "loans", "scan"].includes(params.get("tab")) ? params.get("tab") : "all";
+  const cardId = params.get("card") || "";
+  const setTab = (t) => setParams({ ...(t === "all" ? {} : { tab: t }), ...(cardId ? { card: cardId } : {}) }, { replace: true });
 
   return (
     <>
@@ -24,16 +25,22 @@ export function HistoryPage() {
           { key: "all", label: "All activity" },
           { key: "bills", label: "Bills" },
           { key: "transfers", label: "Transfers" },
+          { key: "loans", label: "Loans" },
           { key: "scan", label: "Scan & pay" },
         ]} />
       </div>
+      {cardId && tab !== "scan" && (
+        <div className="mb-4"><Banner action={<Button size="sm" variant="secondary" onClick={() => setParams(tab === "all" ? {} : { tab }, { replace: true })}>Show all</Button>}>
+          Showing payments made with one card.</Banner></div>
+      )}
       <Card className="p-4 sm:p-6">
-        {tab === "all" ? <ActivityList version={version} emptyText="Bill payments, transfers and scans appear here." />
-          : tab === "bills" ? <ActivityList kind="BILL" version={version} emptyTitle="No bill payments yet"
-              emptyText="Bills you pay from Bills & Payments appear here with their receipts." />
-          : tab === "transfers" ? <ActivityList kind="TRANSFER" version={version} emptyTitle="No transfers yet"
-              emptyText="Transfers from your credit card to your bank account appear here." />
-          : <ScanHistory />}
+        {tab === "scan" ? <ScanHistory /> : (
+          <Transactions key={tab + cardId} cardId={cardId} kind={{ bills: "BILL", transfers: "TRANSFER", loans: "LOAN" }[tab] || ""} version={version}
+            emptyTitle={{ bills: "No bill payments yet", transfers: "No transfers yet", loans: "No loan payments recorded" }[tab]}
+            emptyText={{ bills: "Bills you pay from Bills & Payments appear here with their receipts.",
+              transfers: "Transfers from your credit card to your bank account appear here.",
+              loans: "EMIs and prepayments you record on your loans appear here." }[tab] || "Bill payments, transfers, scans and loan payments appear here."} />
+        )}
       </Card>
     </>
   );

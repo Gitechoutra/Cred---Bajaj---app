@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { animate, motion, useReducedMotion } from "motion/react";
-import { ArrowUpRight, CreditCard, Landmark } from "lucide-react";
+import { ArrowUpRight, CalendarClock, CreditCard, Landmark } from "lucide-react";
 import { fmtINR } from "../../utils/format";
 import { Skeleton } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
@@ -124,5 +124,36 @@ export function CardsTile({ cards }) {
         </Link>
       </motion.div>
     </motion.div>
+  );
+}
+
+/* ── Loans ──────────────────────────────────────────────────────────────── */
+
+const RING_TONE = { danger: "#EF4444", warning: "#F59E0B", neutral: "#00C594", success: "#00C594" };
+
+/** Countdown ring over a 30-day cycle: fuller = closer to the due date. */
+export function DueRing({ days, tone, size = 48 }) {
+  const r = 20, c = 2 * Math.PI * r;
+  if (days === null) {
+    return (
+      <span style={{ width: size, height: size }} className="shrink-0 flex items-center justify-center rounded-full border-2 border-dashed border-line-strong">
+        <CalendarClock className="w-[18px] h-[18px] text-subtle" aria-hidden />
+      </span>
+    );
+  }
+  const fill = days < 0 ? 1 : Math.min(1, Math.max(0.04, (30 - Math.min(days, 30)) / 30));
+  return (
+    <span style={{ width: size, height: size }} className="relative shrink-0 block" aria-hidden>
+      <svg viewBox="0 0 48 48" className="w-full h-full -rotate-90">
+        <circle cx="24" cy="24" r={r} fill="none" stroke="var(--le-surface-2)" strokeWidth="4.5" />
+        <motion.circle cx="24" cy="24" r={r} fill="none" stroke={RING_TONE[tone]} strokeWidth="4.5" strokeLinecap="round"
+          strokeDasharray={c} initial={{ strokeDashoffset: c }} whileInView={{ strokeDashoffset: c * (1 - fill) }}
+          viewport={{ once: true }} transition={{ duration: 1, ease: EASE, delay: 0.15 }} />
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+        <span className={`${size > 56 ? "text-xl" : "text-[13px]"} font-extrabold tabular text-fg`}>{Math.abs(days)}</span>
+        <span className={`${size > 56 ? "text-[10px]" : "text-[8px]"} font-semibold uppercase text-muted mt-0.5`}>{days < 0 ? "late" : days === 1 ? "day" : "days"}</span>
+      </span>
+    </span>
   );
 }

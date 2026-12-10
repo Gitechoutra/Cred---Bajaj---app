@@ -32,7 +32,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from portal import db
 from portal.context import client_ip
-from portal.helpers import webauthn_helper
+from portal.helpers import rewards, webauthn_helper
 from portal.helpers.audit import audit
 from portal.helpers.auth import (
     Auth, auth_required, clear_refresh_cookie, create_session, is_locked,
@@ -84,7 +84,7 @@ def user_payload(user):
         'biometric_enabled': user.webauthn_credentials.count() > 0,
         'notifications': {'payment_alerts': bool(user.payment_alerts), 'login_alerts': bool(user.login_alerts),
                           'reminders_enabled': bool(user.reminders_enabled), 'remind_cards': bool(user.remind_cards),
-                          'remind_bills': bool(user.remind_bills),
+                          'remind_bills': bool(user.remind_bills), 'remind_loans': bool(user.remind_loans),
                           'email_available': email_configured() and user.email_verified_at is not None},
         'created_on': iso(user.created_on),
         'onboarding': status_for(user),
@@ -265,6 +265,9 @@ def register(request: Request, payload: Optional[RegisterIn] = None):
         db.session.add(user)
         db.session.commit()
         audit('USER_REGISTERED', user.user_id, 'USER', user.public_id)
+        if body.get('referral_code'):                        # an unknown code never blocks signing up
+            rewards.apply_referral(user, body['referral_code'])
+            db.session.commit()
 
         sent, err = _start_verification(user, request)
         if err:
@@ -712,20 +715,20 @@ def verify_email_otp(payload: Optional[OtpIn] = None, auth: Auth = Depends(auth_
 
 @router.patch('/preferences', summary='Notification preferences',
               description='Update email alert preferences. Body (booleans): payment_alerts, login_alerts, '
-                          'reminders_enabled (due-date reminders), remind_cards, remind_bills.',
+                          'reminders_enabled (due-date reminders), remind_cards, remind_bills, remind_loans.',
               dependencies=[rate_limit('30 per minute')])
 def preferences(payload: Optional[PreferencesIn] = None, auth: Auth = Depends(auth_required)):
     try:
         body = body_dict(payload)
         user = auth.user
-        for key in ('payment_alerts', 'login_alerts', 'reminders_enabled', 'remind_cards', 'remind_bills'):
+        for key in ('payment_alerts', 'login_alerts', 'reminders_enabled', 'remind_cards', 'remind_bills', 'remind_loans'):
             if key in body:
                 if not isinstance(body[key], bool):
                     return fail('Use true or false.', 400, code='VALIDATION_ERROR', errors={key: 'Use true or false.'})
                 setattr(user, key, body[key])
         db.session.commit()
         audit('PREFERENCES_UPDATED', user.user_id,
-              details={k: getattr(user, k) for k in ('payment_alerts', 'login_alerts', 'reminders_enabled', 'remind_cards', 'remind_bills')})
+              details={k: getattr(user, k) for k in ('payment_alerts', 'login_alerts', 'reminders_enabled', 'remind_cards', 'remind_bills', 'remind_loans')})
         return ok(user_payload(user))
     except Exception:
         db.session.rollback()

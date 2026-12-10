@@ -87,3 +87,35 @@ def start_desk(every=60):
 
 def stop_desk():
     _desk_stop.set()
+
+
+# ── payments: reconciliation with the providers (every 15 minutes) ──
+
+_recon_stop = threading.Event()
+_recon_thread = None
+
+
+def _recon_loop(every):
+    while not _recon_stop.wait(every):
+        try:
+            from portal.helpers.reconcile import run
+            r = run()
+            if r.updated or r.errors:
+                app_logger.info(f'[reconcile] checked {r.checked}, updated {r.updated}, errors {r.errors}')
+        except Exception:                               # noqa: BLE001  the loop must survive
+            app_logger.exception('[reconcile] run failed')
+        finally:
+            db.session.remove()
+
+
+def start_reconcile(every=900):
+    global _recon_thread
+    if config.get('TESTING') or (_recon_thread and _recon_thread.is_alive()):
+        return
+    _recon_stop.clear()
+    _recon_thread = threading.Thread(target=_recon_loop, args=(every,), name='kredo-reconcile', daemon=True)
+    _recon_thread.start()
+
+
+def stop_reconcile():
+    _recon_stop.set()

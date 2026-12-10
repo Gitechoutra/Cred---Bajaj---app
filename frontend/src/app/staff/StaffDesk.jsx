@@ -5,6 +5,7 @@ import { fmtDateTime, fmtINR } from "../utils/format";
 import { Segmented } from "../pages/app/Segmented";
 import { useStaff } from "./StaffAuth";
 import { useStaffQuery } from "./StaffShared";
+import { REFUND_LABEL } from "./admin/kit";
 
 export const TICKET_STATUS = {
   OPEN: { label: "Needs reply", tone: "danger" },
@@ -15,7 +16,7 @@ export const TICKET_STATUS = {
   RESOLVED: { label: "Resolved", tone: "success" },
   CLOSED: { label: "Closed", tone: "neutral" },
 };
-const CATEGORY = { PAYMENT: "Payment", BILL: "Bills", CARD: "Cards", ACCOUNT: "Account", COMPLAINT: "Complaint", OTHER: "Other" };
+const CATEGORY = { PAYMENT: "Payment", REFUND: "Refund", BILL: "Bills", CARD: "Cards", ACCOUNT: "Account", LOGIN: "Sign-in / OTP", REWARDS: "Rewards", COMPLAINT: "Complaint", OTHER: "Other" };
 const BILL_STATE = { PAID: ["Paid", "success"], PROCESSING: ["Processing", "warning"], AWAITING_PAYMENT: ["Awaiting payment", "neutral"],
   FAILED: ["Failed", "danger"], CANCELLED: ["Cancelled", "neutral"] };
 
@@ -37,7 +38,7 @@ export function StaffPaymentRow({ p, onOpenCustomer }) {
         {reason && <span className="block text-xs text-danger-fg">{reason}</span>}
         {p.refund_status && p.refund_status !== "NONE" && (
           <span className={`block text-xs ${p.refund_status === "FAILED" ? "text-danger-fg font-semibold" : "text-muted"}`}>
-            Refund {p.refund_status === "FAILED" ? "could not be created — refund manually in Cashfree" : `requested${p.refund_ref ? ` · ${p.refund_ref}` : ""}`}
+            {p.refund_status === "FAILED" ? "Refund failed — an admin can retry it under Refunds" : `${REFUND_LABEL[p.refund_status] || "Refund"}${p.refund_ref ? ` · ${p.refund_ref}` : ""}`}
           </span>
         )}
       </span>

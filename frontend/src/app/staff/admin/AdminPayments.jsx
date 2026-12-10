@@ -1,13 +1,14 @@
 import { Link, useNavigate, useParams } from "react-router";
-import { AlertTriangle, ArrowLeft, Copy, CreditCard, Download, ExternalLink, Receipt } from "lucide-react";
-import { Badge, Button, Skeleton, useToast } from "../../components/ui";
+import { AlertTriangle, ArrowLeft, Copy, Download, ExternalLink, Receipt } from "lucide-react";
+import { Button, Skeleton, useToast } from "../../components/ui";
 import { fmtDateTime, fmtINR, titleCase } from "../../utils/format";
 import { useStaff } from "../StaffAuth";
 import { PaymentIssues } from "../StaffDesk";
 import {
-  DateRange, Empty, ErrorState, KV, PageTitle, Pager, Panel, Pill, SearchBox, TableSkeleton, Tabs, TXN_STATUS,
+  DateRange, Empty, ErrorState, KV, PageTitle, Pager, Panel, Pill, REFUND_LABEL, SearchBox, TableSkeleton, Tabs, TXN_STATUS,
   downloadCsv, useAdmin, useFilters, useLocalFilters,
 } from "./kit";
+import { RefundPanel } from "./AdminOperations";
 
 const KIND = { BILL: "Bill payment", TRANSFER: "Card → bank", SCAN: "Scan & pay" };
 
@@ -101,7 +102,7 @@ export function TransactionTable({ customer }) {
                         <td className="px-5 py-3 hidden lg:table-cell text-muted whitespace-nowrap">{KIND[t.kind]}</td>
                         <td className="px-5 py-3 text-right font-semibold tabular text-fg whitespace-nowrap">{t.total === null ? "—" : fmtINR(t.total)}</td>
                         <td className="px-5 py-3"><div className="flex flex-col items-start gap-1"><Pill status={t.status} />
-                          {t.refund_status && t.refund_status !== "NONE" && <span className={`text-[11px] ${t.refund_status === "FAILED" ? "text-danger-fg font-semibold" : "text-muted"}`}>Refund {t.refund_status === "FAILED" ? "failed" : "requested"}</span>}</div></td>
+                          {t.refund_status && t.refund_status !== "NONE" && <span className={`text-[11px] ${t.refund_status === "FAILED" ? "text-danger-fg font-semibold" : "text-muted"}`}>{REFUND_LABEL[t.refund_status] || titleCase(t.refund_status)}</span>}</div></td>
                         <td className="px-5 py-3 hidden sm:table-cell text-muted whitespace-nowrap">{fmtDateTime(t.created_at)}</td>
                       </tr>
                     );
@@ -139,7 +140,7 @@ export function AdminPayments() {
       {ov.data?.issues.refund_failed > 0 && (
         <div className="mb-4 flex items-start gap-3 rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger-fg">
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
-          {ov.data.issues.refund_failed} refund{ov.data.issues.refund_failed === 1 ? "" : "s"} could not be created automatically — refund in the Cashfree dashboard (see Needs attention).
+          {ov.data.issues.refund_failed} refund{ov.data.issues.refund_failed === 1 ? "" : "s"} failed. <Link to="/admin/operations?status=FAILED" className="font-semibold underline">Retry here</Link>.
         </div>
       )}
       {f.view === "issues" ? <PaymentIssues onOpenCustomer={(id) => navigate(`/admin/customers/${id}`)} /> : <TransactionTable />}
@@ -171,6 +172,13 @@ function Timeline({ events }) {
       ))}
     </ol>
   );
+}
+
+/** The price as charged. Tax, charges and discounts show only when there are any. */
+function PriceRows({ p }) {
+  const row = (k, v) => Number(v) > 0 && <KV k={k} v={fmtINR(v)} />;
+  return <><KV k="Amount" v={fmtINR(p.amount)} /><KV k="Platform fee" v={fmtINR(p.fee)} />{row("Provider charge", p.provider_charge)}{row("Tax on fee", p.tax)}
+    {Number(p.discount) > 0 && <KV k="Discount" v={`− ${fmtINR(p.discount)}`} />}<KV k="Total charged" v={fmtINR(p.total)} /></>;
 }
 
 export function AdminPayment() {
@@ -211,14 +219,14 @@ export function AdminPayment() {
             {r?.type === "BANK" && <><KV k="Paid to" v={r.name} /><KV k="Account holder" v={r.account_holder} /><KV k="Bank · account" v={`${r.bank_name || "—"} · ${r.account_number || "—"}`} /><KV k="IFSC" v={r.ifsc} mono /></>}
             {r?.type === "UPI" && <KV k="Paid to (UPI)" v={`${r.name || ""} ${r.upi}`} />}
             {p.plan_description && <KV k="Plan" v={p.plan_description} />}
-            <KV k="Amount · fee · total" v={`${fmtINR(p.amount)} · ${fmtINR(p.fee)} · ${fmtINR(p.total)}`} />
+            <PriceRows p={p} />
             <KV k="Chosen card" v={p.card?.label} />
             <KV k="Paid with" v={p.payment_method ? `${titleCase(p.payment_method)}${p.card_used ? ` ${p.card_used}` : ""}` : null} />
             <KV k="Collection (Cashfree)" v={titleCase(p.status)} />
             <KV k="Biller confirmation" v={titleCase(p.fulfilment_status)} />
             {p.fulfilment_message && <KV k="Biller message" v={p.fulfilment_message} />}
             {p.failure_reason && <KV k="Failure reason" v={<span className="text-danger-fg">{p.failure_reason}</span>} />}
-            <KV k="Refund" v={p.refund_status === "NONE" ? "None" : `${titleCase(p.refund_status)}${p.refund_ref ? ` · ${p.refund_ref}` : ""}`} />
+            <KV k="Refund" v={p.refund_status === "NONE" ? "None" : `${REFUND_LABEL[p.refund_status] || titleCase(p.refund_status)}${p.refund_ref ? ` · ${p.refund_ref}` : ""}`} />
             <KV k="Cashfree order" v={<Copyable v={p.provider_order_id} />} />
             <KV k="Cashfree payment" v={<Copyable v={p.provider_payment_id} />} />
             <KV k="Biller reference" v={<Copyable v={p.fulfilment_ref} />} />
@@ -231,7 +239,7 @@ export function AdminPayment() {
             <KV k="From card" v={`${p.card.provider_name || ""} ${p.card.masked_number}`} />
             <KV k="To bank account" v={`${p.bank_account.bank_name || ""} ${p.bank_account.masked_number} · ${p.bank_account.ifsc}`} />
             <KV k="For" v={p.bill.name} />
-            <KV k="Amount · fee · total" v={`${fmtINR(p.amount)} · ${fmtINR(p.fee)} · ${fmtINR(p.total)}`} />
+            <PriceRows p={p} />
             <KV k="Provider" v={`${p.provider} · ${p.provider_mode}`} />
             <KV k="Provider reference" v={<Copyable v={p.provider_ref} />} />
             <KV k="Bank reference (UTR)" v={<Copyable v={p.bank_ref} />} />
@@ -266,12 +274,7 @@ export function AdminPayment() {
             ) : <p className="text-sm text-muted">Unknown customer.</p>}
           </Panel>
           <Panel title="Timeline" subtitle="From the audit trail"><Timeline events={data.events} /></Panel>
-          {data.kind === "BILL" && p.refund_status === "FAILED" && (
-            <Panel title="Action needed">
-              <Badge tone="danger" icon={CreditCard}>Refund not created</Badge>
-              <p className="text-sm text-muted mt-2">Refund {fmtINR(p.total)} for order <span className="font-mono text-xs">{p.provider_order_id}</span> in the Cashfree dashboard, then reply to the customer.</p>
-            </Panel>
-          )}
+          {data.kind === "BILL" && <RefundPanel payment={p} onChanged={reload} />}
         </div>
       </div>
     </>

@@ -2,19 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ArrowLeft, ChevronDown, History, Home, LifeBuoy, LogOut, Monitor, Moon, ScanLine, Search, Settings, ShieldAlert,
+  ArrowLeft, BarChart3, Bell, ChevronDown, Gift, History, Home, Landmark, LifeBuoy, LogOut, Monitor, Moon, ScanLine, Search, Settings, ShieldAlert,
   ShieldCheck, Sun, UserRound,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { Logo } from "../../components/Logo";
-import { AppCtx } from "./AppContext";
+import { AppCtx, useApp } from "./AppContext";
 
 /** Main navigation: a floating bottom bar. `match` lists the routes that keep a tab
  *  highlighted — Home covers the Money transfer pages it opens. */
 export const NAV = [
   { to: "/dashboard", label: "Home", icon: Home,
-    match: ["/dashboard", "/dashboard/cards"] },
+    match: ["/dashboard", "/dashboard/cards", "/dashboard/loans", "/dashboard/tracked", "/dashboard/rewards", "/dashboard/insights"] },
   { to: "/dashboard/search", label: "Search", icon: Search, match: ["/dashboard/search"] },
   { to: "/dashboard/scanner", label: "Scanner", icon: ScanLine, match: ["/dashboard/scanner"] },
   { to: "/dashboard/history", label: "History", icon: History, match: ["/dashboard/history"] },
@@ -31,9 +31,14 @@ const isActiveTab = (tab, pathname) => {
  * fixed floating bottom bar with the main sections. Neither moves while scrolling.
  */
 export function AppShell() {
-  const { status, user } = useAuth();
+  const { api, status, user } = useAuth();
   const location = useLocation();
   const [version, setVersion] = useState(0);
+  const [unread, setUnread] = useState(0);
+  const ready = !!user?.onboarding.complete;
+  useEffect(() => {
+    if (ready) api("/notifications").then((r) => r.ok && setUnread(r.data.unread));
+  }, [api, ready, version]);
 
   // Each section starts at the top.
   useEffect(() => { window.scrollTo({ top: 0 }); }, [location.pathname]);
@@ -43,19 +48,15 @@ export function AppShell() {
   if (!user.onboarding.complete) return <Navigate to={`/onboarding/${user.onboarding.next_step}`} replace />;
 
   return (
-    <AppCtx.Provider value={{ version, reload: () => setVersion((v) => v + 1) }}>
+    <AppCtx.Provider value={{ version, reload: () => setVersion((v) => v + 1), unread, setUnread }}>
       <div className="min-h-dvh bg-page">
         <TopBar />
         <main className="pt-16 pb-36">
-          <AnimatePresence mode="wait" initial={false}>
-            {/* Opacity only: a transform here would re-anchor fixed dialogs opened inside a page. */}
-            <motion.div key={location.pathname}
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-9">
-              <Outlet />
-            </motion.div>
-          </AnimatePresence>
+          {/* A plain CSS fade: an exit animation could be cut short by a quick tap and leave the next page invisible.
+              Opacity only, since a transform would re-anchor fixed dialogs opened inside a page. */}
+          <div key={location.pathname} className="animate-page-in max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-9">
+            <Outlet />
+          </div>
         </main>
         <BottomBar />
       </div>
@@ -79,10 +80,22 @@ function TopBar() {
             {strong ? <ShieldCheck className="w-4 h-4" aria-hidden /> : <ShieldAlert className="w-4 h-4" aria-hidden />}
             {strong ? "MPIN + biometrics" : "MPIN only"}
           </button>
+          <BellLink />
           <AccountMenu />
         </div>
       </div>
     </header>
+  );
+}
+
+function BellLink() {
+  const { unread } = useApp();
+  return (
+    <Link to="/dashboard/notifications" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}
+      className="relative w-10 h-10 rounded-full border border-line bg-surface flex items-center justify-center text-muted hover:text-fg hover:border-line-strong">
+      <Bell className="w-[18px] h-[18px]" aria-hidden />
+      {unread > 0 && <span aria-hidden className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[10px] font-bold flex items-center justify-center tabular">{unread > 9 ? "9+" : unread}</span>}
+    </Link>
   );
 }
 
@@ -157,6 +170,9 @@ function AccountMenu() {
             </div>
             <div className="h-px bg-line my-1" />
             <MenuItem icon={UserRound} onClick={() => { setOpen(false); navigate("/dashboard/settings"); }}>Settings</MenuItem>
+            {[[Gift, "Rewards & offers", "rewards"], [BarChart3, "Insights", "insights"], [Landmark, "Loans & EMIs", "loans"]].map(([icon, label, path]) => (
+              <MenuItem key={path} icon={icon} onClick={() => { setOpen(false); navigate(`/dashboard/${path}`); }}>{label}</MenuItem>
+            ))}
             <MenuItem icon={LifeBuoy} onClick={() => { setOpen(false); navigate("/dashboard/help"); }}>Help & support</MenuItem>
             <div className="px-3 pt-2.5 pb-1 text-xs font-semibold text-muted">Theme</div>
             <div className="grid grid-cols-3 gap-1 px-2 pb-2" role="group" aria-label="Theme">

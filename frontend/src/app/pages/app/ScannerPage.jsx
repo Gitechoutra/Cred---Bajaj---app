@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import {
   AlertTriangle, CameraOff, CheckCircle2, Copy, ExternalLink, ImageUp, Info, Link2, ScanLine, ShieldCheck, Smartphone, Zap, ZapOff,
 } from "lucide-react";
 import jsQR from "jsqr";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDateTime, fmtINR } from "../../utils/format";
-import { buildUpiLink, classifyQr, isValidUpiAmount } from "../../utils/upi";
+import { buildUpiLink, classifyQr, isValidUpiAmount, isValidVpa, upiFromId } from "../../utils/upi";
 import { Badge, Banner, Button, Card, Field, inputCls, useToast } from "../../components/ui";
 import { PageHeader } from "./AppShell";
 
@@ -123,10 +123,10 @@ export function ScannerPage() {
 
   return (
     <>
-      <PageHeader title="Scanner" text="Scan a UPI QR code on a bill or at a shop to pay from your UPI app." />
+      <PageHeader title="Scan & pay" text="Scan a UPI QR code, or enter a UPI ID, and pay from your UPI app." />
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
         <Card className="p-4 sm:p-6">
-          <AnimatePresence mode="wait">
+          <>
             {!result ? (
               <motion.div key="cam" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-4">
                 <div className="relative aspect-square w-full max-w-sm mx-auto rounded-3xl overflow-hidden bg-ink-950 ring-1 ring-line">
@@ -158,14 +158,15 @@ export function ScannerPage() {
                   <ImageUp className="w-4 h-4" aria-hidden /> Upload QR image
                   <input type="file" accept="image/*" className="sr-only" onChange={(e) => { fromImage(e.target.files?.[0]); e.target.value = ""; }} />
                 </label>
+                <UpiIdForm onSubmit={(r) => { stop(); setCamState("idle"); setResult(r); }} />
               </motion.div>
             ) : (
               <motion.div key="res" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <ScanResult result={result} onScanAgain={() => { setResult(null); start(); }}
+                <ScanResult result={result} onScanAgain={() => { const manual = result.manual; setResult(null); if (!manual) start(); }}
                   onHandedOff={() => setHistoryVersion((v) => v + 1)} />
               </motion.div>
             )}
-          </AnimatePresence>
+          </>
           <canvas ref={canvasRef} className="hidden" />
         </Card>
 
@@ -179,6 +180,40 @@ export function ScannerPage() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Pay to a UPI ID typed by hand. The format is checked here; the UPI app shows the real name before paying. */
+function UpiIdForm({ onSubmit }) {
+  const [f, setF] = useState({ vpa: "", amount: "", note: "" });
+  const [errors, setErrors] = useState({});
+  const set = (k, v) => { setF((x) => ({ ...x, [k]: v })); setErrors((e) => ({ ...e, [k]: "" })); };
+  const submit = (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!isValidVpa(f.vpa)) errs.vpa = "Enter a UPI ID like name@bank.";
+    if (!isValidUpiAmount(f.amount)) errs.amount = "Enter an amount (up to 2 decimals).";
+    setErrors(errs);
+    if (!Object.keys(errs).length) onSubmit(upiFromId(f.vpa, f.amount, f.note));
+  };
+  return (
+    <form onSubmit={submit} noValidate className="w-full max-w-sm mx-auto pt-4 mt-2 border-t border-line space-y-3">
+      <p className="text-sm font-semibold text-fg">Or pay to a UPI ID</p>
+      <Field label="UPI ID" error={errors.vpa}>
+        {(p) => <input {...p} className={inputCls(errors.vpa)} value={f.vpa} placeholder="name@bank" autoCapitalize="none" autoComplete="off" spellCheck={false}
+          inputMode="email" maxLength={120} onChange={(e) => set("vpa", e.target.value.trim())} />}
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Amount (₹)" error={errors.amount}>
+          {(p) => <input {...p} className={`${inputCls(errors.amount)} tabular`} value={f.amount} inputMode="decimal" placeholder="0"
+            onChange={(e) => set("amount", e.target.value.replace(/[^\d.]/g, ""))} />}
+        </Field>
+        <Field label="Note" optional>
+          {(p) => <input {...p} className={inputCls()} value={f.note} maxLength={60} onChange={(e) => set("note", e.target.value)} />}
+        </Field>
+      </div>
+      <Button type="submit" variant="secondary" className="w-full">Review payment</Button>
+    </form>
   );
 }
 
@@ -226,11 +261,11 @@ function ScanResult({ result, onScanAgain, onHandedOff }) {
         <div className="rounded-3xl border border-line bg-surface-2 p-6 text-center">
           <div className="w-16 h-16 mx-auto rounded-full bg-mint-600 text-on-primary flex items-center justify-center text-lg font-bold">{initials}</div>
           <p className="text-xs text-muted mt-4">Paying</p>
-          <p className="text-lg font-bold text-fg break-words">{p.name || "Unnamed payee"}</p>
+          <p className="text-lg font-bold text-fg break-words">{p.name || (result.manual ? "UPI ID" : "Unnamed payee")}</p>
           <p className="text-sm text-muted font-mono break-all">{p.vpa}</p>
           <div className="flex items-center justify-center gap-2 mt-2">
             {p.merchantCode && <Badge tone="success">Merchant</Badge>}
-            {!p.name && <Badge tone="warning">No name in QR</Badge>}
+            {!p.name && <Badge tone="warning">{result.manual ? "Check the name in your UPI app" : "No name in QR"}</Badge>}
           </div>
           {p.amount ? (
             <p className="text-3xl font-extrabold text-fg mt-5 tabular">{fmtINR(p.amount)}</p>
@@ -255,7 +290,7 @@ function ScanResult({ result, onScanAgain, onHandedOff }) {
             </Button>
           </div>
         )}
-        <Button variant="ghost" className="w-full" onClick={onScanAgain}><ScanLine className="w-4 h-4" aria-hidden /> Scan another code</Button>
+        <Button variant="ghost" className="w-full" onClick={onScanAgain}><ScanLine className="w-4 h-4" aria-hidden /> {result.manual ? "Pay someone else" : "Scan another code"}</Button>
       </div>
     );
   }

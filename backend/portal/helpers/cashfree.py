@@ -124,6 +124,11 @@ def create_refund(order_id, *, refund_id, amount: Decimal, note):
                     json={'refund_id': refund_id, 'refund_amount': float(amount), 'refund_note': note[:100]})
 
 
+def fetch_refund(order_id, refund_id):
+    """refund_status: SUCCESS | PENDING | CANCELLED | ONHOLD | FAILED."""
+    return _request('GET', f'/orders/{quote(order_id)}/refunds/{quote(refund_id)}')
+
+
 def fetch_order(order_id):
     return _request('GET', f'/orders/{quote(order_id)}')
 

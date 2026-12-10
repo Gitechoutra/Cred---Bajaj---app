@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { CalendarClock, CheckCircle2, CreditCard, History, Pencil, Plus, ShieldCheck, Star, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { BankLogo } from "../../components/BankLogo";
@@ -9,6 +9,8 @@ import { fmtDate, fmtINR } from "../../utils/format";
 import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, Field, ModalShell, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { useApp } from "./AppContext";
 import { PageHeader } from "./AppShell";
+import { CardDetailsDialog } from "./CardDetails";
+import { Utilization } from "./InsightsPage";
 
 const todayIso = () => {
   const d = new Date();
@@ -250,6 +252,7 @@ export function CardsPage() {
   const primary = cards?.find((c) => c.is_primary) || cards?.[0];
   const open = (cards || []).filter((c) => c.bill && c.bill.status !== "PAID");
   const totalDue = summary ? Number(summary.total_outstanding) : open.reduce((s, c) => s + Number(c.bill.remaining), 0);
+  const limited = (cards || []).filter((c) => c.available_credit != null);
   const next = [...open].sort((a, b) => a.bill.due_date.localeCompare(b.bill.due_date))[0];
 
   return (
@@ -265,12 +268,14 @@ export function CardsPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-6 items-start">
             <div className="space-y-4">
-              <CardPreview last4={primary.last4} name={user.full_name} issuer={primary.provider.card_product_name || primary.provider.name}
+              <CardPreview last4={primary.last4} name={primary.holder_name || user.full_name} issuer={primary.nickname || primary.provider.card_product_name || primary.provider.name}
+                network={primary.network} expiry={primary.expiry_month ? `${String(primary.expiry_month).padStart(2, "0")}/${String(primary.expiry_year).slice(-2)}` : undefined}
                 brand={primary.provider.brand_color} />
               <Card className="p-4">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted">Card bills</p>
                 <Row k="Total outstanding" v={<span className="tabular font-bold">{fmtINR(totalDue)}</span>} />
                 <Row k="Cards with a bill due" v={`${open.length} of ${cards.length}`} />
+                {limited.length > 0 && <Row k="Available credit" v={<span className="tabular">{fmtINR(limited.reduce((s, c) => s + Number(c.available_credit), 0))}</span>} />}
                 <Row k="Next due" v={next ? `${next.provider.short_name} · ${fmtDate(next.bill.due_date)}` : "—"} />
                 <p className="flex items-start gap-1.5 text-xs text-muted mt-2">
                   <ShieldCheck className="w-3.5 h-3.5 mt-0.5 text-mint-600 shrink-0" aria-hidden />{primary.verification_label}
@@ -284,10 +289,11 @@ export function CardsPage() {
                     <div className="flex flex-wrap items-center gap-3">
                       <BankLogo provider={c.provider} />
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold text-fg truncate">{c.provider.name}
+                        <span className="block font-semibold text-fg truncate">{c.nickname || c.provider.name}
                           <span className="text-muted font-normal tabular ml-2">{c.masked_number}</span></span>
                         <span className="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-muted">
                           {c.is_primary && <Badge tone="gold" icon={Star}>Primary</Badge>}
+                          {c.nickname && <span>{c.provider.name} ·</span>}
                           {c.provider.card_product_name && <span>{c.provider.card_product_name} ·</span>}
                           Linked {fmtDate(c.verified_at)}
                         </span>
@@ -302,6 +308,20 @@ export function CardsPage() {
                           <Trash2 className="w-4 h-4" aria-hidden />
                         </button>
                       </span>
+                    </div>
+                    <div>
+                      {c.credit_limit ? (
+                        <div className="mb-2">
+                          <p className="text-xs text-muted">{c.available_credit != null && <><b className="text-fg tabular">{fmtINR(c.available_credit, { decimals: 0 })}</b> available of </>}
+                            <span className="tabular">{fmtINR(c.credit_limit, { decimals: 0 })}</span> limit{c.utilization != null && ` · ${c.utilization}% used`}</p>
+                          <Utilization value={c.utilization} />
+                        </div>
+                      ) : null}
+                      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                        <button type="button" onClick={() => setDialog({ kind: "details", card: c })} className="font-semibold text-accent hover:underline underline-offset-4">
+                          {c.credit_limit ? "Card details" : "Add limit and details"}</button>
+                        <Link to={`/dashboard/history?card=${c.card_id}`} className="font-semibold text-accent hover:underline underline-offset-4">Payments</Link>
+                      </p>
                     </div>
                     <BillStrip card={c} onAction={(kind, card) => setDialog({ kind, card })} />
                   </li>
@@ -322,6 +342,7 @@ export function CardsPage() {
           onConfirm={remove} onClose={() => setRemoving(null)} />
       )}
       {dialog?.kind === "bill" && <BillDialog card={dialog.card} onClose={() => setDialog(null)} onSaved={saved} />}
+      {dialog?.kind === "details" && <CardDetailsDialog card={dialog.card} onClose={() => setDialog(null)} onSaved={saved} />}
       {dialog?.kind === "paid" && <PaidDialog card={dialog.card} onClose={() => setDialog(null)} onSaved={saved} />}
       {dialog?.kind === "history" && <HistoryDialog card={dialog.card} onClose={() => setDialog(null)} />}
     </>

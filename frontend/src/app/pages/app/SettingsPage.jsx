@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router";
-import { Bell, Fingerprint, KeyRound, LogOut, Monitor, Moon, Smartphone, Sun, Trash2, UserRound, Wrench } from "lucide-react";
+import { Bell, Clock, Fingerprint, KeyRound, LogOut, Monitor, Moon, Smartphone, Sun, Trash2, UserRound, Wrench } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { BiometricSetup } from "../../components/BiometricSetup";
 import { MpinCreator } from "../../components/MpinCreator";
 import { fmtDate, fmtDateTime, timeAgo } from "../../utils/format";
-import { validateEmail, validateName } from "../../utils/validation";
+import { validateEmail, validateName, validatePassword } from "../../utils/validation";
 import { Badge, Banner, Button, Card, ConfirmDialog, Field, ModalShell, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { PageHeader } from "./AppShell";
 import { OtpInput } from "../../components/OtpInput";
@@ -208,6 +208,10 @@ function SecuritySection() {
 
         <div className="h-px bg-line" />
 
+        <PasswordRow onChanged={load} />
+
+        <div className="h-px bg-line" />
+
         <div>
           <p className="font-semibold text-fg flex items-center gap-2 mb-3"><Fingerprint className="w-4 h-4 text-accent" aria-hidden />Biometric unlock</p>
           {settings === null ? <Skeleton className="h-20" /> : (
@@ -258,8 +262,105 @@ function SecuritySection() {
             </ul>
           )}
         </div>
+
+        <div className="h-px bg-line" />
+
+        <AccountActivity />
       </div>
     </Section>
+  );
+}
+
+/** Change password: asks for the current one; signs out every other device. */
+function PasswordRow({ onChanged }) {
+  const { api } = useAuth();
+  const toast = useToast();
+  const EMPTY = { current_password: "", new_password: "", confirm_password: "" };
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+  const close = () => { setOpen(false); setF(EMPTY); setErrors({}); };
+  const submit = async (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!f.current_password) errs.current_password = "Enter your current password.";
+    const bad = validatePassword(f.new_password);
+    if (bad) errs.new_password = bad;
+    if (f.confirm_password !== f.new_password) errs.confirm_password = "Passwords do not match.";
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setBusy(true);
+    const r = await api("/authentication/password/change", { method: "POST", body: f });
+    setBusy(false);
+    if (r.ok) { close(); toast("success", r.data.message); onChanged(); }
+    else setErrors(Object.keys(r.errors).length ? r.errors : { current_password: r.message });
+  };
+  const field = (k, label, auto, hint) => (
+    <Field label={label} error={errors[k]} hint={hint}>
+      {(p) => <input {...p} type="password" autoComplete={auto} maxLength={128} className={inputCls(errors[k])} value={f[k]}
+        onChange={(e) => { setF((x) => ({ ...x, [k]: e.target.value })); setErrors((x) => ({ ...x, [k]: "" })); }} />}
+    </Field>
+  );
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold text-fg flex items-center gap-2"><KeyRound className="w-4 h-4 text-accent" aria-hidden />Password</p>
+          <p className="text-sm text-muted">Used to sign in with your email.</p>
+        </div>
+        {!open && <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>Change password</Button>}
+      </div>
+      {open && (
+        <form onSubmit={submit} noValidate className="mt-4 p-4 rounded-2xl border border-line bg-surface-2 max-w-md space-y-4">
+          {field("current_password", "Current password", "current-password")}
+          {field("new_password", "New password", "new-password", "At least 8 characters, with a letter and a number.")}
+          {field("confirm_password", "Confirm new password", "new-password")}
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={close} disabled={busy}>Cancel</Button>
+            <Button type="submit" loading={busy}>Change password</Button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** Sign-ins and security changes on this account. */
+function AccountActivity() {
+  const { api } = useAuth();
+  const toast = useToast();
+  const [d, setD] = useState(null);
+  const [rows, setRows] = useState([]);
+  const load = async (page) => {
+    const r = await api(`/security/activity?page=${page}`);
+    if (!r.ok) { toast("error", r.message); return; }
+    setD(r.data); setRows((x) => (page === 1 ? r.data.items : [...x, ...r.data.items]));
+  };
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold text-fg flex items-center gap-2"><Clock className="w-4 h-4 text-accent" aria-hidden />Account activity</p>
+          <p className="text-sm text-muted">Sign-ins and changes to your account.</p>
+        </div>
+        {!d && <Button variant="secondary" size="sm" onClick={() => load(1)}>View</Button>}
+      </div>
+      {d && (
+        <>
+          <ul className="divide-y divide-line mt-3 max-h-96 overflow-y-auto">
+            {rows.map((a) => (
+              <li key={a.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                <span className="min-w-0"><span className={`block font-semibold ${a.ok ? "text-fg" : "text-danger-fg"}`}>{a.label}</span>
+                  <span className="block text-xs text-muted truncate">{deviceName(a.user_agent || "")}{a.ip_address ? ` · ${a.ip_address}` : ""}</span></span>
+                <span className="text-xs text-muted shrink-0">{fmtDateTime(a.at)}</span>
+              </li>
+            ))}
+          </ul>
+          {d.page < d.pages && <Button variant="link" className="mt-2" onClick={() => load(d.page + 1)}>Show more</Button>}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -300,6 +401,8 @@ function NotificationsSection() {
             busy={busy === "remind_cards"} onChange={() => toggle("remind_cards")} />
           <ToggleRow label="Saved bills" text="Electricity, mobile, rent, subscriptions and other saved billers." checked={!!prefs.remind_bills}
             busy={busy === "remind_bills"} onChange={() => toggle("remind_bills")} />
+          <ToggleRow label="Loan EMIs" text="Loans and EMIs you track." checked={!!prefs.remind_loans}
+            busy={busy === "remind_loans"} onChange={() => toggle("remind_loans")} />
         </ul>
       )}
     </Section>

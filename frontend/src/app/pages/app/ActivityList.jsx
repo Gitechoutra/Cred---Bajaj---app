@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ArrowLeftRight, ChevronRight, ReceiptText, ScanLine } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
 import { fmtDateTime, fmtINR } from "../../utils/format";
-import { Badge, Banner, Button, EmptyState, Skeleton } from "../../components/ui";
+import { Badge } from "../../components/ui";
 
 const ICON = { BILL: ReceiptText, TRANSFER: ArrowLeftRight, UPI: ScanLine };
 
@@ -33,39 +31,5 @@ export function ActivityRow({ item }) {
       {item.href ? <Link to={item.href} className="flex items-center gap-3 py-3 rounded-xl hover:bg-surface-2/60 -mx-2 px-2 transition-colors">{body}</Link>
         : <div className="flex items-center gap-3 py-3">{body}</div>}
     </li>
-  );
-}
-
-/** Paged activity feed: every bill payment, card-to-bank transfer and UPI scan. */
-export function ActivityList({ kind = "", version = 0, pageSize = 15, emptyTitle = "No activity yet", emptyText }) {
-  const { api } = useAuth();
-  const [items, setItems] = useState(null);
-  const [page, setPage] = useState(1);
-  const [pages, setPages] = useState(1);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async (p) => {
-    setBusy(true);
-    const r = await api(`/activity?per_page=${pageSize}&page=${p}${kind ? `&kind=${kind}` : ""}`);
-    setBusy(false);
-    if (!r.ok) { setError(r.message); return; }
-    setError("");
-    setPages(r.data.pages);
-    setPage(p);
-    setItems((prev) => (p === 1 ? r.data.items : [...(prev || []), ...r.data.items]));
-  }, [api, kind, pageSize]);
-  useEffect(() => { setItems(null); load(1); }, [load, version]);
-
-  if (error) return <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={() => load(page)}>Retry</Button>}>{error}</Banner>;
-  if (items === null) return <div className="space-y-2.5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14" />)}</div>;
-  if (items.length === 0) return <EmptyState icon={ReceiptText} title={emptyTitle} text={emptyText} />;
-  return (
-    <>
-      <ul className="divide-y divide-line">{items.map((i) => <ActivityRow key={i.id} item={i} />)}</ul>
-      {page < pages && (
-        <div className="flex justify-center mt-4"><Button variant="secondary" size="sm" loading={busy} onClick={() => load(page + 1)}>Load more</Button></div>
-      )}
-    </>
   );
 }

@@ -31,14 +31,14 @@ from portal.helpers.mobile import mark_verified, release_unverified
 from portal.helpers.onboarding import mark_complete_if_done
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.sms import send_otp_sms, sms_configured
-from portal.helpers.validators import money, validate_otp
+from portal.helpers.validators import clean_text, money, validate_name, validate_otp
 from portal.models.base import iso, utcnow
 from portal.models.card_bills import CardBills, CardBillStatus
 from portal.models.card_link_attempts import CardLinkAttempts, CardLinkStatus
 from portal.models.card_providers import CardProviders, ProviderStatus
 from portal.models.linked_cards import LinkedCards, LinkedCardStatus
 from portal.ratelimit import rate_limit
-from portal.schemas import CardBillIn, CardBillPaymentIn, CardLinkStartIn, CardLinkVerifyIn, body_dict
+from portal.schemas import CardBillIn, CardBillPaymentIn, CardDetailsIn, CardLinkStartIn, CardLinkVerifyIn, body_dict
 from portal.settings import config
 
 from . import logger, router
@@ -63,6 +63,14 @@ def card_outstanding(bill):
     return Decimal('0') if bill.status == CardBillStatus.PAID else remaining(bill)
 
 
+def card_usage(c, owed):
+    """Available credit and utilization, from the limit the customer entered and what is owed."""
+    limit = Decimal(c.credit_limit) if c.credit_limit else None
+    if limit is None or owed is None:
+        return {'available_credit': None, 'utilization': None}
+    return {'available_credit': money(max(Decimal('0'), limit - owed)), 'utilization': round(float(owed / limit * 100), 1)}
+
+
 def cards_summary(cards):
     """Totals across cards, from the same per-card figures the cards show."""
     owed = [card_outstanding(current_bill(c)) for c in cards]
@@ -85,6 +93,9 @@ def serialize_card(c):
         'is_primary': c.is_primary, 'status': c.status, 'verified_at': iso(c.verified_at),
         'bill': serialize_bill(bill),
         'outstanding': money(owed) if owed is not None else None,
+        'nickname': c.nickname, 'network': c.network, 'holder_name': c.holder_name,
+        'expiry_month': c.expiry_month, 'expiry_year': c.expiry_year, 'credit_limit': money(c.credit_limit),
+        'statement_day': c.statement_day, 'due_day': c.due_day, **card_usage(c, owed),
     }
 
 
@@ -429,3 +440,67 @@ def delete_card_bill(card_id: str, auth: Auth = Depends(auth_required)):
     except Exception:
         db.session.rollback()
         return server_error(logger, 'cards/bill-delete')
+
+
+# ── Card details (entered by the customer) ──────────────────────────────────
+
+NETWORKS = ('VISA', 'MASTERCARD', 'RUPAY', 'AMEX', 'DINERS')
+
+
+@router.patch('/{card_id}', summary='Edit card details',
+              description='Nickname, network, name on the card, expiry, credit limit, statement day and due day. Only the '
+                          'fields sent are changed; empty clears one. A full card number or CVV is never accepted.',
+              dependencies=[rate_limit('30 per minute')])
+def edit_card(card_id: str, payload: Optional[CardDetailsIn] = None, auth: Auth = Depends(auth_required)):
+    try:
+        card = _own_card(auth.user, card_id)
+        if card is None:
+            return fail('Card not found.', 404, code='NOT_FOUND')
+        body, errors, out = body_dict(payload), {}, {}
+
+        def whole(key, lo, hi, msg):
+            v = body[key]
+            if v in (None, ''):
+                out[key] = None
+            elif re.fullmatch(r'\d{1,4}', str(v).strip()) and lo <= int(v) <= hi:
+                out[key] = int(v)
+            else:
+                errors[key] = msg
+        today = today_ist()
+        if 'nickname' in body:
+            out['nickname'] = clean_text(body['nickname'])[:40] or None
+            if re.search(r'\d[\d -]{10,}\d', out['nickname'] or ''):
+                errors['nickname'] = 'Do not enter a card number here.'
+        if 'network' in body:
+            out['network'] = str(body['network'] or '').upper() or None
+            if out['network'] and out['network'] not in NETWORKS:
+                errors['network'] = 'Choose a card network.'
+        if 'holder_name' in body:
+            out['holder_name'], e = validate_name(body['holder_name'])
+            if e:
+                errors['holder_name'] = e
+        if 'expiry_month' in body:
+            whole('expiry_month', 1, 12, 'Enter a month from 1 to 12.')
+        if 'expiry_year' in body:
+            whole('expiry_year', today.year, today.year + 20, 'Enter a valid expiry year.')
+        for key in ('statement_day', 'due_day'):
+            if key in body:
+                whole(key, 1, 31, 'Enter a day from 1 to 31.')
+        if 'credit_limit' in body:
+            out['credit_limit'] = None if body['credit_limit'] in (None, '') \
+                else _amount(body['credit_limit'], 'credit limit', errors, 'credit_limit', allow_zero=False)
+        month, year = out.get('expiry_month', card.expiry_month), out.get('expiry_year', card.expiry_year)
+        if not errors and bool(month) != bool(year):
+            errors['expiry_month' if year else 'expiry_year'] = 'Enter both the expiry month and year.'
+        if not errors and month and year and (year, month) < (today.year, today.month):
+            errors['expiry_month'] = 'This card has expired.'
+        if errors:
+            return fail(next(iter(errors.values())), 400, code='VALIDATION_ERROR', errors=errors)
+        for k, v in out.items():
+            setattr(card, k, v)
+        db.session.commit()
+        audit('CARD_DETAILS_SAVED', auth.user.user_id, 'CARD', card.public_id, details={'fields': sorted(out)})
+        return ok({'card': serialize_card(card), 'message': 'Card details saved.'})
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'cards/details')

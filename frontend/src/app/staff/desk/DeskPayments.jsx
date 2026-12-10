@@ -13,7 +13,7 @@ const CASE = {
   RESOLVED: { label: "Resolved", dot: "bg-[#00C594]", cls: "text-success-fg bg-success-soft border-mint-600/30" },
 };
 const METHOD = { card_transfer: "Card → bank transfer", upi_app: "UPI app" };
-const REFUND = { NONE: null, PENDING: "Refund pending", PROCESSED: "Refunded", SUCCESS: "Refunded", FAILED: "Refund failed" };
+const REFUND = { NONE: null, REQUESTED: "Refund on its way", PARTIAL: "Partly refunded", REFUNDED: "Refunded", FAILED: "Refund failed" };
 
 function CaseDialog({ row, onClose, onChanged }) {
   const { portal } = useStaff();

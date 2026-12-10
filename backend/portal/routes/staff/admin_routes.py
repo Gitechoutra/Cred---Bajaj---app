@@ -19,6 +19,7 @@ from .common import customer_counts, customer_detail, customer_page, customer_ro
 from .desk_admin_routes import add_desk_admin_routes
 from .console_routes import add_console_routes, audit_query, audit_rows
 from .desk_routes import add_desk_routes
+from .platform_routes import add_platform_routes
 
 router = APIRouter(prefix='/admin', tags=['admin portal'], dependencies=[Depends(staff_required(UserRole.ADMIN))])
 
@@ -107,3 +108,4 @@ def payments_overview():
 add_desk_routes(router, UserRole.ADMIN)
 add_console_routes(router)
 add_desk_admin_routes(router)
+add_platform_routes(router)

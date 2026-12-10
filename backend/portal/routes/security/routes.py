@@ -19,6 +19,7 @@ from portal.helpers.mpin import check_mpin, hash_mpin
 from portal.helpers.onboarding import mark_complete_if_done
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.validators import Validator, clean_text, validate_mpin
+from portal.models.audit_logs import AuditLogs
 from portal.models.base import iso, utcnow
 from portal.models.user_sessions import UserSessions, SessionStatus
 from portal.models.webauthn_credentials import WebAuthnCredentials
@@ -46,6 +47,35 @@ def security_settings(auth: Auth = Depends(auth_required)):
                         'created_on': iso(c.created_on), 'last_used_on': iso(c.last_used_on)}
                        for c in user.webauthn_credentials.all()],
     })
+
+
+# What the customer is shown of their own account trail.
+ACTIVITY = {
+    'USER_REGISTERED': 'Account created', 'EMAIL_VERIFIED': 'Email verified', 'MOBILE_CHANGED': 'Mobile number changed',
+    'USER_LOGIN': 'Signed in', 'LOGIN_FAILED': 'Failed sign-in', 'USER_LOGOUT': 'Signed out', 'APP_UNLOCK': 'App unlocked',
+    'SESSION_REVOKED': 'Device signed out', 'SESSIONS_REVOKED': 'Other devices signed out', 'MPIN_SET': 'MPIN created', 'MPIN_CHANGE': 'MPIN changed',
+    'MPIN_LOCKOUT': 'Signed out after wrong MPINs', 'BIOMETRIC_ENROLLED': 'Biometric unlock added',
+    'BIOMETRIC_REMOVED': 'Biometric unlock removed', 'PASSWORD_CHANGE': 'Password change failed', 'PASSWORD_CHANGED': 'Password changed',
+    'PASSWORD_RESET_REQUESTED': 'Password reset requested', 'PASSWORD_RESET_DONE': 'Password reset',
+    'PROFILE_UPDATED': 'Profile updated', 'CARD_LINKED': 'Card linked', 'CARD_REMOVED': 'Card removed',
+    'BANK_ACCOUNT_ADDED': 'Bank account added', 'BANK_ACCOUNT_REMOVED': 'Bank account removed', 'BANK_ACCOUNT_UPDATED': 'Bank account updated',
+}
+
+
+@router.get('/activity', summary='Account activity', description='Sign-ins and changes on my account, newest first. Query: page.')
+def account_activity(page: int = 1, auth: Auth = Depends(auth_required)):
+    q = (AuditLogs.query.filter(AuditLogs.user_id == auth.user.user_id, AuditLogs.action.in_(list(ACTIVITY)))
+         .order_by(AuditLogs.created_on.desc(), AuditLogs.log_id.desc()))
+    rows, total, pages = db.paginate(q, max(page, 1), 15)
+
+    def label(r):
+        if r.status != 'SUCCESS' and r.action in ('USER_LOGIN', 'APP_UNLOCK', 'MPIN_CHANGE', 'PASSWORD_RESET_DONE'):
+            return {'USER_LOGIN': 'Failed sign-in', 'APP_UNLOCK': 'Failed unlock', 'MPIN_CHANGE': 'MPIN change failed',
+                    'PASSWORD_RESET_DONE': 'Password reset failed'}[r.action]
+        return ACTIVITY[r.action]
+    return ok({'items': [{'id': r.log_id, 'label': label(r), 'ok': r.status == 'SUCCESS' and r.action not in ('LOGIN_FAILED', 'MPIN_LOCKOUT', 'PASSWORD_CHANGE'),
+                          'user_agent': r.user_agent, 'ip_address': r.ip_address, 'at': iso(r.created_on)} for r in rows],
+               'total': total, 'page': max(page, 1), 'pages': pages})
 
 
 @router.post('/mpin', status_code=201, summary='Create or change the MPIN',

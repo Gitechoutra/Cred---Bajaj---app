@@ -47,7 +47,7 @@ def my_tickets(auth: Auth = Depends(auth_required)):
 
 
 @router.post('/tickets', summary='Raise a support request', status_code=201,
-             description='Body: subject, category (PAYMENT | BILL | CARD | ACCOUNT | COMPLAINT | OTHER), message, '
+             description='Body: subject, category (PAYMENT | REFUND | BILL | CARD | ACCOUNT | LOGIN | REWARDS | COMPLAINT | OTHER), message, '
                          'payment_ref (optional transaction ID of one of your payments).',
              dependencies=[rate_limit('5 per minute'), rate_limit('20 per day')])
 def create_ticket(payload: Optional[TicketIn] = None, auth: Auth = Depends(auth_required)):

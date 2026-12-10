@@ -12,7 +12,7 @@ sends ONE digest email listing the items that reached a reminder point today:
 
 Each (item, due date, reminder point) is sent at most once: a reminder_logs row is claimed with a
 unique key before sending, so a second run, a second worker or a restart never duplicates it.
-Customers choose in Settings → Notifications (all reminders, or cards / bills).
+Customers choose in Settings → Notifications (all reminders, or cards / bills / loans).
 """
 
 import html
@@ -58,12 +58,12 @@ def milestone(due: date, today: date):
     return None
 
 
-def due_items(user, today: date):
-    """Everything with a due date for this user, filtered by their reminder preferences."""
+def due_items(user, today: date, everything=False):
+    """Everything with a due date for this user, filtered by their reminder preferences (not when `everything`)."""
     from portal.models.bill_pay import SavedBillers
     from portal.routes.bills.routes import CATEGORY_BY_CODE
     items = []
-    if user.remind_cards:
+    if everything or user.remind_cards:
         for b in CardBills.query.filter_by(user_id=user.user_id, status=CardBillStatus.OPEN):
             card = b.card
             if card is None or card.status != LinkedCardStatus.LINKED:
@@ -72,12 +72,25 @@ def due_items(user, today: date):
                           'title': f'{card.provider.name} card •••• {card.last4}', 'amount': remaining(b),
                           'note': f'Minimum due {inr(b.minimum_due)}' if b.minimum_due else None,
                           'path': '/dashboard/cards'})
-    if user.remind_bills:
+    if everything or user.remind_bills:
         for s in SavedBillers.query.filter(SavedBillers.user_id == user.user_id, SavedBillers.next_due_date.isnot(None)):
             cat = CATEGORY_BY_CODE.get(s.category_code, {})
             items.append({'type': 'BILLER', 'ref': s.public_id, 'due': s.next_due_date, 'kind': cat.get('name', 'Bill'),
                           'title': s.nickname or s.biller_name or cat.get('name', 'Bill'), 'amount': s.amount,
                           'note': s.account_label, 'path': f"/dashboard/bill-pay/{s.category_code.lower()}?saved={s.public_id}"})
+    if everything or user.remind_loans:
+        from portal.helpers.emi import summarize
+        from portal.models.tracked_loans import TrackedLoans, TrackedLoanStatus
+        from portal.routes.tracked.routes import PRODUCTS
+        for t in TrackedLoans.query.filter(TrackedLoans.user_id == user.user_id, TrackedLoans.status != TrackedLoanStatus.CLOSED):
+            emis = [p.paid_on for p in t.payments if p.kind == 'EMI']
+            pres = [(p.paid_on, p.amount) for p in t.payments if p.kind == 'PREPAYMENT']
+            sm = summarize(t.principal, t.annual_rate, t.emi_amount, t.first_emi_date, t.tenure_months, emis, pres, today=today)
+            if sm['next_due_date'] is None:
+                continue
+            items.append({'type': 'TRACKED_LOAN', 'ref': t.public_id, 'due': sm['next_due_date'], 'kind': 'Loan EMI',
+                          'title': t.nickname or PRODUCTS[t.category].get(t.product_key, 'Loan'),
+                          'amount': sm['next_due_amount'], 'note': t.lender_name, 'path': f'/dashboard/tracked/{t.public_id}'})
     return items
 
 

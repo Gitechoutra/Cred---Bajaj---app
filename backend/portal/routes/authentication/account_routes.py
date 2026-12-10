@@ -19,12 +19,13 @@ from datetime import timedelta
 from typing import Any, Optional
 
 from fastapi import Depends, Request
+from sqlalchemy import or_
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from portal import db
 from portal.context import client_ip
 from portal.helpers.audit import audit
-from portal.helpers.auth import Auth, auth_required, clear_refresh_cookie, revoke_all_sessions
+from portal.helpers.auth import Auth, auth_required, clear_refresh_cookie, revoke_all_sessions, revoke_session
 from portal.helpers.email import email_configured, send_email, send_password_reset_email
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.validators import PASSWORD_MAX, Validator, validate_email, validate_password
@@ -41,10 +42,11 @@ from portal.models.login_challenges import LoginChallenges
 from portal.models.otp_verifications import OTPVerifications
 from portal.models.password_resets import PasswordResets, PasswordResetStatus as PRS
 from portal.models.qr_payments import QrPayments
+from portal.models.user_sessions import SessionStatus, UserSessions
 from portal.models.users import UserRole, Users, UserStatus
 from portal.models.webauthn_credentials import WebAuthnCredentials
 from portal.ratelimit import json_body, rate_limit
-from portal.schemas import RequestBody, _f, body_dict
+from portal.schemas import ChangePasswordIn, RequestBody, _f, body_dict
 from portal.settings import app_logger, config
 
 from . import logger, router
@@ -311,6 +313,7 @@ def erase_customer(user):
         # Only the last 4 digits remain, for the receipts of past payments.
         card.status, card.is_primary, card.identifiers = LinkedCardStatus.REMOVED, False, None
         card.gateway_token_id = card.gateway_token_saved_at = None
+        card.nickname = card.holder_name = card.expiry_month = card.expiry_year = card.credit_limit = None
     # Saved billers go; bill payment records stay (law), without the account details.
     BillPayments.query.filter(BillPayments.user_id == uid).update(
         {'saved_biller_id': None, 'details_encrypted': None}, synchronize_session=False)
@@ -321,7 +324,12 @@ def erase_customer(user):
         {'status': BankAccountStatus.REMOVED, 'account_number_encrypted': None, 'holder_name': None,
          'name_at_bank': None}, synchronize_session=False)
     # Card bills, reminder history and support conversations are personal data: erase them.
-    for model in (CardBills, ReminderLogs):
+    from portal.models.platform import AppNotifications, CreditScores, OfferRedemptions, ReferralCodes, Referrals, RewardLedger
+    from portal.models.tracked_loans import TrackedLoanPayments, TrackedLoans
+    Referrals.query.filter(or_(Referrals.referrer_id == uid, Referrals.referee_id == uid)).delete(synchronize_session=False)
+    # (Refunds and ledger rows are payment records: kept. They hold no personal data.)
+    for model in (CardBills, ReminderLogs, TrackedLoanPayments, TrackedLoans, AppNotifications, CreditScores,
+                  OfferRedemptions, ReferralCodes, RewardLedger):
         model.query.filter(model.user_id == uid).delete(synchronize_session=False)
     for t in SupportTickets.query.filter_by(user_id=uid).all():
         db.session.delete(t)                              # cascades to messages, notes, files, history, escalations
@@ -373,3 +381,43 @@ def delete_account(payload: Optional[DeleteAccountIn] = None, auth: Auth = Depen
     except Exception:
         db.session.rollback()
         return server_error(logger, 'account/delete')
+
+
+@router.post('/password/change', summary='Change my password',
+             description='Body: current_password, new_password, confirm_password. Signs every other device out.',
+             dependencies=[rate_limit('5 per minute'), rate_limit('20 per hour')])
+def change_password(payload: Optional[ChangePasswordIn] = None, auth: Auth = Depends(auth_required)):
+    try:
+        user, body = auth.user, body_dict(payload)
+        current = body.get('current_password') if isinstance(body.get('current_password'), str) else ''
+        v = Validator()
+        new, e = validate_password(body.get('new_password'))
+        v.check('new_password', e)
+        if new and body.get('confirm_password') != new:
+            v.check('confirm_password', 'Passwords do not match.')
+        if not v.ok:
+            return v.response()
+        if not (user.password_hash and current and len(current) <= PASSWORD_MAX and check_password_hash(user.password_hash, current)):
+            audit('PASSWORD_CHANGE', user.user_id, status='FAILED', details={'reason': 'password'})
+            return fail('Your current password is incorrect.', 400, code='VALIDATION_ERROR',
+                        errors={'current_password': 'Your current password is incorrect.'})
+        if check_password_hash(user.password_hash, new):
+            return fail('Choose a password you are not already using.', 400, code='VALIDATION_ERROR',
+                        errors={'new_password': 'Choose a password you are not already using.'})
+        user.password_hash, user.password_set_at = generate_password_hash(new), utcnow()
+        for s in UserSessions.query.filter_by(user_id=user.user_id, status=SessionStatus.ACTIVE):
+            if s.session_id != auth.session.session_id:
+                revoke_session(s, 'PASSWORD_CHANGED')
+        db.session.commit()
+        audit('PASSWORD_CHANGED', user.user_id)
+        if user.email and user.email_verified_at:
+            try:
+                send_email(user.email, f"{config['APP_NAME']}: your password was changed",
+                           'Your password was just changed and your other devices were signed out. '
+                           "If this wasn't you, reset your password and contact support immediately.")
+            except Exception:                              # noqa: BLE001
+                app_logger.warning('[password/change] email failed')
+        return ok({'message': 'Password changed. Your other devices were signed out.'})
+    except Exception:
+        db.session.rollback()
+        return server_error(logger, 'password/change')

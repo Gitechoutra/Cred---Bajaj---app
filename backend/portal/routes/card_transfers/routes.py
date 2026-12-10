@@ -24,7 +24,7 @@ or charged: every call that would move money returns 503 CARD_TRANSFER_NOT_SUPPO
 import re
 import secrets
 from datetime import datetime, time as dtime, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Optional
 
 from fastapi import Depends, Request
@@ -32,6 +32,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from portal import db
+from portal.helpers import fees, settlement
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
 from portal.helpers.bill_catalogue import CATEGORY_BY_CODE
@@ -79,9 +80,12 @@ def limits():
             'daily_count': int(_dec('CARD_TRANSFER_DAILY_COUNT', '5'))}
 
 
-def _fee(amount):
-    pct = _dec('CARD_TRANSFER_FEE_PERCENT', '0')
-    return (amount * pct / Decimal(100)).quantize(CENT, rounding=ROUND_HALF_UP) if pct > 0 else Decimal('0.00')
+def _fee_percent():
+    """The percentage shown before an amount is entered: the active rule's, or the default."""
+    rule = fees.find_rule('CARD_TRANSFER')
+    if rule is None:
+        return str(_dec('CARD_TRANSFER_FEE_PERCENT', '0'))
+    return str(rule.percent.normalize()) if rule.kind == 'PERCENT' else '0'
 
 
 def availability():
@@ -127,7 +131,8 @@ def serialize_transfer(t, checkout_url=None):
     card, bank = t.card, t.bank_account
     return {
         'transfer_id': t.public_id, 'transaction_id': t.txn_ref, 'status': t.status,
-        'amount': money(t.amount), 'fee': money(t.fee), 'total': money(t.total), 'currency': t.currency,
+        'amount': money(t.amount), 'fee': money(t.fee), 'tax': money(t.tax), 'provider_charge': money(t.provider_charge),
+        'total': money(t.total), 'currency': t.currency,
         'bill': {'saved_biller_id': t.saved_biller.public_id if t.saved_biller else None,
                  'name': t.bill_name, 'category': t.bill_category},
         'card': {'card_id': card.public_id, 'masked_number': f'•••• {card.last4}',
@@ -167,7 +172,7 @@ def transfer_config(auth: Auth = Depends(auth_required)):
     day_amt, day_n, month_amt = _usage(auth.user.user_id)
     provider = registry.get_provider()
     return ok({**availability(), 'mode': provider.mode() if provider else None,
-               'fee_percent': str(_dec('CARD_TRANSFER_FEE_PERCENT', '0')),
+               'fee_percent': _fee_percent(),
                'limits': {'min': money(lim['min']), 'max': money(lim['max']), 'daily': money(lim['daily']),
                           'monthly': money(lim['monthly']), 'daily_count': lim['daily_count']},
                'used': {'today': money(day_amt), 'today_count': day_n, 'month': money(month_amt)},
@@ -354,9 +359,9 @@ def _validate(user, body):
         left = max(lim['monthly'] - month_amt, Decimal(0))
         return None, fail(f"This exceeds your monthly transfer limit (₹{left:,.2f} left this month).", 400,
                           code='TRANSFER_LIMIT', errors={'amount': f'At most ₹{left:,.2f} this month.'})
-    fee = _fee(amount)
-    return {'card': card, 'bank': bank, 'saved': saved, 'category': category, 'amount': amount, 'fee': fee,
-            'total': amount + fee}, None
+    q = fees.quote('CARD_TRANSFER', amount)
+    return {'card': card, 'bank': bank, 'saved': saved, 'category': category, 'amount': amount, 'quote': q,
+            'total': q.total}, None
 
 
 @router.post('/review', summary='Review a transfer', description='Validates and prices a transfer. Creates nothing.',
@@ -366,8 +371,8 @@ def review(payload: Optional[CardTransferIn] = None, auth: Auth = Depends(step_r
         ctx, err = _validate(auth.user, body_dict(payload))
         if err:
             return err
-        return ok({'amount': money(ctx['amount']), 'fee': money(ctx['fee']), 'total': money(ctx['total']),
-                   'fee_percent': str(_dec('CARD_TRANSFER_FEE_PERCENT', '0')),
+        return ok({**ctx['quote'].payload(),
+                   'fee_percent': _fee_percent(),
                    'for': (ctx['saved'].nickname or ctx['saved'].biller_name) if ctx['saved']
                    else (ctx['category']['name'] if ctx['category'] else None),
                    'currency': 'INR', 'card': {'card_id': ctx['card'].public_id, 'masked_number': f"•••• {ctx['card'].last4}"},
@@ -404,6 +409,7 @@ def apply_result(t, r, via):
         t.failure_reason = (r.message or ('The transfer was declined.' if r.status == 'FAILED' else None))
         t.completed_at = utcnow()
     t.verified_via = via
+    settlement.sync_transfer(t)
     return t
 
 
@@ -470,7 +476,9 @@ def create_transfer(payload: Optional[CardTransferIn] = None, auth: Auth = Depen
                           bill_name=(saved.nickname or saved.biller_name)[:120] if saved
                           else (ctx['category']['name'][:120] if ctx['category'] else None),
                           bill_category=saved.category_code if saved else (ctx['category']['code'] if ctx['category'] else None),
-                          amount=ctx['amount'], fee=ctx['fee'], total=ctx['total'], currency='INR',
+                          amount=ctx['amount'], fee=ctx['quote'].fee, tax=ctx['quote'].tax,
+                          provider_charge=ctx['quote'].provider_charge, total=ctx['total'],
+                          fee_snapshot=ctx['quote'].snapshot, currency='INR',
                           provider=provider.name[:30], provider_mode=provider.mode(), txn_ref=txn_ref,
                           idempotency_key=key, status=TransferStatus.CREATED)
         db.session.add(t)

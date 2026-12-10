@@ -38,7 +38,7 @@ class TicketSource:
 
 
 class TicketCategory:
-    CHOICES = ['PAYMENT', 'BILL', 'CARD', 'ACCOUNT', 'COMPLAINT', 'OTHER']
+    CHOICES = ['PAYMENT', 'REFUND', 'BILL', 'CARD', 'ACCOUNT', 'LOGIN', 'REWARDS', 'COMPLAINT', 'OTHER']
 
 
 class SupportTickets(CrudMixin, Base):

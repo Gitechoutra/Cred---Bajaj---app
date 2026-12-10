@@ -205,6 +205,15 @@ def send_test_email(to_email):
     click.echo(f'Sent a sample verification email (code 482913) to {to_email}. Check the inbox and the spam folder.')
 
 
+@cli.command('reconcile')
+def reconcile_cmd():
+    """Check open payments, refunds and transfers with their providers, and the ledger."""
+    _init()
+    from portal.helpers.reconcile import run
+    r = run()
+    click.echo(f'checked {r.checked}, updated {r.updated}, errors {r.errors}, to look at: {len(r.mismatches or [])}')
+
+
 @cli.command('send-reminders')
 @click.option('--dry-run', is_flag=True, help='Only count the reminders that would be sent.')
 @click.option('--date', 'on_date', help='Pretend today is YYYY-MM-DD (testing).')

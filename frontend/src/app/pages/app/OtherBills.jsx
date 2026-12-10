@@ -7,6 +7,8 @@ import { DUE_STATE, dueText } from "../../utils/bills";
 import { newIdempotencyKey } from "../../utils/validation";
 import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, Field, ModalShell, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { useApp } from "./AppContext";
+import { FeeLines } from "../../components/FeeLines";
+import { ReceiptButton } from "./Transactions";
 import { PageHeader } from "./AppShell";
 
 /**
@@ -208,9 +210,8 @@ export function TransferDialog({ bill = null, category = null, cfg, onClose }) {
             {review.for && <Row k="For" v={review.for} />}
             <Row k="From card" v={review.card.masked_number} />
             <Row k="To your bank account" v={`${review.bank_account.bank_name || review.bank_account.ifsc} ${review.bank_account.masked_number}`} />
-            <Row k="Amount to your account" v={<span className="tabular">{fmtINR(review.amount)}</span>} />
-            <Row k={Number(review.fee_percent) > 0 ? `Fee (${Number(review.fee_percent)}%)` : "Fee"} v={<span className="tabular">{fmtINR(review.fee)}</span>} />
-            <Row k="Charged to your card" v={<span className="tabular font-bold">{fmtINR(review.total)}</span>} strong />
+            <FeeLines q={review} amountLabel="Amount to your account" feeLabel={Number(review.fee_percent) > 0 ? `Fee (${Number(review.fee_percent)}%)` : "Platform fee"}
+              totalLabel="Charged to your card" />
           </div>
           <p className="text-xs text-muted">You'll authorise the charge on your card on the provider's secure page. Your card issuer may treat this as a cash-advance-type transaction and charge its own fees and interest.</p>
           {notice && <Banner tone="error">{notice}</Banner>}
@@ -546,14 +547,13 @@ export function TransferReceiptPage() {
               {t.bill.name && <Row k="For bill" v={t.bill.name} />}
               <Row k="From card" v={`${t.card.provider_name || ""} ${t.card.masked_number}`.trim()} />
               <Row k="To bank account" v={`${t.bank_account.bank_name || t.bank_account.ifsc} ${t.bank_account.masked_number}`} />
-              <Row k="Amount" v={<span className="tabular">{fmtINR(t.amount)}</span>} />
-              <Row k="Fee" v={<span className="tabular">{fmtINR(t.fee)}</span>} />
-              <Row k="Charged to card" v={<span className="tabular">{fmtINR(t.total)}</span>} />
+              <FeeLines q={t} totalLabel="Charged to card" />
               {t.bank_ref && <Row k="Bank reference (UTR)" v={<span className="font-mono text-xs">{t.bank_ref}</span>} />}
               <Row k="Created" v={fmtDateTime(t.created_at)} />
               {t.completed_at && <Row k="Completed" v={fmtDateTime(t.completed_at)} />}
               {t.provider_mode === "test" && <p className="text-xs text-warning-fg pt-1">Sandbox (test mode) — no real money moved.</p>}
             </div>
+            {["SUCCESS", "FAILED"].includes(t.status) && <ReceiptButton id={`transfer-${t.transfer_id}`} name={t.transaction_id} />}
           </div>
         )}
       </Card>

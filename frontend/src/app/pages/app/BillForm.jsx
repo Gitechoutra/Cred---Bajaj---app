@@ -14,6 +14,7 @@ import { PageHeader } from "./AppShell";
 import { BillReceipt, useBillCheckout } from "./BillPay";
 import { categoryHref, useBillCatalogue } from "./billData";
 import { CategoryTransferPanel } from "./OtherBills";
+import { FeeLines, SavingsBox } from "../../components/FeeLines";
 
 const FREQ = [["", "Doesn't repeat"], ["MONTHLY", "Every month"], ["QUARTERLY", "Every 3 months"], ["HALF_YEARLY", "Every 6 months"], ["YEARLY", "Every year"]];
 const UPPER = ["vehicle", "ifsc", "pan", "ref", "account"];
@@ -300,6 +301,17 @@ export function BillCategoryPage() {
     preloadCashfree();
     setReview({ ...r.data, body });
   };
+  /** Coupon / points changed on the review step: the server prices it again. Resolves to an error message or "". */
+  const reprice = async ({ offer_code, use_points }) => {
+    const body = { ...review.body, offer_code: offer_code || undefined, use_points: use_points || undefined };
+    setBusy("reprice");
+    const r = await api("/bills/payments/review", { method: "POST", body });
+    setBusy("");
+    if (!r.ok) return r.errors.offer_code || r.message;
+    idem.current = newIdempotencyKey();               // a different price is a different payment
+    setReview({ ...r.data, body });
+    return "";
+  };
   const pay = () => checkout.start({
     ...review.body, idempotency_key: idem.current,
     ...(saved ? { saved_biller_id: saved.id } : save ? { save: true, nickname: nickname.trim() || undefined } : {}),
@@ -374,12 +386,11 @@ export function BillCategoryPage() {
                 ))}
                 {plan && <Row k="Plan" v={`${plan.validity ? `${plan.validity} · ` : ""}${plan.description}`} />}
                 {review.due_date && <Row k="Due date" v={fmtDate(review.due_date)} />}
-                <Row k="Amount" v={<span className="tabular">{fmtINR(review.amount)}</span>} />
-                <Row k="Convenience fee" v={<span className="tabular">{fmtINR(review.fee)}</span>} />
-                <div className="border-t border-mint-600/20 mt-1.5 pt-1.5"><Row k="Total" strong v={<span className="tabular text-lg">{fmtINR(review.total)}</span>} /></div>
+                <FeeLines q={review} />
                 <Row k="Pay with" v={review.card?.label || "Your credit card"} />
                 <Row k="Via" v={`Cashfree secure checkout${review.mode === "test" ? " (sandbox)" : ""}`} />
               </div>
+              <SavingsBox rewards={review.rewards} onChange={reprice} busy={busy === "reprice" || checkout.busy} />
               {!saved && (
                 <label className="flex items-start gap-3 text-sm text-fg cursor-pointer">
                   <input type="checkbox" className="mt-1 w-4 h-4 accent-[var(--le-accent)]" checked={save} onChange={(e) => setSave(e.target.checked)} />
@@ -399,7 +410,7 @@ export function BillCategoryPage() {
               </p>
               <div className="flex gap-2">
                 <Button variant="secondary" className="flex-1" onClick={() => setReview(null)} disabled={checkout.busy}><ArrowLeft className="w-4 h-4" aria-hidden />Edit</Button>
-                <Button className="flex-[2]" onClick={pay} loading={checkout.busy} disabled={!review.live}>{isTransfer ? "Transfer" : "Confirm and pay"} {fmtINR(review.total)}</Button>
+                <Button className="flex-[2]" onClick={pay} loading={checkout.busy} disabled={!review.live || busy === "reprice"}>{isTransfer ? "Transfer" : "Confirm and pay"} {fmtINR(review.total)}</Button>
               </div>
             </motion.div>
           ) : (

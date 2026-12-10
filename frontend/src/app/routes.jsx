@@ -70,6 +70,13 @@ export const router = createBrowserRouter([
     { path: "payments/:kind/:txnId", lazy: admin("AdminPayments", "AdminPayment") },
     ...deskRoutes({ home: "desk", customers: "assist", payments: "issues", activity: "desk-activity" }),
     { path: "team", lazy: desk("DeskAdmin", "DeskTeam") },
+    { path: "revenue", lazy: admin("AdminRevenue", "AdminRevenue") },
+    { path: "fees", lazy: admin("AdminFees", "AdminFees") },
+    { path: "operations", lazy: admin("AdminOperations", "AdminOperations") },
+    { path: "growth", lazy: admin("AdminGrowth", "AdminGrowth") },
+    { path: "notices", lazy: admin("AdminGrowth", "AdminNotices") },
+    { path: "catalogue", lazy: admin("AdminCatalogue", "AdminCatalogue") },
+    { path: "integrations", lazy: admin("AdminCatalogue", "AdminIntegrations") },
     { path: "audit", lazy: admin("AdminAudit", "AdminAudit") },
     { path: "settings", lazy: admin("AdminSettings", "AdminSettings") },
   ]),
@@ -95,6 +102,11 @@ export const router = createBrowserRouter([
       { path: "search", lazy: app("SearchPage", "SearchPage") },
       { path: "payments", element: <Navigate to="/dashboard" replace /> },
       { path: "cards", lazy: app("CardsPage", "CardsPage") },
+      { path: "loans", lazy: app("LoansPage", "LoansPage") },
+      { path: "tracked/:trackedId", lazy: app("TrackedLoanPage", "TrackedLoans") },
+      { path: "rewards", lazy: app("RewardsPage", "RewardsPage") },
+      { path: "insights", lazy: app("InsightsPage", "InsightsPage") },
+      { path: "notifications", lazy: app("NotificationsPage", "NotificationsPage") },
       { path: "scanner", lazy: app("ScannerPage", "ScannerPage") },                       // heavy QR decoder
       { path: "bill-pay", lazy: app("BillPayPage", "BillPay") },                       // Bills & Payments
       { path: "bill-pay/return", lazy: app("BillReturnPage", "BillPay") },             // Cashfree return_url (bills)

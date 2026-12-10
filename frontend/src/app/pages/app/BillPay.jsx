@@ -16,7 +16,10 @@ import { PageHeader } from "./AppShell";
 import { Segmented } from "./Segmented";
 import { BillGroups } from "./BillsHome";
 import { categoryHref, useBillCatalogue } from "./billData";
+import { FeeLines } from "../../components/FeeLines";
+import { ReceiptButton } from "./Transactions";
 
+const REFUND_LABEL = { REQUESTED: "On its way", PARTIAL: "Partly refunded", REFUNDED: "Refunded" };
 const OPEN = ["AWAITING_PAYMENT", "PROCESSING"];
 
 /* ── checkout (Cashfree) ────────────────────────────────────────────────── */
@@ -113,6 +116,8 @@ export function BillReceipt({ p }) {
     CANCELLED: "This payment was cancelled before any money was taken.",
     FAILED: p.status === "FAILED" ? (p.failure_reason || "The payment didn't go through. If money left your account, your bank will refund it.")
       : wrongCard ? p.fulfilment_message
+      : p.refund_status === "REFUNDED" ? "The biller couldn't accept this payment. The full amount has been refunded to your original payment method."
+      : p.refund_status === "PARTIAL" ? "Part of this payment has been refunded to your original payment method."
       : p.refund_status === "REQUESTED" ? "The biller couldn't accept this payment, so we've started a full refund to your original payment method (usually 5–7 working days)."
       : "The biller couldn't accept this payment. Our support team will refund you — contact support with the transaction ID.",
   }[p.state];
@@ -147,14 +152,13 @@ export function BillReceipt({ p }) {
           </>
         )}
         {p.plan_description && <Row k="Plan" v={p.plan_description} />}
-        <Row k="Amount" v={<span className="tabular">{fmtINR(p.amount)}</span>} />
-        <Row k="Fee" v={<span className="tabular">{fmtINR(p.fee)}</span>} />
+        <FeeLines q={p} />
         {p.card && <Row k="Chosen card" v={p.card.label} />}
         {p.payment_method && <Row k="Paid with" v={`${titleCase(p.payment_method)}${p.card_used ? ` ${p.card_used}` : ""}`} />}
         {p.state === "FAILED" && p.status === "SUCCESS" && !wrongCard && p.fulfilment_message && <Row k="Biller's reason" v={p.fulfilment_message} />}
         {p.provider_payment_id && <Row k="Cashfree payment ID" v={<span className="font-mono text-xs">{p.provider_payment_id}</span>} />}
         {p.fulfilment_ref && <Row k="Biller reference" v={<span className="font-mono text-xs">{p.fulfilment_ref}</span>} />}
-        {p.refund_status !== "NONE" && <Row k="Refund" v={p.refund_status === "REQUESTED" ? `Requested${p.refund_ref ? ` · ${p.refund_ref}` : ""}` : "Being handled by support"} />}
+        {p.refund_status !== "NONE" && <Row k="Refund" v={REFUND_LABEL[p.refund_status] ? `${REFUND_LABEL[p.refund_status]}${p.refund_ref ? ` · ${p.refund_ref}` : ""}` : "Being handled by support"} />}
         <Row k="Created" v={fmtDateTime(p.created_at)} />
         {p.fulfilled_at && <Row k="Paid to biller" v={fmtDateTime(p.fulfilled_at)} />}
         {p.provider_mode === "test" && <p className="text-xs text-warning-fg pt-1">Sandbox (test mode) — no real money moved.</p>}
@@ -194,6 +198,7 @@ export function BillPaymentPage() {
               {p.state === "PAID" ? "Pay again" : "Try again"}
             </Link>
             <Link to="/dashboard/bill-pay" className="inline-flex items-center h-11 px-4 rounded-[var(--radius-control)] border border-line-strong text-fg text-sm font-semibold hover:bg-surface-2">All bills</Link>
+            {p.state !== "CANCELLED" && !OPEN.includes(p.state) && <ReceiptButton id={`bill-${p.payment_id}`} name={p.transaction_id} />}
             {p.state !== "PAID" && (
               <Link to={`/dashboard/help?new=1&ref=${encodeURIComponent(p.transaction_id)}`}
                 className="inline-flex items-center h-11 px-4 rounded-[var(--radius-control)] text-accent text-sm font-semibold hover:bg-surface-2">Get help</Link>
