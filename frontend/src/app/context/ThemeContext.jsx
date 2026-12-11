@@ -1,15 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-/** "system" follows prefers-color-scheme; "light"/"dark" pin it. The choice is a
+/** Dark unless the customer chooses otherwise; "system" follows prefers-color-scheme. The choice is a
  *  per-browser convenience, so it lives in localStorage (guarded). */
-const ThemeCtx = createContext({ theme: "system", setTheme: () => {} });
+const ThemeCtx = createContext({ theme: "dark", setTheme: () => {} });
 
 function read() {
   try {
     const t = localStorage.getItem("le_theme");
-    return t === "light" || t === "dark" ? t : "system";
+    return t === "light" || t === "system" ? t : "dark";
   } catch {
-    return "system";
+    return "dark";
   }
 }
 
@@ -25,8 +25,7 @@ export function ThemeProvider({ children }) {
   const setTheme = useCallback((t) => {
     setThemeState(t);
     try {
-      if (t === "system") localStorage.removeItem("le_theme");
-      else localStorage.setItem("le_theme", t);
+      localStorage.setItem("le_theme", t);
     } catch { /* storage blocked — the choice still applies for this visit */ }
   }, []);
 

@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtDateTime, fmtINR } from "../../utils/format";
 import { DUE_STATE, dueText } from "../../utils/bills";
 import { newIdempotencyKey } from "../../utils/validation";
+import { SlideToPay } from "../../components/SlideToPay";
 import { MpinDialog } from "../../components/MpinDialog";
 import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, Field, ModalShell, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { useApp } from "./AppContext";
@@ -220,10 +221,8 @@ export function TransferDialog({ bill = null, category = null, cfg, onClose }) {
           </div>
           <p className="text-xs text-muted">You'll authorise the charge on your card on the provider's secure page. Your card issuer may treat this as a cash-advance-type transaction and charge its own fees and interest.</p>
           {notice && <Banner tone="error">{notice}</Banner>}
-          <div className="flex gap-2">
-            <Button variant="secondary" className="flex-1" onClick={() => setReview(null)} disabled={busy}>Back</Button>
-            <Button className="flex-1" onClick={() => setAskMpin(true)} loading={busy}>Confirm & pay {fmtINR(review.total)}</Button>
-          </div>
+          <SlideToPay label={`Slide to pay ${fmtINR(review.total)}`} onConfirm={() => setAskMpin(true)} loading={busy} />
+          <Button variant="ghost" className="w-full" onClick={() => setReview(null)} disabled={busy}>Back</Button>
           {askMpin && <MpinDialog subtitle={`Transfer ${fmtINR(review.amount)} to your bank account`} onSubmit={confirm} onClose={() => setAskMpin(false)} />}
         </div>
       ) : (

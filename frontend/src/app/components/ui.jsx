@@ -54,7 +54,7 @@ export function Card({ className = "", children, as: Tag = "div", ...props }) {
 
 /* ── Buttons ────────────────────────────────────────────────────────────── */
 const VARIANTS = {
-  primary: "bg-mint-600 text-on-primary font-semibold hover:bg-mint-500 active:bg-mint-700 active:text-white shadow-sm",
+  primary: "bg-mint-600 text-on-primary font-semibold hover:bg-mint-500 active:bg-mint-700 active:translate-y-px shadow-[inset_0_-3px_0_rgb(0_0_0/0.16)]",
   secondary: "bg-surface border border-line-strong text-fg font-semibold hover:bg-surface-2",
   ghost: "text-muted hover:text-fg hover:bg-surface-2 font-medium",
   danger: "bg-danger text-white font-semibold hover:opacity-90",
@@ -65,7 +65,7 @@ export function Button({ variant = "primary", size = "md", loading, className = 
   const sz = variant === "link" ? "text-sm" : size === "sm" ? "h-9 pointer-coarse:h-11 px-3.5 text-sm rounded-xl whitespace-nowrap" : size === "lg" ? "h-13 px-6 text-base rounded-[var(--radius-control)]" : "h-12 px-5 text-sm rounded-[var(--radius-control)]";
   return (
     <button {...props} type={type} disabled={disabled || loading} aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-2 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed select-none ${sz} ${VARIANTS[variant]} ${className}`}>
+      className={`inline-flex items-center justify-center gap-2 transition-[background-color,border-color,color,transform] duration-150 disabled:opacity-50 disabled:cursor-not-allowed select-none ${sz} ${VARIANTS[variant]} ${className}`}>
       {loading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}
       {children}
     </button>

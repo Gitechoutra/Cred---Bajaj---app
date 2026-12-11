@@ -1,6 +1,7 @@
 import { RouterProvider } from "react-router";
 import { router } from "./routes";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { MotionConfig } from "motion/react";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AppLock } from "./components/AppLock";
 import { AppErrorBoundary } from "./components/ErrorBoundary";
@@ -34,6 +35,7 @@ function Shell() {
 export default function App() {
   return (
     <AppErrorBoundary>
+      <MotionConfig reducedMotion="user">
       <ThemeProvider>
         <ToastProvider>
           <AuthProvider>
@@ -41,6 +43,7 @@ export default function App() {
           </AuthProvider>
         </ToastProvider>
       </ThemeProvider>
+      </MotionConfig>
     </AppErrorBoundary>
   );
 }

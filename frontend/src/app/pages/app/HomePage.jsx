@@ -9,18 +9,21 @@ import { CardsTile, TransferTile, list } from "./HomeWidgets";
 import { BillsHomeSection } from "./BillsHome";
 import { ActivityRow } from "./ActivityList";
 import { HomeMoney } from "./HomeMoney";
+import { DueSlip } from "./DueSlip";
 
 const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 };
 
-/** Home: Money transfer (Cards · Transfer to self), Bills & Payments, totals with what is due, and recent activity. */
+/** Home: what is due first, then Bills & Payments, Money transfer (Cards · Transfer to self), totals and recent activity. */
 export function HomePage() {
   const { api, user } = useAuth();
   const { version } = useApp();
   const [cards, setCards] = useState(null);
   const [recent, setRecent] = useState(null);
+  const [money, setMoney] = useState(null);                 // GET /dashboard
+  const [moneyFailed, setMoneyFailed] = useState(false);
 
   const load = useCallback(async () => {
     const [c, p] = await Promise.all([api("/cards"), api("/activity?per_page=4")]);
@@ -28,6 +31,8 @@ export function HomePage() {
     setRecent(p.ok ? p.data.items : []);
   }, [api]);
   useEffect(() => { load(); }, [load, version]);
+
+  useEffect(() => { api("/dashboard").then((r) => { setMoneyFailed(!r.ok); if (r.ok) setMoney(r.data); }); }, [api, version]);
 
   const first = (user.full_name || "").split(" ")[0];
 
@@ -41,8 +46,13 @@ export function HomePage() {
         <p className="text-sm text-muted">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
       </div>
 
+      {/* On wide screens the totals sit beside the slip; on phones bills come straight after it. */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-8 items-start">
+        <div className="min-w-0"><DueSlip d={money} cards={cards} failed={moneyFailed} /></div>
+        <div className="min-w-0 lg:order-3 lg:col-span-2"><BillsHomeSection /></div>
+
       {/* Money transfer */}
-      <section aria-labelledby="mt-h" className="mb-10">
+      <section aria-labelledby="mt-h" className="mb-10 min-w-0 lg:order-4 lg:col-span-2">
         <h2 id="mt-h" className="text-lg font-bold text-fg mb-4">Money transfer</h2>
         <motion.div variants={list} initial="hidden" animate="show" className="grid grid-cols-1 xs:grid-cols-2 gap-3 sm:gap-4">
           <CardsTile cards={cards} />
@@ -50,10 +60,8 @@ export function HomePage() {
         </motion.div>
       </section>
 
-      {/* Bills & Payments */}
-      <BillsHomeSection />
-
-      <HomeMoney version={version} />
+        <div className="min-w-0 lg:order-2"><HomeMoney d={money} failed={moneyFailed} /></div>
+      </div>
 
       <Card className="p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3 mb-3">

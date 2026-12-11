@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ArrowLeft, BarChart3, Bell, ChevronDown, Gift, History, Home, Landmark, LifeBuoy, LogOut, Monitor, Moon, ScanLine, Search, Settings, ShieldAlert,
+  ArrowLeft, BarChart3, Bell, ChevronDown, CreditCard, Gift, History, Home, Landmark, LifeBuoy, LogOut, Monitor, Moon, ScanLine, Search, Settings, ShieldAlert,
   ShieldCheck, Sun, UserRound,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -14,11 +14,11 @@ import { AppCtx, useApp } from "./AppContext";
  *  highlighted — Home covers the Money transfer pages it opens. */
 export const NAV = [
   { to: "/dashboard", label: "Home", icon: Home,
-    match: ["/dashboard", "/dashboard/cards", "/dashboard/loans", "/dashboard/tracked", "/dashboard/rewards", "/dashboard/insights"] },
-  { to: "/dashboard/search", label: "Search", icon: Search, match: ["/dashboard/search"] },
-  { to: "/dashboard/scanner", label: "Scanner", icon: ScanLine, match: ["/dashboard/scanner"] },
+    match: ["/dashboard", "/dashboard/loans", "/dashboard/tracked", "/dashboard/insights"] },
+  { to: "/dashboard/cards", label: "Cards", icon: CreditCard, match: ["/dashboard/cards"] },
+  { to: "/dashboard/scanner", label: "Scan", icon: ScanLine, match: ["/dashboard/scanner"] },
+  { to: "/dashboard/rewards", label: "Rewards", icon: Gift, match: ["/dashboard/rewards"] },
   { to: "/dashboard/history", label: "History", icon: History, match: ["/dashboard/history"] },
-  { to: "/dashboard/settings", label: "Settings", icon: Settings, match: ["/dashboard/settings"] },
 ];
 
 const isActiveTab = (tab, pathname) => {
@@ -73,18 +73,30 @@ function TopBar() {
     <header className="fixed top-0 inset-x-0 z-50 h-16 bg-surface/90 backdrop-blur-md border-b border-line">
       <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center gap-4">
         <Link to="/dashboard" aria-label="Kredo home" className="shrink-0 rounded-xl"><Logo size="sm" /></Link>
-        <div className="ml-auto flex items-center gap-2 shrink-0">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button type="button" onClick={() => navigate("/dashboard/settings#security")}
             className={`hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-semibold transition-colors
               ${strong ? "border-mint-600/30 bg-accent-soft text-accent" : "border-warning/40 bg-warning-soft text-warning-fg"}`}>
             {strong ? <ShieldCheck className="w-4 h-4" aria-hidden /> : <ShieldAlert className="w-4 h-4" aria-hidden />}
             {strong ? "MPIN + biometrics" : "MPIN only"}
           </button>
+          <TopLink to="/dashboard/search" label="Search" icon={Search} />
+          <TopLink to="/dashboard/settings" label="Settings" icon={Settings} />
           <BellLink />
           <AccountMenu />
         </div>
       </div>
     </header>
+  );
+}
+
+function TopLink({ to, label, icon: Icon }) {
+  return (
+    <NavLink to={to} aria-label={label}
+      className={({ isActive }) => `w-10 h-10 rounded-full border flex items-center justify-center transition-colors
+        ${isActive ? "border-mint-600/40 bg-accent-soft text-accent" : "border-line bg-surface text-muted hover:text-fg hover:border-line-strong"}`}>
+      <Icon className="w-[18px] h-[18px]" aria-hidden />
+    </NavLink>
   );
 }
 
@@ -153,9 +165,9 @@ function AccountMenu() {
   return (
     <div className="relative" ref={ref}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
-        className="flex items-center gap-1.5 h-10 pl-1 pr-2 rounded-full border border-line bg-surface hover:border-line-strong">
+        className="flex items-center gap-1.5 h-10 pl-1 pr-1 xs:pr-2 rounded-full border border-line bg-surface hover:border-line-strong">
         <span className="w-8 h-8 rounded-full bg-mint-600 text-on-primary text-xs font-bold flex items-center justify-center">{initials}</span>
-        <ChevronDown className="w-4 h-4 text-muted" aria-hidden />
+        <ChevronDown className="hidden xs:block w-4 h-4 text-muted" aria-hidden />
         <span className="sr-only">Account menu</span>
       </button>
       <AnimatePresence>

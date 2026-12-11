@@ -8,6 +8,7 @@ import { newIdempotencyKey } from "../../utils/validation";
 import { preloadCashfree } from "../../utils/cashfree";
 import { cardBillerCode, detailsFrom, validateBillAmount, validateForm } from "../../utils/bills";
 import { BankLogo } from "../../components/BankLogo";
+import { SlideToPay } from "../../components/SlideToPay";
 import { MpinDialog } from "../../components/MpinDialog";
 import { Badge, Banner, Button, Card, Field, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { useApp } from "./AppContext";
@@ -411,10 +412,9 @@ export function BillCategoryPage() {
                   ? "The transfer is marked done only after Cashfree confirms the payment and the payout partner confirms the money reached this account."
                   : "Your bill is marked paid only after Cashfree confirms the payment and the biller accepts it."}
               </p>
-              <div className="flex gap-2">
-                <Button variant="secondary" className="flex-1" onClick={() => setReview(null)} disabled={checkout.busy}><ArrowLeft className="w-4 h-4" aria-hidden />Edit</Button>
-                <Button className="flex-[2]" onClick={() => setAskMpin(true)} loading={checkout.busy} disabled={!review.live || busy === "reprice"}>{isTransfer ? "Transfer" : "Confirm and pay"} {fmtINR(review.total)}</Button>
-              </div>
+              <SlideToPay label={`Slide to ${isTransfer ? "transfer" : "pay"} ${fmtINR(review.total)}`} onConfirm={() => setAskMpin(true)}
+                loading={checkout.busy} disabled={!review.live || busy === "reprice"} />
+              <Button variant="ghost" className="w-full" onClick={() => setReview(null)} disabled={checkout.busy}><ArrowLeft className="w-4 h-4" aria-hidden />Edit</Button>
             </motion.div>
           ) : (
             <form noValidate onSubmit={(e) => { e.preventDefault(); if (canAmount) goReview(); else if (cat.flow === "FETCH") fetchBill(); }} className="space-y-4">

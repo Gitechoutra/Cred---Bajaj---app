@@ -8,7 +8,7 @@
    ─────────────────────────────────────────────────────────────────────────── */
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   /* Primary brand — mint */
@@ -140,24 +140,28 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --le-page: #0A0F0D;
-    --le-page-tint: #051A13;
-    --le-surface: #141A18;
-    --le-surface-2: #1F2725;
-    --le-line: #2C3634;
-    --le-line-strong: #3A4643;
-    --le-fg: #F4F6F5;
-    --le-muted: #9AA5A3;
-    --le-subtle: #6B7674;
-    --le-accent: #5CFCD1;
-    --le-accent-soft: #14211D;
-    --le-on-primary: #0A0F0D;
+    --color-mint-600: #00D9A3;
+    --color-mint-700: #00B889;
+    --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.03);
+    --shadow-pop: 0 32px 64px -20px rgb(0 0 0 / 0.85);
+    --le-page: #060D0A;
+    --le-page-tint: #0C1A14;
+    --le-surface: #101B16;
+    --le-surface-2: #18261F;
+    --le-line: #24362D;
+    --le-line-strong: #3A5246;
+    --le-fg: #EEF3EE;
+    --le-muted: #9DB0A5;
+    --le-subtle: #7F9489;
+    --le-accent: #00D9A3;
+    --le-accent-soft: #10291F;
+    --le-on-primary: #04120C;
     --le-danger-fg: #FCA5A5;
     --le-danger-soft: #2A1414;
     --le-warning-fg: #FCD34D;
     --le-warning-soft: #2A2110;
-    --le-success-fg: #5CFCD1;
-    --le-success-soft: #14211D;
+    --le-success-fg: #00D9A3;
+    --le-success-soft: #10291F;
     --le-gold-fg: #E9D9A6;
     --le-gold-soft: #2A2416;
   }
@@ -165,24 +169,28 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --le-page: #0A0F0D;
-  --le-page-tint: #051A13;
-  --le-surface: #141A18;
-  --le-surface-2: #1F2725;
-  --le-line: #2C3634;
-  --le-line-strong: #3A4643;
-  --le-fg: #F4F6F5;
-  --le-muted: #9AA5A3;
-  --le-subtle: #6B7674;
-  --le-accent: #5CFCD1;
-  --le-accent-soft: #14211D;
-  --le-on-primary: #0A0F0D;
+  --color-mint-600: #00D9A3;
+  --color-mint-700: #00B889;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --shadow-pop: 0 32px 64px -20px rgb(0 0 0 / 0.85);
+  --le-page: #060D0A;
+  --le-page-tint: #0C1A14;
+  --le-surface: #101B16;
+  --le-surface-2: #18261F;
+  --le-line: #24362D;
+  --le-line-strong: #3A5246;
+  --le-fg: #EEF3EE;
+  --le-muted: #9DB0A5;
+  --le-subtle: #7F9489;
+  --le-accent: #00D9A3;
+  --le-accent-soft: #10291F;
+  --le-on-primary: #04120C;
   --le-danger-fg: #FCA5A5;
   --le-danger-soft: #2A1414;
   --le-warning-fg: #FCD34D;
   --le-warning-soft: #2A2110;
-  --le-success-fg: #5CFCD1;
-  --le-success-soft: #14211D;
+  --le-success-fg: #00D9A3;
+  --le-success-soft: #10291F;
   --le-gold-fg: #E9D9A6;
   --le-gold-soft: #2A2416;
 }
@@ -238,8 +246,13 @@ body {
 :focus-visible { outline: 2px solid #00C594; outline-offset: 2px; }
 button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 
-/* Numbers line up in tables and amounts */
-.tabular { font-variant-numeric: tabular-nums; }
+/* Amounts. Proportional on purpose: this font's fixed-width figures also widen the comma and point ("37 , 040 . 50"). */
+.tabular { font-variant-numeric: lining-nums proportional-nums; }
+.font-mono.tabular { font-variant-numeric: tabular-nums; }
+
+/* Sideways-scrolling tab rows don't show a scrollbar */
+:is(nav .overflow-x-auto, .overflow-x-auto[role="tablist"]) { scrollbar-width: none; }
+:is(nav .overflow-x-auto, .overflow-x-auto[role="tablist"])::-webkit-scrollbar { display: none; }
 
 /* Hide number spinners */
 input[type="number"]::-webkit-inner-spin-button,

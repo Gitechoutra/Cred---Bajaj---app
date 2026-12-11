@@ -17,23 +17,23 @@ export function NetworkMark({ network, className = "" }) {
 
 /** Card preview in the issuer's brand colour, fading into the app's dark theme.
  *  Only ever shows the last 4 digits. */
-export function CardPreview({ last4, network, name, expiry, issuer, brand, className = "" }) {
+export function CardPreview({ last4, network, name, expiry, issuer, brand, peek = false, className = "" }) {
   const c = brand || "#00614B";
   return (
-    <div className={`relative w-full max-w-[360px] aspect-[1.586] rounded-[22px] p-5 sm:p-6 overflow-hidden text-white ${className}`}
+    <div className={`relative w-full max-w-[360px] aspect-[1.586] rounded-[22px] p-5 sm:p-6 overflow-hidden text-white border-t border-white/25 ${className}`}
       style={{
         background: `linear-gradient(135deg, ${c} 0%, color-mix(in srgb, ${c} 55%, #003A2D) 50%, #0A0F0D 100%)`,
         boxShadow: `0 24px 48px -20px color-mix(in srgb, ${c} 65%, transparent)`,
       }}
       role="img" aria-label={`Card ending ${last4 || "unknown"}${network ? `, ${network}` : ""}`}>
       <div aria-hidden className="absolute -right-16 -top-16 w-56 h-56 rounded-full bg-white/15 blur-2xl" />
-      <div aria-hidden className="absolute right-6 bottom-0 w-40 h-40 rounded-full border border-white/15" />
+      <div aria-hidden className="absolute inset-0 bg-[repeating-radial-gradient(circle_at_110%_120%,rgb(255_255_255/0.06)_0_1px,transparent_1px_11px)]" />
       <div className="relative h-full flex flex-col justify-between">
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-xs uppercase tracking-[0.18em] text-white/80">{issuer || "Payment card"}</p>
+            <p className="text-[15px] font-bold text-white">{issuer || "Payment card"}</p>
           </div>
-          <Nfc className="w-6 h-6 text-white/70" aria-hidden />
+          {peek ? <span className="font-mono text-sm tabular text-white/85">•••• {last4}</span> : <Nfc className="w-6 h-6 text-white/70" aria-hidden />}
         </div>
         <div aria-hidden className="w-11 h-8 rounded-md bg-[linear-gradient(135deg,#F2DFA8,#C9B37A_55%,#9C8650)] opacity-95" />
         <p className="font-mono text-[17px] sm:text-xl tracking-[0.14em] tabular">•••• •••• •••• {last4 || "••••"}</p>

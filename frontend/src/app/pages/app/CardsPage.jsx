@@ -4,7 +4,7 @@ import { CalendarClock, CheckCircle2, CreditCard, History, Info, Pencil, Plus, S
 import { useAuth } from "../../context/AuthContext";
 import { BankLogo } from "../../components/BankLogo";
 import { CardLinker } from "../../components/CardLinker";
-import { CardPreview } from "../../components/CardPreview";
+import { CardStack } from "../../components/CardStack";
 import { fmtDate, fmtINR } from "../../utils/format";
 import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, Field, ModalShell, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { useApp } from "./AppContext";
@@ -214,6 +214,26 @@ function BillStrip({ card, onAction }) {
   );
 }
 
+/** The front card of the stack: what is owed, when, and how much of the limit is used. */
+function FrontCard({ card }) {
+  const navigate = useNavigate();
+  const b = card.bill && card.bill.status !== "PAID" ? card.bill : null;
+  return (
+    <Card className="p-4" aria-live="polite">
+      {card.credit_limit && (
+        <div className="mb-3">
+          <p className="flex justify-between gap-3 text-sm text-muted">Used of limit
+            <b className="text-fg tabular">{card.utilization != null ? `${card.utilization}% of ` : ""}{fmtINR(card.credit_limit, { decimals: 0 })}</b></p>
+          <Utilization value={card.utilization} />
+        </div>
+      )}
+      <Row k={`${card.provider.short_name} ${card.masked_number}`} strong v={b ? fmtINR(b.remaining) : card.bill ? "All paid" : "No bill added"} />
+      {b && <Row k="Due date" v={<>{fmtDate(b.due_date)} <Badge tone={billBadge(b).tone}>{billBadge(b).label}</Badge></>} />}
+      {b && <Button className="w-full mt-3" onClick={() => navigate(`/dashboard/bill-pay/credit_card?issuer=${encodeURIComponent(card.provider.code)}&last4=${card.last4}`)}>Pay {fmtINR(b.remaining)}</Button>}
+    </Card>
+  );
+}
+
 /** Cards: linked credit cards, their bills (amount due, minimum, due date) and management. */
 export function CardsPage() {
   const { api, user } = useAuth();
@@ -225,6 +245,7 @@ export function CardsPage() {
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null);
   const [busy, setBusy] = useState(null);
+  const [frontId, setFrontId] = useState(null);              // the card at the front of the stack
   const [dialog, setDialog] = useState(null);                // { kind: bill | paid | history, card }
 
   const load = useCallback(async () => {
@@ -250,6 +271,7 @@ export function CardsPage() {
   const saved = (msg) => { setDialog(null); toast("success", msg); load(); reload(); };
 
   const primary = cards?.find((c) => c.is_primary) || cards?.[0];
+  const front = cards?.find((c) => c.card_id === frontId) || primary;
   const open = (cards || []).filter((c) => c.bill && c.bill.status !== "PAID");
   const totalDue = summary ? Number(summary.total_outstanding) : open.reduce((s, c) => s + Number(c.bill.remaining), 0);
   const unknown = (cards || []).filter((c) => c.outstanding == null).length;
@@ -270,9 +292,8 @@ export function CardsPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-6 items-start">
             <div className="space-y-4">
-              <CardPreview last4={primary.last4} name={primary.holder_name || user.full_name} issuer={primary.nickname || primary.provider.card_product_name || primary.provider.name}
-                network={primary.network} expiry={primary.expiry_month ? `${String(primary.expiry_month).padStart(2, "0")}/${String(primary.expiry_year).slice(-2)}` : undefined}
-                brand={primary.provider.brand_color} />
+              <CardStack cards={cards} frontId={front.card_id} onFront={setFrontId} holder={user.full_name} />
+              <FrontCard card={front} />
               <Card className="p-4">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted">Card bills</p>
                 <Row k="Total outstanding" v={<span className="tabular font-bold">{known ? fmtINR(totalDue) : <span className="text-muted font-normal">Add a bill to see it</span>}</span>} />
@@ -281,7 +302,7 @@ export function CardsPage() {
                 {limited.length > 0 && <Row k="Available credit" v={<span className="tabular">{fmtINR(limited.reduce((s, c) => s + Number(c.available_credit), 0))}</span>} />}
                 <Row k="Next due" v={next ? `${next.provider.short_name} · ${fmtDate(next.bill.due_date)}` : "—"} />
                 <p className="flex items-start gap-1.5 text-xs text-muted mt-2">
-                  {primary.confirmed ? <ShieldCheck className="w-3.5 h-3.5 mt-0.5 text-mint-600 shrink-0" aria-hidden /> : <Info className="w-3.5 h-3.5 mt-0.5 text-subtle shrink-0" aria-hidden />}{primary.verification_label}
+                  {front.confirmed ? <ShieldCheck className="w-3.5 h-3.5 mt-0.5 text-mint-600 shrink-0" aria-hidden /> : <Info className="w-3.5 h-3.5 mt-0.5 text-subtle shrink-0" aria-hidden />}{front.provider.short_name} {front.masked_number}: {front.verification_label}
                 </p>
               </Card>
             </div>

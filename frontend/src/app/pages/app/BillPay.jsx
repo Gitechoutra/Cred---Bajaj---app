@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { motion } from "motion/react";
 import {
   AlertTriangle, CheckCircle2, ChevronRight, Clock, Loader2, MoreHorizontal, Pencil, ReceiptText, Search,
   Star, Trash2, Wallet, XCircle,
@@ -132,7 +133,14 @@ export function BillReceipt({ p }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-col items-center text-center pt-1" aria-live="polite">
-        <Icon className={`w-14 h-14 ${color} ${p.state === "AWAITING_PAYMENT" ? "animate-spin" : ""}`} aria-hidden />
+        {p.state === "PAID" ? (
+          <motion.span aria-hidden initial={{ scale: 0.3 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 320, damping: 15 }}
+            className="w-24 h-24 rounded-full bg-mint-600 text-on-primary flex items-center justify-center">
+            <svg viewBox="0 0 24 24" className="w-12 h-12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <motion.path d="M5 13l4.5 4.5L19 7" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.35, delay: 0.2 }} />
+            </svg>
+          </motion.span>
+        ) : <Icon className={`w-14 h-14 ${color} ${p.state === "AWAITING_PAYMENT" ? "animate-spin" : ""}`} aria-hidden />}
         <p className="text-3xl font-extrabold text-fg mt-3 tabular">{fmtINR(p.total)}</p>
         <Badge tone={st.tone} className="mt-2">{st.label}</Badge>
         <p className="text-sm text-muted mt-3 max-w-sm">{message}</p>
