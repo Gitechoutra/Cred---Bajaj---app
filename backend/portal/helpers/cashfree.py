@@ -94,13 +94,15 @@ def return_url_for(order_id, return_path):
 
 
 def create_order(*, order_id, amount: Decimal, customer_id, phone, email, name, note, tags, idempotency_key,
-                 return_path):
-    """Create a Cashfree order. Returns the OrderEntity (incl. payment_session_id)."""
+                 return_path, payment_methods=None):
+    """Create a Cashfree order. Returns the OrderEntity (incl. payment_session_id).
+    payment_methods: the methods shown in checkout (default CASHFREE_PAYMENT_METHODS)."""
     meta = {'return_url': return_url_for(order_id, return_path)}
     if config.get('CASHFREE_NOTIFY_URL'):
         meta['notify_url'] = config['CASHFREE_NOTIFY_URL']
-    if config.get('CASHFREE_PAYMENT_METHODS'):
-        meta['payment_methods'] = config['CASHFREE_PAYMENT_METHODS']
+    methods = payment_methods or config.get('CASHFREE_PAYMENT_METHODS')
+    if methods:
+        meta['payment_methods'] = methods
     customer = {'customer_id': customer_id, 'customer_phone': phone}
     if email:
         customer['customer_email'] = email

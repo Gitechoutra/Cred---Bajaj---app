@@ -11,10 +11,10 @@ const CODE_LENGTH = 6;          // the server also sends code_length; that value
 
 const JOURNEY = [
   { icon: UserRound, title: "Create your account", text: "Your details, email and a password." },
-  { icon: MailCheck, title: "Verify your email", text: "A 6-digit code, once, when you sign up. Then just your password." },
-  { icon: CreditCard, title: "Link your credit card", text: "Choose your bank and confirm with an OTP." },
+  { icon: MailCheck, title: "Verify your email", text: "A 6-digit code, when you sign up and on each new device." },
+  { icon: CreditCard, title: "Link your credit card", text: "Choose your bank and confirm your mobile with an OTP." },
   { icon: Fingerprint, title: "Secure the app", text: "4-digit MPIN, plus fingerprint or Face ID." },
-  { icon: LayoutDashboard, title: "Pay bills and more", text: "With your linked credit card." },
+  { icon: LayoutDashboard, title: "Pay bills and more", text: "By UPI, net banking or credit card." },
 ];
 
 const EMPTY = { full_name: "", mobile_number: "", email: "", password: "", confirm_password: "", referral_code: "" };
@@ -35,7 +35,7 @@ function PasswordInput({ fieldProps, error, value, onChange, autoComplete, place
 }
 
 /** Registration (details + password → 6-digit code sent to the registered email, which verifies it
- *  and signs the user in) and sign-in (email + password only). An account that never finished
+ *  and signs the user in) and sign-in (email + password, plus an emailed code on a new device). An account that never finished
  *  verifying its email is sent to the code screen when it signs in. */
 export function AuthPage() {
   const { status, setSession, notice, clearNotice } = useAuth();
@@ -122,7 +122,8 @@ export function AuthPage() {
     setBusy(true); setBanner(null); clearNotice();
     const r = await publicPost("/authentication/login", { email: form.email.trim(), password: form.password });
     setBusy(false);
-    if (r.ok) { setSession(r.data); return; }               // verified account: email + password is enough
+    if (r.ok) { setSession(r.data); return; }               // a device confirmed before: email + password is enough
+    if (r.code === "NEW_DEVICE" && r.data.challenge_id) { toCodeScreen(r.data); return; }
     if (r.code === "EMAIL_NOT_VERIFIED" && r.data.challenge_id) {
       toCodeScreen(r.data, { tone: "warn", text: r.message });
       return;
@@ -197,7 +198,7 @@ export function AuthPage() {
                   </span>
                 </span>
                 <span>
-                  <span className="text-[11px] font-mono text-mint-300/80">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="text-xs font-mono text-mint-300/80">{String(i + 1).padStart(2, "0")}</span>
                   <span className="block font-semibold -mt-0.5">{j.title}</span>
                   <span className="block text-sm text-neutral-400">{j.text}</span>
                 </span>
@@ -288,7 +289,7 @@ export function AuthPage() {
               </form>
               <p className="text-xs text-subtle mt-6 leading-relaxed">
                 {mode === "register" ? "Already registered? Use the Sign in tab."
-                  : "Your email is verified once, when you create your account. After that, your password is all you need."}
+                  : "Your email is verified once, when you create your account. After that you only need a code on a new device."}
               </p>
               <p className="text-xs text-subtle mt-3">
                 {mode === "register" ? "By creating an account you agree to our " : "See our "}
@@ -299,14 +300,14 @@ export function AuthPage() {
           ) : (
             <>
               <button type="button" onClick={() => backToSignIn(null)}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg -ml-1 px-1 py-1 rounded-lg">
+                className="touch-link flex w-fit items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg -ml-1 px-1 py-1 rounded-lg">
                 <ArrowLeft className="w-4 h-4" aria-hidden /> Back to sign in
               </button>
-              <h1 className="text-[28px] sm:text-3xl font-extrabold tracking-tight text-fg mt-5">Verify your email</h1>
+              <h1 className="text-[28px] sm:text-3xl font-extrabold tracking-tight text-fg mt-5">{challenge?.purpose === "DEVICE" ? "Confirm it's you" : "Verify your email"}</h1>
               <p className="text-muted mt-2">
-                A 6-digit verification code has been sent to your registered email address
+                {challenge?.purpose === "DEVICE" ? "You're signing in on a new device, so we've emailed a 6-digit code to" : "A 6-digit verification code has been sent to your registered email address"}
                 {challenge?.email ? <> <span className="font-semibold text-fg">{challenge.email}</span></> : null}.
-                It's valid for 5 minutes. You only need to do this once.
+                It's valid for 5 minutes. You only need to do this once{challenge?.purpose === "DEVICE" ? " on this device" : ""}.
               </p>
 
               {codeNote && <div className="mt-5"><Banner tone={codeNote.tone}>{codeNote.text}</Banner></div>}

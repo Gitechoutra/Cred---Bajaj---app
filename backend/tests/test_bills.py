@@ -65,10 +65,10 @@ class FakeCashfree:
         self.orders, self.payments, self.refunds, self.n = {}, {}, [], 0
 
     def create_order(self, *, order_id, amount, customer_id, phone, email, name, note, tags, idempotency_key,
-                     return_path=None):
+                     return_path=None, payment_methods=None):
         self.orders[order_id] = {'order_id': order_id, 'order_amount': float(amount), 'order_currency': 'INR',
                                  'order_status': 'ACTIVE', 'payment_session_id': f'session_{order_id}',
-                                 'return_path': return_path, 'tags': tags}
+                                 'return_path': return_path, 'tags': tags, 'methods': payment_methods}
         return dict(self.orders[order_id])
 
     def fetch_order(self, order_id):
@@ -135,7 +135,8 @@ def _card_id(c, token):
 def _session(c, token, body, **kw):
     if 'card_id' not in kw and 'card_id' not in body:
         kw['card_id'] = _card_id(c, token)
-    return c.post('/v1/bills/payments/session', json={**body, 'idempotency_key': kw.pop('key', None) or idem(), **kw},
+    return c.post('/v1/bills/payments/session', json={**body, 'idempotency_key': kw.pop('key', None) or idem(),
+                                                         'mpin': '4826', **kw},
                   headers=auth(token))
 
 
@@ -462,7 +463,7 @@ def test_no_linked_card_means_no_payment(app, sent_otps, cashfree, provider):
     db.session.commit()
     f = _ok(_fetch(c, token))
     r = c.post('/v1/bills/payments/session', json={**ELEC, 'amount': f['bill']['amount'], 'bill_token': f['bill_token'],
-                                                   'idempotency_key': idem(), 'card_id': 'x'}, headers=auth(token)).json()['response']
+                                                   'idempotency_key': idem(), 'card_id': 'x', 'mpin': '4826'}, headers=auth(token)).json()['response']
     assert 'Link a credit card first' in r['errors']['card_id'] and cashfree.orders == {}
 
 

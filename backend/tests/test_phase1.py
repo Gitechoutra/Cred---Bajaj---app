@@ -95,7 +95,7 @@ def test_bbps_fetch_fills_card_bill_and_payment_settles_it(app, sent_otps, cashf
     bill = _ok(c.get('/v1/cards', headers=auth(token)))['cards'][0]['bill']
     assert bill['source'] == 'BBPS' and bill['total_due'] == '25400.00' and bill['minimum_due'] == '1270.00'
     s = _ok(_session(c, token, cc, amount='25400.00', bill_token=f['bill_token']), 201)
-    cashfree.pay(s['checkout']['order_id'])
+    cashfree.pay(s['checkout']['order_id'], group='upi')       # card bills are paid from a bank account
     assert _ok(_verify(c, token, s['checkout']['order_id']))['payment']['state'] == 'PAID'
     assert _ok(c.get('/v1/cards', headers=auth(token)))['cards'][0]['bill']['status'] == 'PAID'
 

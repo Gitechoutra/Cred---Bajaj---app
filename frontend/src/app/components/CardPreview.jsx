@@ -31,7 +31,7 @@ export function CardPreview({ last4, network, name, expiry, issuer, brand, class
       <div className="relative h-full flex flex-col justify-between">
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.18em] text-white/80">{issuer || "Payment card"}</p>
+            <p className="text-xs uppercase tracking-[0.18em] text-white/80">{issuer || "Payment card"}</p>
           </div>
           <Nfc className="w-6 h-6 text-white/70" aria-hidden />
         </div>
@@ -39,12 +39,12 @@ export function CardPreview({ last4, network, name, expiry, issuer, brand, class
         <p className="font-mono text-[17px] sm:text-xl tracking-[0.14em] tabular">•••• •••• •••• {last4 || "••••"}</p>
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-widest text-white/70">Card holder</p>
+            <p className="text-xs uppercase tracking-widest text-white/70">Card holder</p>
             <p className="text-sm font-semibold truncate uppercase">{name || "Your name"}</p>
           </div>
           {expiry && (
             <div className="shrink-0">
-              <p className="text-[10px] uppercase tracking-widest text-white/70">Expires</p>
+              <p className="text-xs uppercase tracking-widest text-white/70">Expires</p>
               <p className="text-sm font-semibold tabular">{expiry}</p>
             </div>
           )}

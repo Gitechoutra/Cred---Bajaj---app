@@ -99,7 +99,7 @@ def _setup(app, sent_otps):
 
 
 def _create(c, token, card, bank, bill=None, amount='2500.00', key=None):
-    return c.post('/v1/card-transfers', json={'card_id': card['card_id'], 'bank_account_id': bank['id'],
+    return c.post('/v1/card-transfers', json={'mpin': '4826', 'card_id': card['card_id'], 'bank_account_id': bank['id'],
                                               'saved_biller_id': bill['id'] if bill else None, 'amount': amount,
                                               'idempotency_key': key or idem()}, headers=auth(token))
 
@@ -292,13 +292,13 @@ def test_account_deletion_erases_bank_details(app, sent_otps, provider):
 def test_transfer_for_a_bill_category_without_a_saved_bill(app, sent_otps, provider):
     c, token, card, bill, bank = _setup(app, sent_otps)
     base = {'card_id': card['card_id'], 'bank_account_id': bank['id'], 'amount': '1200'}
-    r = c.post('/v1/card-transfers', json={**base, 'category': 'NOT_A_THING', 'idempotency_key': idem()}, headers=auth(token))
+    r = c.post('/v1/card-transfers', json={**base, 'mpin': '4826', 'category': 'NOT_A_THING', 'idempotency_key': idem()}, headers=auth(token))
     assert r.status_code == 400 and 'category' in r.json()['response']['errors']
     assert CardTransfers.query.count() == 0
 
     rv = _ok(c.post('/v1/card-transfers/review', json={**base, 'category': 'electricity'}, headers=auth(token)))
     assert rv['for'] == 'Electricity Bill' and 'fee_percent' in rv
-    t = _ok(c.post('/v1/card-transfers', json={**base, 'category': 'ELECTRICITY', 'idempotency_key': idem()},
+    t = _ok(c.post('/v1/card-transfers', json={**base, 'mpin': '4826', 'category': 'ELECTRICITY', 'idempotency_key': idem()},
                    headers=auth(token)), 201)['transfer']
     row = CardTransfers.query.one()
     assert row.bill_category == 'ELECTRICITY' and row.bill_name == 'Electricity Bill' and row.saved_biller_id is None

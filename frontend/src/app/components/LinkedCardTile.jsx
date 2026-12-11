@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { Info, ShieldCheck } from "lucide-react";
 import { fmtDate } from "../utils/format";
 import { BankLogo } from "./BankLogo";
 import { CardPreview } from "./CardPreview";
@@ -18,7 +18,7 @@ export function LinkedCardTile({ card, holder }) {
           </div>
         </div>
         <p className="flex items-start gap-1.5 text-sm text-muted">
-          <ShieldCheck className="w-4 h-4 mt-0.5 text-mint-600 shrink-0" aria-hidden />{card.verification_label}
+          {card.confirmed ? <ShieldCheck className="w-4 h-4 mt-0.5 text-mint-600 shrink-0" aria-hidden /> : <Info className="w-4 h-4 mt-0.5 text-subtle shrink-0" aria-hidden />}{card.verification_label}
         </p>
         <p className="text-xs text-subtle">Linked {fmtDate(card.verified_at)}</p>
       </div>

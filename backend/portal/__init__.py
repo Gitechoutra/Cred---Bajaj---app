@@ -167,6 +167,17 @@ def create_app(config_name=None) -> FastAPI:
     for router in ROUTERS:
         app.include_router(router, prefix=API_PREFIX)
 
+    @app.get(f'{API_PREFIX}/health', include_in_schema=False)
+    def health():
+        """For container / load balancer checks. Never depends on the API docs being enabled."""
+        from sqlalchemy import text
+        try:
+            db.session.execute(text('SELECT 1'))
+            return {'status': 'ok'}
+        except Exception:
+            from fastapi.responses import JSONResponse
+            return JSONResponse({'status': 'unavailable'}, status_code=503)
+
     _register_error_handlers(app, logger)
     app.add_middleware(CORSMiddleware, allow_origins=config['CORS_ORIGINS'], allow_credentials=True,
                        allow_methods=['*'], allow_headers=['*'])

@@ -19,7 +19,7 @@ export function ActivityRow({ item }) {
       </span>
       <span className="text-right shrink-0">
         <span className="block text-sm font-semibold text-fg tabular">{item.amount ? fmtINR(item.amount) : "—"}</span>
-        <span className="block text-[11px] text-subtle">{fmtDateTime(item.at)}</span>
+        <span className="block text-xs text-subtle">{fmtDateTime(item.at)}</span>
       </span>
       {/* Wrapper does the hiding: Badge's own inline-flex would otherwise override `hidden`. */}
       <span className="hidden sm:block shrink-0"><Badge tone={item.tone}>{item.status_label}</Badge></span>

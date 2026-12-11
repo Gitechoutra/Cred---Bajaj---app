@@ -48,7 +48,7 @@ export function TransferTile() {
           <ArrowUpRight className="w-4 h-4 text-subtle group-hover:text-accent transition-colors" aria-hidden />
         </div>
         <div className="relative min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Transfer to self</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Transfer to self</p>
           <p className="text-lg font-extrabold tracking-tight text-fg mt-0.5 leading-tight">Card → your bank</p>
           {cfg === null ? <Skeleton className="h-4 w-36 mt-1" /> : (
             <p className={`text-xs mt-1 truncate ${cfg.available ? "text-muted" : "text-warning-fg font-semibold"}`}>
@@ -72,7 +72,7 @@ export function CardsTile({ cards }) {
   const known = (cards || []).filter((c) => c.outstanding != null);
   const total = known.reduce((sum, c) => sum + Number(c.outstanding), 0);
   return (
-    <motion.div variants={item} whileHover="hover" initial="rest" animate="rest" className="h-full">
+    <motion.div variants={item} whileHover="hover" initial="rest" animate="rest" className="@container h-full">
       <motion.div variants={{ rest: { y: 0 }, hover: { y: -3 } }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="h-full">
         <Link to="/dashboard/cards" className={`${tileBase} bg-surface border border-line shadow-[var(--shadow-card)] hover:border-mint-600/50 transition-colors`}>
           <div className="relative flex items-start justify-between">
@@ -81,7 +81,7 @@ export function CardsTile({ cards }) {
             </span>
             <ArrowUpRight className="w-4 h-4 text-subtle group-hover:text-accent transition-colors" aria-hidden />
           </div>
-          <span aria-hidden className="absolute right-5 bottom-5 w-[104px] h-[64px]">
+          <span aria-hidden className="hidden @[300px]:block absolute right-5 bottom-5 w-[104px] h-[64px]">
             {stack.map((c, i) => (
               <motion.span key={c.card_id} className="absolute left-0 bottom-0 w-[84px] h-[54px] rounded-lg ring-1 ring-white/10 shadow-md"
                 style={{ background: `linear-gradient(135deg, ${c.provider.brand_color || "#00614B"}, #0A0F0D)`, zIndex: stack.length - i }}
@@ -93,28 +93,28 @@ export function CardsTile({ cards }) {
             ))}
             {cards?.length === 0 && <span className="absolute left-0 bottom-0 w-[84px] h-[54px] rounded-lg border-2 border-dashed border-line-strong" />}
           </span>
-          <div className="relative min-w-0 pr-28">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Cards</p>
+          <div className="relative min-w-0 @[300px]:pr-28">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Cards</p>
             {cards === null ? <Skeleton className="h-7 w-28 mt-1" /> : (
               <>
-                <p className="flex items-baseline gap-1.5 mt-0.5">
+                <p className="flex flex-wrap items-baseline gap-x-1.5 mt-0.5">
                   <span className="text-[28px] leading-none font-extrabold tabular tracking-tight text-fg"><CountUp value={cards.length} /></span>
                   <span className="text-sm text-muted">{cards.length === 1 ? "card linked" : "cards linked"}</span>
                 </p>
                 {known.length > 0 && (
-                  <p className="text-sm mt-1.5 truncate" title={known.map((c) => `${c.provider.short_name} ${c.masked_number}: ${fmtINR(c.outstanding)}`).join(" · ")}>
+                  <p className="text-sm mt-1.5 line-clamp-2" title={known.map((c) => `${c.provider.short_name} ${c.masked_number}: ${fmtINR(c.outstanding)}`).join(" · ")}>
                     <span className="font-bold text-fg tabular">{fmtINR(total, { decimals: 0 })}</span>
                     <span className="text-muted"> outstanding</span>
                     {cards.length > 1 && <span className="text-muted"> · {known.map((c) => `${c.provider.short_name} ${fmtINR(c.outstanding, { decimals: 0 })}`).join(" · ")}</span>}
                   </p>
                 )}
                 {due ? (
-                  <p className={`text-xs mt-1 truncate font-semibold ${due.bill.days_left < 0 ? "text-danger-fg" : due.bill.days_left <= 5 ? "text-warning-fg" : "text-muted"}`}>
+                  <p className={`text-xs mt-1 font-semibold ${due.bill.days_left < 0 ? "text-danger-fg" : due.bill.days_left <= 5 ? "text-warning-fg" : "text-muted"}`}>
                     {fmtINR(due.bill.remaining, { decimals: 0 })} due · {due.provider.short_name} · {
                       due.bill.days_left < 0 ? "overdue" : due.bill.days_left === 0 ? "today" : `in ${due.bill.days_left}d`}
                   </p>
                 ) : (
-                  <p className="text-xs text-muted mt-1 truncate">
+                  <p className="text-xs text-muted mt-1">
                     {primary ? `Primary · ${primary.provider.short_name} ${primary.masked_number}` : "Link a card to track its bills"}
                   </p>
                 )}
@@ -152,7 +152,7 @@ export function DueRing({ days, tone, size = 48 }) {
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
         <span className={`${size > 56 ? "text-xl" : "text-[13px]"} font-extrabold tabular text-fg`}>{Math.abs(days)}</span>
-        <span className={`${size > 56 ? "text-[10px]" : "text-[8px]"} font-semibold uppercase text-muted mt-0.5`}>{days < 0 ? "late" : days === 1 ? "day" : "days"}</span>
+        <span className={`${size > 56 ? "text-xs" : "text-[8px]"} font-semibold uppercase text-muted mt-0.5`}>{days < 0 ? "late" : days === 1 ? "day" : "days"}</span>
       </span>
     </span>
   );

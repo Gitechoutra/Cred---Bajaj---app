@@ -24,6 +24,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from portal import db
 from portal.context import client_ip
+from portal.helpers import devices
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, clear_refresh_cookie, revoke_all_sessions, revoke_session
 from portal.helpers.email import email_configured, send_email, send_password_reset_email
@@ -284,6 +285,7 @@ def reset_password(payload: Optional[ResetPasswordIn] = None):
             user.email_verified_at = now              # the code proves the address
         reset.status, reset.used_at = PRS.USED, now
         revoke_all_sessions(user.user_id, 'PASSWORD_RESET')
+        devices.forget_all(user.user_id)
         db.session.commit()
         audit('PASSWORD_RESET_DONE', user.user_id, 'PASSWORD_RESET', reset.public_id)
         try:
@@ -337,6 +339,7 @@ def erase_customer(user):
     for c in PaymentCases.query.filter_by(user_id=uid).all():
         db.session.delete(c)                              # support investigations of their payments (and notes)
     revoke_all_sessions(uid, 'ACCOUNT_DELETED')
+    devices.forget_all(uid)
     user.full_name = user.email = user.mobile_number = None
     user.password_hash = user.password_set_at = user.mpin_hash = user.mpin_set_at = None
     user.email_verified_at = user.razorpay_customer_id = None
@@ -408,6 +411,8 @@ def change_password(payload: Optional[ChangePasswordIn] = None, auth: Auth = Dep
         for s in UserSessions.query.filter_by(user_id=user.user_id, status=SessionStatus.ACTIVE):
             if s.session_id != auth.session.session_id:
                 revoke_session(s, 'PASSWORD_CHANGED')
+        db.session.commit()
+        devices.forget_all(user.user_id)
         db.session.commit()
         audit('PASSWORD_CHANGED', user.user_id)
         if user.email and user.email_verified_at:

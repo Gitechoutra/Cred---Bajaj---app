@@ -645,7 +645,7 @@ function Schedule({ rows }) {
             {shown.map((r) => (
               <tr key={r.n} className={r.status === "DUE" ? "bg-accent-soft/40" : r.status === "OVERDUE" ? "bg-danger-soft/40" : ""}>
                 <td className="py-2.5 pl-4 sm:pl-0 text-muted">{r.n}</td>
-                <td className="py-2.5 text-fg">{fmtDate(r.due_date)}{Number(r.prepayment) > 0 && <span className="block text-[11px] text-mint-700">+{fmtINR(r.prepayment, { decimals: 0 })} prepaid</span>}</td>
+                <td className="py-2.5 text-fg">{fmtDate(r.due_date)}{Number(r.prepayment) > 0 && <span className="block text-xs text-mint-700">+{fmtINR(r.prepayment, { decimals: 0 })} prepaid</span>}</td>
                 <td className="py-2.5 text-right font-semibold text-fg">{fmtINR(r.payment)}</td>
                 <td className="py-2.5 text-right text-fg">{fmtINR(r.principal)}</td>
                 <td className="py-2.5 text-right text-muted">{fmtINR(r.interest)}</td>
@@ -809,7 +809,7 @@ export function TrackedLoanPage() {
           <Row k={loan.details?.disbursed ? "Amount to repay" : "Loan amount"} v={fmtINR(loan.principal)} />
           <Row k="Interest rate" v={`${Number(loan.annual_rate)}% per year`} />
           <Row k="Tenure" v={`${loan.tenure_months} months`} />
-          <Row k="EMI" v={<>{fmtINR(loan.emi_amount)}{loan.emi_is_custom && <span className="block text-[11px] text-muted">as on your statement</span>}</>} strong />
+          <Row k="EMI" v={<>{fmtINR(loan.emi_amount)}{loan.emi_is_custom && <span className="block text-xs text-muted">as on your statement</span>}</>} strong />
           <Row k="First EMI" v={fmtDate(loan.first_emi_date)} />
           <Row k="Last EMI" v={fmtDate(loan.ends_on)} />
           {loan.details_view?.length > 0 && (

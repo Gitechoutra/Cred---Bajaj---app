@@ -349,7 +349,7 @@ function RecentPayees({ version }) {
               </span>
               <span className="text-right shrink-0">
                 <span className="block text-fg tabular">{r.amount ? fmtINR(r.amount) : "—"}</span>
-                <span className="block text-[11px] text-subtle">{fmtDateTime(r.created_at)}</span>
+                <span className="block text-xs text-subtle">{fmtDateTime(r.created_at)}</span>
               </span>
             </li>
           ))}

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { motion } from "motion/react";
-import { AlertTriangle, ArrowLeft, CreditCard, Info, Lock, Pencil, RefreshCw, Save, Search } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Info, Landmark, Lock, Pencil, RefreshCw, Save, Search } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtINR } from "../../utils/format";
 import { newIdempotencyKey } from "../../utils/validation";
 import { preloadCashfree } from "../../utils/cashfree";
 import { cardBillerCode, detailsFrom, validateBillAmount, validateForm } from "../../utils/bills";
 import { BankLogo } from "../../components/BankLogo";
+import { MpinDialog } from "../../components/MpinDialog";
 import { Badge, Banner, Button, Card, Field, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { useApp } from "./AppContext";
 import { PageHeader } from "./AppShell";
@@ -111,39 +112,38 @@ function LinkedCardPicker({ onPick, selected }) {
   );
 }
 
-/** "Pay with": the customer's own linked credit card that pays for this bill or transfer. */
-function PayWithCard({ value, onChange, error }) {
+/** "Pay with": a bank account (UPI, net banking, debit card) or one of the customer's own linked credit cards.
+ *  value is "BANK" or a card_id. A credit card bill can only be paid from a bank account. */
+function PayWith({ value, onChange, error, bankOnly }) {
   const { api } = useAuth();
-  const [cards, setCards] = useState(null);
+  const [cards, setCards] = useState(bankOnly ? [] : null);
   useEffect(() => {
+    if (bankOnly) { onChange("BANK"); return; }
     api("/cards").then((r) => {
       const list = r.ok ? r.data.cards : [];
       setCards(list);
-      if (list.length === 1 && !value) onChange(list[0].card_id);
+      if (!list.length && !value) onChange("BANK");
     });
-  }, [api]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [api, bankOnly]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (cards === null) return <Skeleton className="h-[74px]" />;
-  if (!cards.length) {
-    return (
-      <Banner tone="warn" icon={CreditCard} title="No credit card linked">
-        Payments here are made from one of your own credit cards. <Link to="/dashboard/cards" className="font-semibold underline">Link a card</Link> first, then come back to pay.
-      </Banner>
-    );
-  }
+  const cls = (on) => `flex items-center gap-2.5 pl-2 pr-3.5 min-h-12 py-1.5 rounded-[var(--radius-control)] border text-sm text-left transition-colors ${on ? "border-mint-600 bg-accent-soft" : error ? "border-danger" : "border-line-strong hover:border-mint-600/50"}`;
   return (
     <div role="radiogroup" aria-label="Pay with">
       <p className="text-sm font-medium text-fg mb-2">Pay with</p>
       <div className="flex flex-wrap gap-2">
+        <button type="button" role="radio" aria-checked={value === "BANK"} onClick={() => onChange("BANK")} className={cls(value === "BANK")}>
+          <span className="w-8 h-8 rounded-lg bg-surface-2 flex items-center justify-center shrink-0"><Landmark className="w-4 h-4 text-accent" aria-hidden /></span>
+          <span><span className="block font-semibold text-fg">Bank account</span><span className="block text-xs text-muted">UPI, net banking or debit card</span></span>
+        </button>
         {cards.map((c) => (
-          <button key={c.card_id} type="button" role="radio" aria-checked={value === c.card_id} onClick={() => onChange(c.card_id)}
-            className={`flex items-center gap-2.5 pl-2 pr-3.5 h-12 rounded-[var(--radius-control)] border text-sm transition-colors ${value === c.card_id ? "border-mint-600 bg-accent-soft" : error ? "border-danger" : "border-line-strong hover:border-mint-600/50"}`}>
+          <button key={c.card_id} type="button" role="radio" aria-checked={value === c.card_id} onClick={() => onChange(c.card_id)} className={cls(value === c.card_id)}>
             <BankLogo provider={c.provider} size="sm" />
             <span className="font-semibold text-fg">{c.provider.short_name}</span><span className="tabular text-muted">{c.masked_number}</span>
           </button>
         ))}
       </div>
       {error ? <p className="text-xs text-danger mt-1.5" role="alert">{error}</p>
-        : <p className="text-xs text-muted mt-1.5">You'll enter this card's details in Cashfree's secure window — Kredo never sees or stores the card number, CVV or OTP.</p>}
+        : <p className="text-xs text-muted mt-1.5">{bankOnly ? "A credit card can't be used to pay off a credit card. " : ""}You'll finish in Cashfree's secure window. Kredo never sees your card number, CVV, UPI PIN or OTP.</p>}
     </div>
   );
 }
@@ -181,7 +181,8 @@ export function BillCategoryPage() {
   const [review, setReview] = useState(null);
   const [confirmAcct, setConfirmAcct] = useState("");      // "Re-enter account number" — checked here, never sent
   const [busy, setBusy] = useState("");
-  const [payCard, setPayCard] = useState("");               // card_id of the linked card that pays
+  const [payCard, setPayCard] = useState("");               // "BANK", or the card_id of the linked card that pays
+  const [askMpin, setAskMpin] = useState(false);
   const [cardErr, setCardErr] = useState("");
   const [banner, setBanner] = useState("");
   const idem = useRef(null);
@@ -290,10 +291,11 @@ export function BillCategoryPage() {
     if (!checkForm()) return;
     const e = validateBillAmount(amount, cat, bill?.bill);
     setAmountErr(e);
-    if (!payCard) setCardErr("Choose the credit card to pay with.");
+    if (!payCard) setCardErr("Choose how to pay.");
     if (e || !payCard) return;
     setBusy("review"); setBanner("");
-    const body = { ...base(), amount: String(amount).replace(/,/g, ""), bill_token: bill?.bill_token, plan_id: plan?.plan_id, card_id: payCard };
+    const body = { ...base(), amount: String(amount).replace(/,/g, ""), bill_token: bill?.bill_token, plan_id: plan?.plan_id,
+      ...(payCard === "BANK" ? { pay_from: "BANK" } : { pay_from: "CARD", card_id: payCard }) };
     const r = await api("/bills/payments/review", { method: "POST", body });
     setBusy("");
     if (!r.ok) { serverErrors(r); return; }
@@ -312,10 +314,10 @@ export function BillCategoryPage() {
     setReview({ ...r.data, body });
     return "";
   };
-  const pay = () => checkout.start({
-    ...review.body, idempotency_key: idem.current,
+  const pay = (mpin) => checkout.start({
+    ...review.body, mpin, idempotency_key: idem.current,
     ...(saved ? { saved_biller_id: saved.id } : save ? { save: true, nickname: nickname.trim() || undefined } : {}),
-  });
+  }, { onSession: () => setAskMpin(false) });
   const saveBiller = async () => {
     if (!checkForm()) return;
     setBusy("save"); setBanner("");
@@ -387,7 +389,7 @@ export function BillCategoryPage() {
                 {plan && <Row k="Plan" v={`${plan.validity ? `${plan.validity} · ` : ""}${plan.description}`} />}
                 {review.due_date && <Row k="Due date" v={fmtDate(review.due_date)} />}
                 <FeeLines q={review} />
-                <Row k="Pay with" v={review.card?.label || "Your credit card"} />
+                <Row k="Pay with" v={review.pay_label} />
                 <Row k="Via" v={`Cashfree secure checkout${review.mode === "test" ? " (sandbox)" : ""}`} />
               </div>
               <SavingsBox rewards={review.rewards} onChange={reprice} busy={busy === "reprice" || checkout.busy} />
@@ -402,15 +404,16 @@ export function BillCategoryPage() {
               {checkout.notice && <Banner tone="error">{checkout.notice}</Banner>}
               {!review.live && <Banner tone="warn">{review.reason}</Banner>}
               <p className="text-xs text-muted leading-relaxed">
-                Cashfree's secure window opens next — card details are entered there, never in Kredo.
-                {` Pay with your ${review.card?.label || "chosen card"} there; if another card or method is used, ${isTransfer ? "the money isn't sent" : "the bill isn't paid"} and the full amount is refunded. `}
+                Cashfree's secure window opens next. Your payment details are entered there, never in Kredo.
+                {review.card ? ` Pay with your ${review.card.label} there; if another card or method is used, ${isTransfer ? "the money isn't sent" : "the bill isn't paid"} and the full amount is refunded. `
+                  : cat.code === "CREDIT_CARD" ? " Pay by UPI, net banking or debit card; a payment made on credit is refunded in full. " : " "}
                 {isTransfer
-                  ? "The transfer is marked done only after Cashfree confirms the card payment and the payout partner confirms the money reached this account."
+                  ? "The transfer is marked done only after Cashfree confirms the payment and the payout partner confirms the money reached this account."
                   : "Your bill is marked paid only after Cashfree confirms the payment and the biller accepts it."}
               </p>
               <div className="flex gap-2">
                 <Button variant="secondary" className="flex-1" onClick={() => setReview(null)} disabled={checkout.busy}><ArrowLeft className="w-4 h-4" aria-hidden />Edit</Button>
-                <Button className="flex-[2]" onClick={pay} loading={checkout.busy} disabled={!review.live || busy === "reprice"}>{isTransfer ? "Transfer" : "Confirm and pay"} {fmtINR(review.total)}</Button>
+                <Button className="flex-[2]" onClick={() => setAskMpin(true)} loading={checkout.busy} disabled={!review.live || busy === "reprice"}>{isTransfer ? "Transfer" : "Confirm and pay"} {fmtINR(review.total)}</Button>
               </div>
             </motion.div>
           ) : (
@@ -526,7 +529,7 @@ export function BillCategoryPage() {
               )}
 
               {canAmount && !editing && (
-                <PayWithCard value={payCard} error={cardErr}
+                <PayWith value={payCard} error={cardErr} bankOnly={cat.code === "CREDIT_CARD"}
                   onChange={(id) => { setPayCard(id); setCardErr(""); setReview(null); }} />
               )}
 
@@ -583,6 +586,10 @@ export function BillCategoryPage() {
           </Card>
         )}
       </div>
+
+      {askMpin && review && (
+        <MpinDialog subtitle={`${isTransfer ? "Transfer" : "Pay"} ${fmtINR(review.total)} · ${isTransfer ? review.category_name : review.biller_name}`} onSubmit={pay} onClose={() => setAskMpin(false)} />
+      )}
 
       {/* Credit card → own bank account, below every bill category */}
       {!review && (

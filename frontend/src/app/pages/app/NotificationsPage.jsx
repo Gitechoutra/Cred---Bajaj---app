@@ -43,7 +43,7 @@ export function NotificationsPage() {
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-semibold text-fg">{n.title}{!n.read && <span className="sr-only"> (new)</span>}</span>
                           {n.body && <span className="block text-sm text-muted">{n.body}</span>}
-                          <span className="block text-[11px] text-subtle mt-0.5">{timeAgo(n.created_at)}</span>
+                          <span className="block text-xs text-subtle mt-0.5">{timeAgo(n.created_at)}</span>
                         </span>
                         {n.path && <ChevronRight className="w-4 h-4 text-subtle mt-1 shrink-0" aria-hidden />}
                       </>

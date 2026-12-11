@@ -22,11 +22,11 @@ export function HistoryPage() {
       <PageHeader title="History" text="Your complete payment and transaction history." />
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <Segmented id="history" label="History type" value={tab} onChange={setTab} tabs={[
-          { key: "all", label: "All activity" },
+          { key: "all", label: "All" },
           { key: "bills", label: "Bills" },
           { key: "transfers", label: "Transfers" },
           { key: "loans", label: "Loans" },
-          { key: "scan", label: "Scan & pay" },
+          { key: "scan", label: "Scans" },
         ]} />
       </div>
       {cardId && tab !== "scan" && (
@@ -68,7 +68,7 @@ function ScanHistory() {
             </span>
             <span className="text-right shrink-0">
               <span className="block text-sm font-semibold text-fg tabular">{r.amount ? fmtINR(r.amount) : "—"}</span>
-              <span className="block text-[11px] text-subtle">{fmtDateTime(r.created_at)}</span>
+              <span className="block text-xs text-subtle">{fmtDateTime(r.created_at)}</span>
             </span>
             <span className="hidden sm:block shrink-0"><Badge>Opened in UPI app</Badge></span>
           </li>

@@ -110,7 +110,8 @@ def test_customers_filters_profile_and_suspend(app, sent_otps):
     assert [x['full_name'] for x in _ok(ac.get('/v1/admin/customers?sort=name', headers=h))['customers']] == ['Asha Rao', 'Ravi Kumar']
     p = _ok(ac.get(f'/v1/admin/customers/{u.public_id}', headers=h))['user']
     assert p['stats']['bills_paid'] == 1 and p['stats']['bills_amount'] == '450.00'
-    assert next(v for v in p['verification'] if v['key'] == 'card')['done'] is True
+    # Linking alone does not confirm a card; only a payment charged to it does.
+    assert next(v for v in p['verification'] if v['key'] == 'card')['done'] is False
     _ok(ac.patch(f'/v1/admin/users/{u.public_id}/status', json={'status': 'SUSPENDED'}, headers=h))
     assert _ok(ac.get('/v1/admin/customers?status=SUSPENDED', headers=h))['total'] == 1
     assert c.get('/v1/cards', headers=auth(token)).status_code == 401              # signed out everywhere

@@ -44,7 +44,7 @@ from sqlalchemy.exc import IntegrityError
 
 from portal import db
 from portal.helpers import cashfree as cf
-from portal.helpers import fees, rewards, settlement
+from portal.helpers import fees, payment_pin, rewards, settlement
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
 from portal.helpers.bill_catalogue import CATEGORIES, CATEGORY_BY_CODE, GROUPS
@@ -275,6 +275,7 @@ def serialize_payment(p):
         'provider': p.provider, 'provider_mode': p.provider_mode, 'provider_order_id': p.provider_order_id,
         'provider_payment_id': p.provider_payment_id, 'payment_method': p.payment_method,
         'card': {'card_id': p.card.public_id, 'label': _card_label(p.card)} if p.card is not None else None,
+        'pay_from': p.pay_from or 'CARD', 'pay_label': _pay_label(p.pay_from, p.card),
         'card_used': f'•••• {p.card_last4_used}' if p.card_last4_used else None,
         'recipient': recipient_of(p),
         'failure_reason': p.failure_reason, 'created_at': iso(p.created_at), 'completed_at': iso(p.completed_at),
@@ -669,11 +670,32 @@ def _validate_payment(user, body, provider=None):
             if plan.amount != amount:
                 return None, _invalid({'amount': f'This plan costs ₹{plan.amount:,.2f}.'})
             plan_desc = f'{plan.validity + " · " if plan.validity else ""}{plan.description}'[:255]
-    card, card_err = _pay_card(user, body)
+    pay_from = _pay_from(cat, body)
+    if pay_from is None:
+        return None, _invalid({'pay_from': 'Choose how to pay.'})
+    card, card_err = _pay_card(user, body) if pay_from == 'CARD' else (None, None)
     if card_err:
         return None, _invalid({'card_id': card_err})
     return {'cat': cat, 'biller': biller, 'details': details, 'amount': amount, 'hash': acct_hash, 'label': label,
-            'bill_ref': bill_ref, 'plan_id': plan_id, 'plan_desc': plan_desc, 'due': due, 'card': card}, None
+            'bill_ref': bill_ref, 'plan_id': plan_id, 'plan_desc': plan_desc, 'due': due, 'card': card,
+            'pay_from': pay_from}, None
+
+
+BANK_METHODS = 'upi,nb,dc'                                            # Cashfree checkout codes
+BANK_GROUPS = ('upi', 'net_banking', 'debit_card')                    # …and how they are reported back
+BANK_LABEL = 'UPI, net banking or debit card'
+
+
+def _pay_from(cat, body):
+    """CARD or BANK. A credit card bill is always paid from a bank account: a card cannot pay off a card."""
+    if cat['code'] == 'CREDIT_CARD':
+        return 'BANK'
+    v = str(body.get('pay_from') or 'CARD').upper()
+    return v if v in ('CARD', 'BANK') else None
+
+
+def _pay_label(pay_from, card):
+    return BANK_LABEL if pay_from == 'BANK' else _card_label(card)
 
 
 def _pay_card(user, body):
@@ -710,7 +732,8 @@ def payment_review(payload: Optional[BillPaymentIn] = None, auth: Auth = Depends
                                'points_available': applied['points_available'],
                                'points_available_value': money(applied['points_available_value'])},
                    'due_date': ctx['due'], 'currency': 'INR',
-                   'card': {'card_id': ctx['card'].public_id, 'label': _card_label(ctx['card'])},
+                   'pay_from': ctx['pay_from'], 'pay_label': _pay_label(ctx['pay_from'], ctx['card']),
+                   'card': {'card_id': ctx['card'].public_id, 'label': _card_label(ctx['card'])} if ctx['card'] else None,
                    **availability(ctx['cat']['code']), 'mode': gateway_config()['mode']})
     except Exception:
         return server_error(logger, 'bills/review')
@@ -746,6 +769,8 @@ def apply_gateway_payment(txn, entity, via):
             raise ValueError('payment id already used')
         txn.status, txn.provider_payment_id, txn.payment_method = PaymentStatus.SUCCESS, pid, method
         txn.completed_at, txn.failure_reason = utcnow(), None
+        if txn.card is not None and _paid_with_chosen_card(txn) and txn.card.confirmed_at is None:
+            txn.card.confirmed_at = utcnow()                # the customer really has this card
     elif status == cf.PENDING:
         txn.status = PaymentStatus.PENDING
         txn.provider_payment_id = txn.provider_payment_id or pid
@@ -771,7 +796,10 @@ def _charged_last4(entity):
 
 
 def _paid_with_chosen_card(txn):
-    """The biller is paid only if the money came from the credit card the customer chose."""
+    """The biller is paid only if the money came from the credit card the customer chose — and, for a credit
+    card bill, from a bank account."""
+    if txn.pay_from == 'BANK':
+        return txn.category_code != 'CREDIT_CARD' or (txn.payment_method or '') in BANK_GROUPS
     if txn.card_id is None:
         return True                                    # payments started before card choice existed
     return (txn.payment_method or '').startswith('credit_card') and txn.card is not None \
@@ -868,9 +896,12 @@ def fulfil(txn):
     if not _paid_with_chosen_card(txn):
         # Another card (or a non-card method) was used in checkout: never pay the biller with it.
         txn.fulfilment_status = FulfilmentStatus.FAILED
-        txn.fulfilment_message = (f"Paid with a different card than the one you chose ({_card_label(txn.card)}), so the "
-                                  "bill was not paid. The full amount is being refunded to the card used.")[:255]
-        _refund(txn, 'Paid with a card other than the one chosen')
+        txn.fulfilment_message = ('A credit card bill has to be paid by UPI, net banking or debit card, so this one was '
+                                  'not paid. The full amount is being refunded.') if txn.pay_from == 'BANK' else \
+            (f"Paid with a different card than the one you chose ({_card_label(txn.card)}), so the "
+             "bill was not paid. The full amount is being refunded to the card used.")[:255]
+        _refund(txn, 'Paid with a method that is not allowed for this bill' if txn.pay_from == 'BANK'
+                else 'Paid with a card other than the one chosen')
         settlement.sync_bill(txn)
         return
     provider = registry.get_provider(txn.category_code)
@@ -961,7 +992,7 @@ def _checkout(txn, cfg, session_id):
 
 @router.post('/payments/session', summary='Start a bill payment', status_code=201,
              description='Creates the Cashfree order for a bill payment. Body: category, biller, details, amount, '
-                         'idempotency_key; bill_token (FETCH bills), plan_id (PLANS), saved_biller_id, save, nickname. '
+                         'mpin, idempotency_key; pay_from (CARD with card_id, or BANK); bill_token (FETCH bills), plan_id (PLANS), saved_biller_id, save, nickname. '
                          'Refused (503) when the bill-payment provider or the gateway is not configured.',
              dependencies=[rate_limit('10 per minute')])
 def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depends(step_required(*STEPS))):
@@ -986,10 +1017,15 @@ def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depend
         if not ctx['biller'].provider_biller_id:
             return fail(BillPayNotConfigured.user_message, 503, code='BILLPAY_NOT_CONFIGURED')
 
+        # From here on one payment at a time per customer, so two requests cannot both find "nothing in progress".
+        err = payment_pin.lock_and_check(user.user_id, body.get('mpin'))
+        if err:
+            return err
         existing = BillPayments.query.filter_by(user_id=user.user_id, idempotency_key=key).first()
         if existing:
             if existing.account_hash != ctx['hash'] or Decimal(existing.amount) != ctx['amount'] \
-                    or (existing.card_id is not None and existing.card_id != ctx['card'].card_id):
+                    or (existing.pay_from or 'CARD') != ctx['pay_from'] \
+                    or (existing.card_id is not None and (ctx['card'] is None or existing.card_id != ctx['card'].card_id)):
                 return fail('This request key was already used for a different payment.', 409, code='IDEMPOTENCY_CONFLICT')
             session_id = None
             if existing.status == PaymentStatus.CREATED:
@@ -999,6 +1035,7 @@ def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depend
                     return fail(str(ce), 502, code='PAYMENT_PROVIDER_ERROR')
                 if order.get('order_status') == 'ACTIVE':
                     session_id = order.get('payment_session_id')
+            db.session.commit()
             return ok(_checkout(existing, cfg, session_id))
 
         blocking, why = _blocking(user, ctx['hash'], ctx['bill_ref'])
@@ -1028,7 +1065,6 @@ def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depend
             else:
                 db.session.flush()
 
-        rewards.lock_user(user.user_id)                            # points / coupons: one payment at a time
         q, applied, err = _price(user, ctx, body)
         if err:
             db.session.rollback()
@@ -1042,7 +1078,7 @@ def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depend
             amount=ctx['amount'], fee=q.fee, tax=q.tax, provider_charge=q.provider_charge, discount=q.discount,
             total=q.total, fee_snapshot=q.snapshot, currency='INR', provider='CASHFREE',
             provider_mode=cfg['mode'], provider_order_id=order_id, idempotency_key=key, receipt_number=order_id,
-            card_id=ctx['card'].card_id)
+            card_id=ctx['card'].card_id if ctx['card'] else None, pay_from=ctx['pay_from'])
         db.session.add(txn)
         db.session.flush()
         rewards.hold(user.user_id, order_id, applied)
@@ -1050,9 +1086,10 @@ def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depend
             order = cf.create_order(
                 order_id=order_id, amount=txn.total, customer_id=user.public_id,
                 phone=(user.mobile_number or '')[-10:], email=user.email, name=user.full_name,
-                note=f"{ctx['cat']['name']} · {ctx['biller'].name} {ctx['label']} · pay with {_card_label(ctx['card'])}",
+                note=f"{ctx['cat']['name']} · {ctx['biller'].name} {ctx['label']} · pay with {_pay_label(ctx['pay_from'], ctx['card'])}",
                 tags={'payment_ref': txn.public_id, 'purpose': 'BILL', 'category': ctx['cat']['code']},
-                idempotency_key=cf.idempotency_uuid(user.public_id, 'bill:' + key), return_path=RETURN_PATH)
+                idempotency_key=cf.idempotency_uuid(user.public_id, 'bill:' + key), return_path=RETURN_PATH,
+                payment_methods=BANK_METHODS if ctx['pay_from'] == 'BANK' else None)
         except cf.CashfreeError as ce:
             db.session.rollback()
             return fail(str(ce), 502, code='PAYMENT_PROVIDER_ERROR')

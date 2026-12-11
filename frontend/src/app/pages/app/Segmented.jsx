@@ -8,7 +8,7 @@ export function Segmented({ tabs, value, onChange, label, id }) {
         const active = t.key === value;
         return (
           <button key={t.key} role="tab" type="button" aria-selected={active} onClick={() => onChange(t.key)}
-            className={`relative h-9 px-3.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${active ? "text-fg" : "text-muted hover:text-fg"}`}>
+            className={`relative h-9 pointer-coarse:h-11 px-2.5 xs:px-3.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${active ? "text-fg" : "text-muted hover:text-fg"}`}>
             {active && <motion.span layoutId={`seg-${id}`} aria-hidden className="absolute inset-0 rounded-xl bg-surface shadow-sm border border-line"
               transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
             <span className="relative">{t.label}{t.count !== undefined && <span className="ml-1.5 text-xs text-muted tabular">{t.count}</span>}</span>

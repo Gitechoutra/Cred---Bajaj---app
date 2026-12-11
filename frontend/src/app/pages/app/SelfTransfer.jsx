@@ -34,7 +34,7 @@ export function SelfTransferPage() {
       {cfg && !cfg.available && (
         <div className="mb-6">
           <Banner tone="warn" icon={AlertTriangle} title="Transfer to self isn't available yet">
-            {cfg.reason} No money has been charged.
+            {cfg.reason}
           </Banner>
         </div>
       )}

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kredo premium look</title>
+<meta name="claude:search" content="Interactive mock-up of a darker, bolder look for the Kredo bills and credit card app. Three phone screens: Home with a paper bill slip and total due, Cards as a stack that opens, and Pay with a slide-to-pay control and MPIN keypad. All figures are samples.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;800;900&display=swap">
+<style>
+/* VOICE app mock-up, confident and quiet
+   IDEA a dark wallet with a paper bill slip coming out of it
+   PICTURE three working phones
+   COLOUR forest black, bone paper, one mint
+   TYPE Schibsted Grotesk 900 for money, 500 for text
+   LAYOUT three phones in a row; one at a time, swiped, on a phone */
+:root{color-scheme:dark;--bg:#0c1a14;--ink:#eef3ee;--mut:#9db0a5;--app:#060d0a;--s1:#101b16;--s2:#18261f;--line:#24362d;--paper:#f0ede2;--pink:#15201a;--pmut:#5d665f;--mint:#00d9a3;--warn:#c2410c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+.wrap{max-width:1240px;margin:auto;padding:clamp(24px,4vw,48px) max(3vw,16px)}
+header{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;justify-content:space-between;margin-bottom:28px}
+h1{font-size:clamp(32px,4.4vw,48px);font-weight:900;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+header p{color:var(--mut);max-width:44ch}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,340px));justify-content:space-between;gap:24px}
+figure{margin:0}figcaption{margin-top:14px;color:var(--mut);font-size:15px}figcaption b{color:var(--ink);display:block;font-size:17px}
+.ph{position:relative;height:720px;border-radius:44px;background:var(--app);border:1px solid #2b3f35;box-shadow:0 0 0 7px #030705,0 40px 60px -30px #000;overflow:hidden;display:flex;flex-direction:column}
+.st{display:flex;justify-content:space-between;padding:14px 26px 6px;font-size:14px;font-weight:600}
+.bd{flex:1;overflow-y:auto;padding:8px 18px 92px;scrollbar-width:none}.bd::-webkit-scrollbar{display:none}
+.nav{position:absolute;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);background:#0a1410;border-top:1px solid var(--line);padding:8px 6px 16px}
+.nav span{display:grid;justify-items:center;gap:3px;font-size:13px;color:var(--mut)}.nav .on{color:var(--mint)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hi{display:flex;justify-content:space-between;align-items:center;margin:4px 0 16px}.hi b{font-size:20px;font-weight:800}
+.av{width:40px;height:40px;border-radius:50%;background:var(--s2);display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--mint)}
+/* wallet + slip */
+.wal{position:relative;padding:0 10px}
+.slip{background:var(--paper);color:var(--pink);padding:18px 16px 30px;border-radius:14px 14px 0 0;animation:up .7s cubic-bezier(.2,.9,.2,1)}
+@keyframes up{from{transform:translateY(60px)}}
+.slip .k{color:var(--pmut);font-size:14px}
+.amt{font-size:44px;font-weight:900;letter-spacing:-.04em;line-height:1.05;white-space:nowrap}
+.slip li button{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;width:100%;min-height:50px;border-top:1px dashed #bdb8a5}
+.slip ul{margin-top:14px}.slip li small{display:block;color:var(--pmut);font-size:13px}.slip li .late{color:var(--warn);font-weight:600}
+.slip li i{font-style:normal;font-weight:800;white-space:nowrap}
+.ck{width:22px;height:22px;border-radius:7px;border:2px solid var(--pink);display:grid;place-items:center;color:transparent;font-size:14px;font-weight:900}
+[aria-pressed=true] .ck{background:var(--pink);color:var(--paper)}[aria-pressed=false]{opacity:.55}
+.pk{position:relative;margin:-14px -10px 0;background:linear-gradient(#1c2e25,#132019);border:1px solid #30473b;border-radius:10px 10px 24px 24px;padding:14px;box-shadow:0 -10px 18px -8px #0009}
+.pk:before{content:"";position:absolute;inset:5px;border:1px dashed #3d574a;border-radius:8px 8px 19px 19px;pointer-events:none}
+.go{position:relative;display:flex;justify-content:space-between;align-items:center;width:100%;min-height:54px;padding:0 18px;border-radius:16px;background:var(--mint);color:#04120c;font-weight:800;font-size:17px;box-shadow:inset 0 -3px #00a67d;transition:transform .12s}
+.go:active{transform:translateY(2px);box-shadow:none}.go:disabled{background:#33473d;color:#9db0a5;box-shadow:none}
+h3{font-size:16px;font-weight:800;margin:24px 0 10px}
+.q{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.q div{background:var(--s1);border-radius:16px;padding:14px 2px 10px;display:grid;justify-items:center;gap:6px;font-size:13px}.q svg{color:var(--mint)}
+.pts{margin-top:14px;display:flex;justify-content:space-between;align-items:center;background:var(--s1);border-radius:18px;padding:14px 16px}.pts b{font-size:22px;font-weight:900;display:block;line-height:1.1}.pts small{color:var(--mut);font-size:14px}
+/* cards */
+.stk{position:relative;height:330px;transition:height .45s cubic-bezier(.2,.9,.2,1)}
+.cd{position:absolute;left:0;right:0;height:196px;border-radius:20px;padding:18px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;transition:transform .45s cubic-bezier(.2,.9,.2,1);border-top:1px solid #ffffff3d;overflow:hidden;box-shadow:0 -12px 24px -14px #000}
+.cd:after{content:"";position:absolute;inset:0;background:repeating-radial-gradient(circle at 110% 120%,#ffffff0f 0 1px,transparent 1px 11px);pointer-events:none}
+.cd span{display:flex;justify-content:space-between;align-items:baseline;font-weight:700}.cd em{font-style:normal;font-weight:500;opacity:.85;font-size:14px}.cd .n{font-size:26px;font-weight:900;letter-spacing:-.02em}
+.sel{background:var(--s1);border-radius:20px;padding:16px;margin-top:16px}.sel div{display:flex;justify-content:space-between;padding:6px 0;color:var(--mut)}.sel div b{color:var(--ink);white-space:nowrap}
+.bar{height:8px;border-radius:9px;background:var(--s2);margin:4px 0 10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mint);border-radius:9px;transition:width .4s}
+/* pay */
+.pay{display:flex;flex-direction:column;height:100%;padding:8px 18px 22px}
+.mid{flex:1;display:grid;align-content:center;justify-items:center;text-align:center;gap:6px}.mid .amt{font-size:54px}.mid p{color:var(--mut)}
+.src{display:flex;gap:12px;align-items:center;background:var(--s1);border-radius:18px;padding:14px;margin-bottom:14px;width:100%}.src svg{color:var(--mint)}.src small{display:block;color:var(--mut);font-size:14px}.src b{display:block}
+.sl{position:relative;height:64px;border-radius:20px;background:var(--s2);display:grid;place-items:center;font-weight:700;color:var(--mut);touch-action:pan-y;user-select:none;overflow:hidden}
+.sl i{position:absolute;inset:0 auto 0 0;background:#00d9a322;width:64px}
+.th{position:absolute;left:5px;top:5px;width:54px;height:54px;border-radius:16px;background:var(--mint);color:#04120c;display:grid;place-items:center;box-shadow:inset 0 -3px #00a67d}
+.dots{display:flex;gap:14px;justify-content:center;margin:18px 0}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--mut)}.dots .f{background:var(--mint);border-color:var(--mint)}
+.key{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.key button{height:58px;border-radius:16px;background:var(--s1);text-align:center;font-size:22px;font-weight:700}.key button:active{background:var(--s2)}
+.ok{width:104px;height:104px;border-radius:50%;background:var(--mint);color:#04120c;display:grid;place-items:center;margin-bottom:14px;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}.ok svg{width:52px;height:52px;stroke-width:3}@keyframes pop{from{transform:scale(.3)}}
+.alt{display:block;width:100%;min-height:48px;text-align:center;color:var(--mut);font-weight:600;margin-top:8px}
+.chg{border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 40px}.chg h2{grid-column:1/-1;font-size:30px;font-weight:900;letter-spacing:-.02em;line-height:1.1}.chg b{display:block}.chg p{color:var(--mut)}
+@media(max-width:860px){.row{display:flex;justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:8px 24px 12px;scrollbar-width:none}.row figure{flex:0 0 min(332px,86vw);scroll-snap-align:center}.chg{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol><symbol id="card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></symbol>
+<symbol id="scan" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"/></symbol><symbol id="star" viewBox="0 0 24 24"><path d="M12 4l2.4 5.2 5.6.6-4.200 3.800 1.200 5.600L12 16.400 7 19.200l1.200-5.600L4 9.800l5.600-.6z"/></symbol>
+<symbol id="hist" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.200L4 8M4 4v4h4M12 8v4l3 2"/></symbol><symbol id="bolt" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></symbol>
+<symbol id="mob" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/></symbol><symbol id="drop" viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.500"/><rect x="14" y="4" width="6" height="6" rx="1.500"/><rect x="4" y="14" width="6" height="6" rx="1.500"/><rect x="14" y="14" width="6" height="6" rx="1.500"/></symbol>
+<symbol id="bank" viewBox="0 0 24 24"><path d="M4 9l8-5 8 5zM6 9v8M10 9v8M14 9v8M18 9v8M4 20h16"/></symbol><symbol id="arr" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="tick" viewBox="0 0 24 24"><path d="M5 13l4.500 4.500L19 7"/></symbol></defs></svg>
+<main class="wrap">
+<header><h1>Kredo, darker and bolder</h1><p>Try it: tick bills on Home, tap a card in the stack, slide to pay. All names and amounts are samples; no money moves.</p></header>
+<div class="row">
+<figure><div class="ph"><div class="st"><span>9:41</span><span>5G 84%</span></div><div class="bd">
+<div class="hi"><b>Good morning, Asha</b><span class="av">AR</span></div>
+<div class="wal"><div class="slip"><span class="k">Total due this week</span><div class="amt" id="tot"></div><ul id="bills"></ul></div>
+<div class="pk"><button class="go" id="payall"><span id="paylab"></span><svg class="i"><use href="#arr"/></svg></button></div></div>
+<h3>Pay something else</h3><div class="q"><div><svg class="i"><use href="#bolt"/></svg>Electricity</div><div><svg class="i"><use href="#mob"/></svg>Mobile</div><div><svg class="i"><use href="#drop"/></svg>Water</div><div><svg class="i"><use href="#more"/></svg>All bills</div></div>
+<div class="pts"><span><b>1,240 points</b><small>Worth ₹124 off your next bill</small></span><svg class="i" style="color:var(--mint)"><use href="#star"/></svg></div>
+</div><div class="nav" data-on="Home"></div></div><figcaption><b>Home</b>What you owe comes first, on a paper slip. One button pays it.</figcaption></figure>
+<figure><div class="ph"><div class="st"><span>9:41</span><span>5G 84%</span></div><div class="bd"><div class="hi"><b>Your cards</b><span class="av">+</span></div><div class="stk" id="stk"></div><div class="sel" id="sel"></div></div><div class="nav" data-on="Cards"></div></div><figcaption><b>Cards</b>A stack you flick through. The front card shows its due date and limit.</figcaption></figure>
+<figure><div class="ph"><div class="st"><span>9:41</span><span>5G 84%</span></div><div class="pay" id="pay"></div></div><figcaption><b>Pay</b>One amount, one gesture, then your MPIN.</figcaption></figure>
+</div></main>
+<section class="wrap chg"><h2>What would change in the app</h2>
+<div><b>Dark by default</b><p>Light stays available in Settings. Mint marks the main button and where you are.</p></div>
+<div><b>New bottom bar</b><p>Home, Cards, Scan, Rewards and History. Search and Settings move to the top.</p></div>
+<div><b>Same features underneath</b><p>Every current screen and workflow stays. Paying several bills together is new work, so it would come later.</p></div></section>
+<script>{
+const $=s=>document.querySelector(s),inr=n=>'₹'+n.toLocaleString('en-IN'),ic=n=>`<svg class="i"><use href="#${n}"/></svg>`;
+document.querySelectorAll('.nav').forEach(n=>n.innerHTML=[['Home','home'],['Cards','card'],['Scan','scan'],['Rewards','star'],['History','hist']].map(([l,i])=>`<span class="${n.dataset.on===l?'on':''}">${ic(i)}${l}</span>`).join(''));
+const bills=[['HDFC card','Due in 2 days',18400,1],['Electricity','Due tomorrow',1450,1,1],['ICICI card','Due in 6 days',12990,1]];
+let due=0,mode='slide',pin='';
+const home=()=>{due=bills.reduce((s,b)=>s+(b[3]?b[2]:0),0);$('#tot').textContent=inr(due);$('#paylab').textContent=due?'Pay '+inr(due):'Choose a bill';$('#payall').disabled=!due;
+ $('#bills').innerHTML=bills.map((b,i)=>`<li><button data-i="${i}" aria-pressed="${!!b[3]}"><span class="ck">✓</span><span>${b[0]}<small class="${b[4]?'late':''}">${b[1]}</small></span><i>${inr(b[2])}</i></button></li>`).join('');if(mode==='slide')pay()};
+$('#bills').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;bills[i][3]=bills[i][3]?0:1;home();$(`#bills [data-i="${i}"]`).focus()};
+$('#payall').onclick=()=>{mode='slide';pay();$('#pay').closest('figure').scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'})};
+const cards=[['HDFC','4321',18400,'13 Dec',150000,'#17418a,#0b1f47'],['ICICI','7788',12990,'17 Dec',90000,'#a8401c,#4b170b'],['SBI','9012',0,'No bill due',60000,'#1d6a78,#0a2c35']];let front=0;
+$('#stk').innerHTML=cards.map((c,i)=>`<button class="cd" data-i="${i}" style="background:linear-gradient(135deg,${c[5]})" aria-label="${c[0]} card ending ${c[1]}"><span>${c[0]}<em>•••• ${c[1]}</em></span><span><span class="n">${c[2]?inr(c[2]):'All paid'}</span><em>${c[2]?'Due '+c[3]:c[3]}</em></span></button>`).join('');
+const stack=()=>{document.querySelectorAll('.cd').forEach((el,i)=>{const p=(i-front+3)%3;el.style.transform=`translateY(${[128,64,0][p]}px) scale(${[1,.95,.9][p]})`;el.style.zIndex=3-p});
+ const c=cards[front],u=Math.round(c[2]/c[4]*100);$('#sel').innerHTML=`<div>Used of limit<b>${u}% of ${inr(c[4])}</b></div><div class="bar" style="padding:0"><i style="width:${u}%"></i></div><div>Amount due<b>${c[2]?inr(c[2]):'Nothing'}</b></div><div>Due date<b>${c[3]}</b></div>`};
+$('#stk').onclick=e=>{const b=e.target.closest('.cd');if(b){const i=+b.dataset.i;front=i===front?(front+1)%3:i;stack()}};
+const el=$('#pay');
+const pay=()=>{const top=`<div class="mid"><p>${mode==='done'?'Paid':'You\'re paying'}</p>`;
+ if(mode==='slide'){const n=bills.filter(b=>b[3]).map(b=>b[0]);el.innerHTML=`${top}<div class="amt">${inr(due)}</div><p>${n.length?n.join(', '):'Choose a bill on Home'}</p></div><div class="src">${ic('bank')}<span><b>Bank account</b><small>UPI, net banking or debit card</small></span></div><button class="sl" id="sl" ${due?'':'disabled'} aria-label="Slide or press to pay"><i></i><span>Slide to pay</span><span class="th">${ic('arr')}</span></button>`;slide()}
+ else if(mode==='pin'){el.innerHTML=`${top}<div class="amt" style="font-size:40px">${inr(due)}</div><p>Enter your MPIN (any 4 digits here)</p><div class="dots">${[0,1,2,3].map(i=>`<i class="${i<pin.length?'f':''}"></i>`).join('')}</div></div><div class="key">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button data-k="${k}" aria-label="${k==='⌫'?'Delete':k}">${k}</button>`).join('')}</div>`}
+ else el.innerHTML=`<div class="mid"><div class="ok">${ic('tick')}</div><div class="amt" style="font-size:44px">${inr(due)}</div><p>Paid. You earned ${Math.round(due/100)} points.</p></div><button class="go" data-r="1" style="justify-content:center">Done</button>`};
+const next=()=>{pin='';mode='pin';pay()};
+const slide=()=>{const s=$('#sl'),t=s.querySelector('.th'),f=s.querySelector('i');let x0=null,x=0,moved=false;
+ s.onpointerdown=e=>{if(s.disabled)return;x0=e.clientX;moved=false;s.setPointerCapture(e.pointerId)};
+ s.onpointermove=e=>{if(x0===null)return;x=Math.max(0,Math.min(s.clientWidth-64,e.clientX-x0));if(x>4)moved=true;t.style.transform=`translateX(${x}px)`;f.style.width=x+64+'px'};
+ s.onpointerup=s.onpointercancel=()=>{if(x0===null)return;x0=null;if(x>(s.clientWidth-64)*.8)next();else{t.style.transform='';f.style.width='64px'}x=0};
+ s.onclick=()=>{if(!moved)next();moved=false}};
+el.addEventListener('click',e=>{const k=e.target.closest('[data-k]'),r=e.target.closest('[data-r]');if(r){mode='slide';pay()}
+ if(k){pin=k.dataset.k==='⌫'?pin.slice(0,-1):pin+k.dataset.k;if(pin.length>=4){pin=pin.slice(0,4);pay();setTimeout(()=>{mode='done';pay()},350)}else{pay();el.querySelector(`[data-k="${k.dataset.k}"]`).focus()}}});
+home();stack();
+}</script></body></html>

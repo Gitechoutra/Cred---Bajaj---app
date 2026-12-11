@@ -56,6 +56,9 @@ services:
   frontend:
     build: ./frontend
     restart: unless-stopped
+    environment:
+      # Your load balancer's address range (e.g. 10.0.0.0/8) if one sits in front; otherwise leave it alone.
+      TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-127.0.0.1/32}
     ports:
       - "${APP_PORT:-8080}:80"
     depends_on:

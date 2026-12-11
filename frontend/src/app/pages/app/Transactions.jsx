@@ -120,7 +120,7 @@ function Item({ t }) {
       </span>
       <span className="text-right shrink-0">
         <span className="block text-sm font-semibold text-fg tabular">{t.total ? fmtINR(t.total) : "—"}</span>
-        <span className="block text-[11px] text-subtle">{fmtDateTime(t.created_at)}</span>
+        <span className="block text-xs text-subtle">{fmtDateTime(t.created_at)}</span>
       </span>
       <span className="hidden sm:block shrink-0"><Badge tone={t.tone}>{t.status_label}</Badge></span>
       <ChevronRight className="w-4 h-4 text-subtle shrink-0" aria-hidden />

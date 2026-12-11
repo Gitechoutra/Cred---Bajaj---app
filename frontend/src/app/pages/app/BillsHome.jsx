@@ -46,7 +46,7 @@ function CategoryTile({ cat, status, onOpen, className = "" }) {
           {cat.emoji}
         </motion.span>
         <span className="text-[12px] sm:text-[12.5px] font-semibold leading-tight text-fg line-clamp-2 min-h-[2lh]">{cat.short_name || cat.name}</span>
-        {status && <span className={`text-[10.5px] font-semibold leading-none ${status.tone === "danger" ? "text-danger-fg" : status.tone === "success" ? "text-mint-700" : "text-gold-fg"}`}>{status.text}</span>}
+        {status && <span className={`text-xs font-semibold leading-none ${status.tone === "danger" ? "text-danger-fg" : status.tone === "success" ? "text-mint-700" : "text-gold-fg"}`}>{status.text}</span>}
       </motion.button>
     </motion.li>
   );
@@ -74,7 +74,7 @@ function SavedChooser({ cat, saved, onClose }) {
                   </span>
                 )}
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-mint-700 shrink-0"><Lock className="w-3 h-3" aria-hidden />Saved securely</span>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-mint-700 shrink-0"><Lock className="w-3 h-3" aria-hidden />Saved securely</span>
             </div>
             <div className="grid grid-cols-2 gap-2 mt-3">
               <Button variant="secondary" className="w-full" onClick={() => go(categoryHref(cat.code, `?saved=${s.id}&edit=1`))}>

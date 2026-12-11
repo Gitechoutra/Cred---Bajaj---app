@@ -24,7 +24,7 @@ PY
 
 python manage.py db upgrade
 
-# Behind the bundled nginx: trust its X-Forwarded-* headers so client IPs (rate limits, audit) are real.
+# Only the bundled nginx can reach this port, and it overwrites X-Forwarded-For: trust its X-Forwarded-* headers so client IPs (rate limits, audit) are real.
 # One worker keeps in-memory rate limits consistent; set RATELIMIT_STORAGE_URI=redis://… before scaling.
 exec uvicorn app:app --host 0.0.0.0 --port 5050 \
   --proxy-headers --forwarded-allow-ips="${FORWARDED_ALLOW_IPS:-*}" \

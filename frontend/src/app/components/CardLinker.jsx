@@ -103,6 +103,7 @@ export function CardLinker({ onLinked }) {
           <p className="text-sm text-fg leading-relaxed">
             We sent a 6-digit OTP to your registered mobile <span className="font-semibold tabular">{attempt.destination}</span> to
             link your {attempt.provider.short_name} card ending <span className="font-semibold tabular">{attempt.masked_number.slice(-4)}</span>.
+            This confirms your mobile number. Your bank isn't contacted, so the card shows as "not confirmed" until you pay with it.
           </p>
         </div>
         {attempt.dev_console_otp && (
@@ -188,7 +189,7 @@ function ProviderGrid({ title, providers, onChoose }) {
                 <BankLogo provider={p} size="sm" />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-fg truncate">{p.short_name}</span>
-                  {p.card_product_name ? <span className="block text-[11px] text-muted truncate">{p.card_product_name}</span>
+                  {p.card_product_name ? <span className="block text-xs text-muted truncate">{p.card_product_name}</span>
                     : soon ? <Badge className="mt-0.5">Coming soon</Badge> : null}
                 </span>
               </button>

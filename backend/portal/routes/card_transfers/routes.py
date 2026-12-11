@@ -32,7 +32,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from portal import db
-from portal.helpers import fees, settlement
+from portal.helpers import fees, payment_pin, settlement
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
 from portal.helpers.bill_catalogue import CATEGORY_BY_CODE
@@ -450,6 +450,9 @@ def create_transfer(payload: Optional[CardTransferIn] = None, auth: Auth = Depen
         key, e = validate_idempotency_key(body.get('idempotency_key'))
         if e:
             return fail(e, 400, code='VALIDATION_ERROR', errors={'idempotency_key': e})
+        err = payment_pin.lock_and_check(user.user_id, body.get('mpin'))      # one transfer at a time per customer
+        if err:
+            return err
 
         existing = CardTransfers.query.filter_by(user_id=user.user_id, idempotency_key=key).first()
         if existing:

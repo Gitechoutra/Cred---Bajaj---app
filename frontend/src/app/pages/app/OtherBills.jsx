@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtDateTime, fmtINR } from "../../utils/format";
 import { DUE_STATE, dueText } from "../../utils/bills";
 import { newIdempotencyKey } from "../../utils/validation";
+import { MpinDialog } from "../../components/MpinDialog";
 import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, Field, ModalShell, Row, Skeleton, inputCls, useToast } from "../../components/ui";
 import { useApp } from "./AppContext";
 import { FeeLines } from "../../components/FeeLines";
@@ -153,6 +154,7 @@ export function TransferDialog({ bill = null, category = null, cfg, onClose }) {
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [askMpin, setAskMpin] = useState(false);
   const idem = useRef(null);
   const available = !!cfg?.available;
 
@@ -182,17 +184,20 @@ export function TransferDialog({ bill = null, category = null, cfg, onClose }) {
     if (r.ok) { setReview(r.data); idem.current = newIdempotencyKey(); } else { setErrors(r.errors); setNotice(Object.keys(r.errors).length ? "" : r.message); }
   };
 
-  const confirm = async () => {
+  const confirm = async (mpin) => {
     setBusy(true); setNotice("");
-    const r = await api("/card-transfers", { method: "POST", body: { ...body, idempotency_key: idem.current } });
+    const r = await api("/card-transfers", { method: "POST", body: { ...body, mpin, idempotency_key: idem.current } });
+    if (r.code === "MPIN_INVALID" || r.code === "MPIN_REQUIRED") { setBusy(false); return r.message; }
+    setAskMpin(false);
     if (!r.ok) {
       setBusy(false);
-      if (r.code === "TRANSFER_IN_PROGRESS" && r.data.transfer_id) { navigate(`/dashboard/bill-pay/transfers/${r.data.transfer_id}`); return; }
-      setNotice(r.message); return;
+      if (r.code === "TRANSFER_IN_PROGRESS" && r.data.transfer_id) { navigate(`/dashboard/bill-pay/transfers/${r.data.transfer_id}`); return ""; }
+      setNotice(r.message); return "";
     }
     const t = r.data.transfer;
-    if (t.checkout_url) { window.location.assign(t.checkout_url); return; }       // provider's secure page (3-D Secure)
+    if (t.checkout_url) { window.location.assign(t.checkout_url); return ""; }       // provider's secure page (3-D Secure)
     navigate(`/dashboard/bill-pay/transfers/${t.transfer_id}`);
+    return "";
   };
 
   return (
@@ -201,7 +206,7 @@ export function TransferDialog({ bill = null, category = null, cfg, onClose }) {
       {!available ? (
         <div className="space-y-4">
           <Banner tone="warn" icon={AlertTriangle} title="Not available">{cfg?.reason}</Banner>
-          <p className="text-sm text-muted">No money has been charged. This option becomes available once an authorised provider for credit card to bank transfers is set up.</p>
+          <p className="text-sm text-muted">This option becomes available once an authorised provider for credit card to bank transfers is set up.</p>
           <Button variant="secondary" className="w-full" onClick={onClose}>Close</Button>
         </div>
       ) : review ? (
@@ -217,8 +222,9 @@ export function TransferDialog({ bill = null, category = null, cfg, onClose }) {
           {notice && <Banner tone="error">{notice}</Banner>}
           <div className="flex gap-2">
             <Button variant="secondary" className="flex-1" onClick={() => setReview(null)} disabled={busy}>Back</Button>
-            <Button className="flex-1" onClick={confirm} loading={busy}>Confirm & pay {fmtINR(review.total)}</Button>
+            <Button className="flex-1" onClick={() => setAskMpin(true)} loading={busy}>Confirm & pay {fmtINR(review.total)}</Button>
           </div>
+          {askMpin && <MpinDialog subtitle={`Transfer ${fmtINR(review.amount)} to your bank account`} onSubmit={confirm} onClose={() => setAskMpin(false)} />}
         </div>
       ) : (
         <div className="space-y-5">
@@ -381,7 +387,7 @@ export function CategoryTransferPanel({ cat, bill = null }) {
           </p>
         )
       ) : (
-        <div className="mt-4"><Banner tone="warn" icon={AlertTriangle} title="Not available right now">{cfg.reason} No money is charged.</Banner></div>
+        <div className="mt-4"><Banner tone="warn" icon={AlertTriangle} title="Not available right now">{cfg.reason}</Banner></div>
       )}
 
       {recent?.length > 0 && (

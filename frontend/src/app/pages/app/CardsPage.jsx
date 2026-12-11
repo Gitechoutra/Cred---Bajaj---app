@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { CalendarClock, CheckCircle2, CreditCard, History, Pencil, Plus, ShieldCheck, Star, Trash2 } from "lucide-react";
+import { CalendarClock, CheckCircle2, CreditCard, History, Info, Pencil, Plus, ShieldCheck, Star, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { BankLogo } from "../../components/BankLogo";
 import { CardLinker } from "../../components/CardLinker";
@@ -163,8 +163,8 @@ function HistoryDialog({ card, onClose }) {
 export function CardAmount({ card }) {
   const owed = card.outstanding;
   return (
-    <span className="text-right shrink-0" aria-label={owed == null ? "No bill added" : `Outstanding ${fmtINR(owed)}`}>
-      <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">Outstanding</span>
+    <span className="text-right shrink-0 ml-auto" aria-label={owed == null ? "No bill added" : `Outstanding ${fmtINR(owed)}`}>
+      <span className="block text-xs font-semibold uppercase tracking-wider text-muted">Outstanding</span>
       {owed == null
         ? <span className="block text-sm text-subtle">No bill added</span>
         : <span className={`block text-lg font-extrabold tabular leading-tight ${Number(owed) > 0 ? "text-fg" : "text-success-fg"}`}>{fmtINR(owed)}</span>}
@@ -252,6 +252,8 @@ export function CardsPage() {
   const primary = cards?.find((c) => c.is_primary) || cards?.[0];
   const open = (cards || []).filter((c) => c.bill && c.bill.status !== "PAID");
   const totalDue = summary ? Number(summary.total_outstanding) : open.reduce((s, c) => s + Number(c.bill.remaining), 0);
+  const unknown = (cards || []).filter((c) => c.outstanding == null).length;
+  const known = (cards || []).length > unknown;              // is the amount owed known for any card?
   const limited = (cards || []).filter((c) => c.available_credit != null);
   const next = [...open].sort((a, b) => a.bill.due_date.localeCompare(b.bill.due_date))[0];
 
@@ -273,12 +275,13 @@ export function CardsPage() {
                 brand={primary.provider.brand_color} />
               <Card className="p-4">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted">Card bills</p>
-                <Row k="Total outstanding" v={<span className="tabular font-bold">{fmtINR(totalDue)}</span>} />
+                <Row k="Total outstanding" v={<span className="tabular font-bold">{known ? fmtINR(totalDue) : <span className="text-muted font-normal">Add a bill to see it</span>}</span>} />
+                {known && unknown > 0 && <p className="text-xs text-muted -mt-1 mb-1 text-right">{unknown === 1 ? "1 card has" : `${unknown} cards have`} no bill added</p>}
                 <Row k="Cards with a bill due" v={`${open.length} of ${cards.length}`} />
                 {limited.length > 0 && <Row k="Available credit" v={<span className="tabular">{fmtINR(limited.reduce((s, c) => s + Number(c.available_credit), 0))}</span>} />}
                 <Row k="Next due" v={next ? `${next.provider.short_name} · ${fmtDate(next.bill.due_date)}` : "—"} />
                 <p className="flex items-start gap-1.5 text-xs text-muted mt-2">
-                  <ShieldCheck className="w-3.5 h-3.5 mt-0.5 text-mint-600 shrink-0" aria-hidden />{primary.verification_label}
+                  {primary.confirmed ? <ShieldCheck className="w-3.5 h-3.5 mt-0.5 text-mint-600 shrink-0" aria-hidden /> : <Info className="w-3.5 h-3.5 mt-0.5 text-subtle shrink-0" aria-hidden />}{primary.verification_label}
                 </p>
               </Card>
             </div>
@@ -288,9 +291,9 @@ export function CardsPage() {
                   <li key={c.card_id} className="p-3 space-y-3">
                     <div className="flex flex-wrap items-center gap-3">
                       <BankLogo provider={c.provider} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-semibold text-fg truncate">{c.nickname || c.provider.name}
-                          <span className="text-muted font-normal tabular ml-2">{c.masked_number}</span></span>
+                      <span className="min-w-0 flex-[1_1_9rem]">
+                        <span className="flex flex-wrap items-baseline gap-x-2"><span className="font-semibold text-fg">{c.nickname || c.provider.name}</span>
+                          <span className="text-muted tabular whitespace-nowrap">{c.masked_number}</span></span>
                         <span className="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-muted">
                           {c.is_primary && <Badge tone="gold" icon={Star}>Primary</Badge>}
                           {c.nickname && <span>{c.provider.name} ·</span>}
@@ -304,7 +307,7 @@ export function CardsPage() {
                           <Button size="sm" variant="ghost" onClick={() => makePrimary(c)} loading={busy === c.card_id}>Make primary</Button>
                         )}
                         <button type="button" onClick={() => setRemoving(c)} aria-label={`Remove ${c.provider.short_name} card ${c.masked_number}`}
-                          className="p-2 rounded-xl text-muted hover:text-danger-fg hover:bg-danger-soft">
+                          className="touch-target p-2 rounded-xl text-muted hover:text-danger-fg hover:bg-danger-soft">
                           <Trash2 className="w-4 h-4" aria-hidden />
                         </button>
                       </span>
@@ -318,9 +321,9 @@ export function CardsPage() {
                         </div>
                       ) : null}
                       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                        <button type="button" onClick={() => setDialog({ kind: "details", card: c })} className="font-semibold text-accent hover:underline underline-offset-4">
+                        <button type="button" onClick={() => setDialog({ kind: "details", card: c })} className="touch-link font-semibold text-accent hover:underline underline-offset-4">
                           {c.credit_limit ? "Card details" : "Add limit and details"}</button>
-                        <Link to={`/dashboard/history?card=${c.card_id}`} className="font-semibold text-accent hover:underline underline-offset-4">Payments</Link>
+                        <Link to={`/dashboard/history?card=${c.card_id}`} className="touch-link font-semibold text-accent hover:underline underline-offset-4">Payments</Link>
                       </p>
                     </div>
                     <BillStrip card={c} onAction={(kind, card) => setDialog({ kind, card })} />

@@ -124,6 +124,36 @@ def send_signup_code_email(to_email, code, full_name=None):
     return {'success': _smtp_send(msg), 'provider': 'smtp'}
 
 
+def send_new_device_code_email(to_email, code, full_name=None):
+    """The one-time code for signing in from a device not seen before. Same delivery rules as the
+    sign-up code. Returns {'success': bool, 'provider': str}."""
+    c = config
+    provider = c.get('EMAIL_PROVIDER')
+    if not email_configured():
+        return {'success': False, 'provider': provider or 'none'}
+    if provider == 'console':
+        app_logger.warning(f'[DEV EMAIL] new-device code for {to_email}: {code}  (console provider — not for production)')
+        return {'success': True, 'provider': 'console'}
+
+    app = c['APP_NAME']
+    minutes = c['SIGNUP_OTP_TTL_SECONDS'] // 60
+    first = (full_name or '').split(' ')[0]
+    greeting = f'Hi {first},' if first else 'Hi,'
+
+    msg = _message(to_email, f'{code} is your {app} sign-in code')
+    msg.set_content(
+        f"{greeting}\n\nUse this code to sign in to {app} on a new device:\n\n"
+        f"    {code}\n\n"
+        f"It is valid for {minutes} minutes and can be used once.\n\n"
+        f"Do not share this code with anyone. {app} will never ask you for it.\n"
+        f"If you are not signing in, someone knows your password: change it now.\n")
+    msg.add_alternative(_code_html(
+        app, escape(greeting), code, minutes, title=f'{escape(app)} sign-in code', eyebrow='New device',
+        heading='Confirm it&rsquo;s you', intro=f'Enter this code to sign in to {escape(app)} on a new device.',
+        footer="If you're not signing in, someone knows your password &mdash; change it now."), subtype='html')
+    return {'success': _smtp_send(msg), 'provider': 'smtp'}
+
+
 def send_password_reset_email(to_email, code, full_name=None):
     """The one-time code that lets a customer choose a new password. Same delivery rules as the
     sign-up code. Returns {'success': bool, 'provider': str}."""

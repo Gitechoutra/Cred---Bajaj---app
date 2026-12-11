@@ -226,7 +226,7 @@ function SecuritySection() {
                         <span className="block text-xs text-muted">Added {fmtDate(b.created_on)}{b.last_used_on ? ` · last used ${fmtDate(b.last_used_on)}` : ""}</span>
                       </span>
                       <button type="button" onClick={() => removeBio(b.id)} aria-label={`Remove ${b.label}`}
-                        className="p-2 rounded-xl text-muted hover:text-danger-fg hover:bg-danger-soft"><Trash2 className="w-4 h-4" aria-hidden /></button>
+                        className="touch-target p-2 rounded-xl text-muted hover:text-danger-fg hover:bg-danger-soft"><Trash2 className="w-4 h-4" aria-hidden /></button>
                     </li>
                   ))}
                 </ul>
@@ -304,7 +304,7 @@ function PasswordRow({ onChanged }) {
   );
   return (
     <div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-semibold text-fg flex items-center gap-2"><KeyRound className="w-4 h-4 text-accent" aria-hidden />Password</p>
           <p className="text-sm text-muted">Used to sign in with your email.</p>

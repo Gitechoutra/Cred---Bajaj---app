@@ -21,6 +21,6 @@ USER app
 EXPOSE 5050
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5050/v1/openapi.json', timeout=4)" || exit 1
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5050/v1/health', timeout=4)" || exit 1
 
 ENTRYPOINT ["./docker-entrypoint.sh"]

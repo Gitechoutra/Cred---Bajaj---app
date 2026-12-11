@@ -94,7 +94,7 @@ function BellLink() {
     <Link to="/dashboard/notifications" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}
       className="relative w-10 h-10 rounded-full border border-line bg-surface flex items-center justify-center text-muted hover:text-fg hover:border-line-strong">
       <Bell className="w-[18px] h-[18px]" aria-hidden />
-      {unread > 0 && <span aria-hidden className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[10px] font-bold flex items-center justify-center tabular">{unread > 9 ? "9+" : unread}</span>}
+      {unread > 0 && <span aria-hidden className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-xs font-bold flex items-center justify-center tabular">{unread > 9 ? "9+" : unread}</span>}
     </Link>
   );
 }
@@ -113,7 +113,7 @@ function BottomBar() {
             <li key={n.to} className="relative h-full flex justify-center">
               {/* Plain Link: NavLink would also mark Home current on every /dashboard/* page. */}
               <Link to={n.to} aria-current={active ? "page" : undefined}
-                className={`group flex flex-col items-center justify-end gap-1 pb-2.5 h-full w-full text-[11px] font-semibold transition-colors
+                className={`group flex flex-col items-center justify-end gap-1 pb-2.5 h-full w-full text-xs font-semibold transition-colors
                   focus-visible:outline-none ${active ? "text-accent" : "text-muted hover:text-fg"}`}>
                 <span className={`relative flex items-center justify-center w-12 h-8 rounded-2xl transition-colors
                     group-focus-visible:ring-2 group-focus-visible:ring-mint-500/50 ${active ? "text-accent" : ""}`}>

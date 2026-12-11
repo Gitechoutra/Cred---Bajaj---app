@@ -126,7 +126,7 @@ function History() {
           <li key={h.id} className="flex items-center justify-between gap-3 py-3">
             <span className="min-w-0"><span className="block text-sm font-semibold text-fg">{h.label}</span>
               <span className="block text-xs text-muted truncate">{h.description}</span>
-              <span className="block text-[11px] text-subtle">{fmtDate(h.created_at.slice(0, 10))}{h.points > 0 && h.expires_at ? ` · expires ${fmtDate(h.expires_at.slice(0, 10))}` : ""}</span></span>
+              <span className="block text-xs text-subtle">{fmtDate(h.created_at.slice(0, 10))}{h.points > 0 && h.expires_at ? ` · expires ${fmtDate(h.expires_at.slice(0, 10))}` : ""}</span></span>
             <span className={`text-sm font-bold tabular shrink-0 ${h.points > 0 ? "text-success-fg" : "text-fg"}`}>{h.points > 0 ? "+" : "−"}{Math.abs(h.points).toLocaleString("en-IN")}</span>
           </li>
         ))}

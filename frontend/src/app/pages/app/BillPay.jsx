@@ -47,15 +47,19 @@ export function useBillCheckout({ onFinished } = {}) {
     if (r.ok && !open && !finished.current) { finished.current = true; onFinished?.(r.data.payment); }
   }, [api, onFinished]);
 
-  const start = async (body) => {
-    if (busy) return;
+  /** Returns an error message when the MPIN was refused (ask again). `onSession` runs once the payment is
+   *  created, or failed for another reason: the MPIN dialog can close. */
+  const start = async (body, { onSession } = {}) => {
+    if (busy) return "";
     setBusy(true); setNotice("");
     const r = await api("/bills/payments/session", { method: "POST", body });
+    if (r.code === "MPIN_INVALID" || r.code === "MPIN_REQUIRED") { setBusy(false); return r.message; }
+    onSession?.();
     if (!r.ok) {
       setBusy(false);
-      if (r.code === "PAYMENT_IN_PROGRESS" && r.data.payment_id) { setShowStatus(true); poll(r.data.payment_id); return; }
+      if (r.code === "PAYMENT_IN_PROGRESS" && r.data.payment_id) { setShowStatus(true); poll(r.data.payment_id); return ""; }
       setNotice(r.message);
-      return;
+      return "";
     }
     const pid = r.data.payment.payment_id;
     const co = r.data.checkout;
@@ -66,24 +70,25 @@ export function useBillCheckout({ onFinished } = {}) {
       if (c.ok && c.data.payment.state === "CANCELLED") { setNotice(message); setTxn(null); return; }
       setShowStatus(true); poll(pid);
     };
-    if (!co.payment_session_id) { setBusy(false); setShowStatus(true); poll(pid); return; }
+    if (!co.payment_session_id) { setBusy(false); setShowStatus(true); poll(pid); return ""; }
     const cashfree = await loadCashfree(co.environment);
-    if (!cashfree) { await closed("Couldn't load the secure payment window. Check your connection and try again."); return; }
+    if (!cashfree) { await closed("Couldn't load the secure payment window. Check your connection and try again."); return ""; }
     let result;
     try {
       result = await cashfree.checkout({ paymentSessionId: co.payment_session_id, redirectTarget: "_modal" });
     } catch {
       result = { error: true };
     }
-    if (result?.redirect) return;                                // the return page resumes
+    if (result?.redirect) return "";                             // the return page resumes
     if (result?.paymentDetails) {
       setShowStatus(true); setBusy(false);
       const v = await api("/bills/payments/verify", { method: "POST", body: { order_id: co.order_id } });
       if (v.ok) setTxn(v.data.payment);
       poll(pid);
-      return;
+      return "";
     }
     await closed();
+    return "";
   };
 
   return { txn, busy, notice, showStatus, start };
@@ -106,6 +111,9 @@ export function BillReceipt({ p }) {
   // Charged on a card other than the one chosen (or not on a card): the biller isn't paid and it's refunded.
   const wrongCard = !!p.card && p.status === "SUCCESS" && p.state === "FAILED"
     && (!String(p.payment_method || "").startsWith("credit_card") || !p.card_used || !p.card.label.endsWith(p.card_used.slice(-4)));
+  // A credit card bill paid with credit instead of from a bank account: also refunded.
+  const wrongMethod = p.pay_from === "BANK" && p.category === "CREDIT_CARD" && p.status === "SUCCESS" && p.state === "FAILED"
+    && !["upi", "net_banking", "debit_card"].includes(p.payment_method);
   const color = { success: "text-mint-600", danger: "text-danger", warning: "text-warning", neutral: "text-muted" }[st.tone];
   const message = {
     PAID: `Paid to ${p.biller_name}. Keep the biller reference for your records.`,
@@ -115,7 +123,7 @@ export function BillReceipt({ p }) {
     AWAITING_PAYMENT: "Waiting for you to complete the payment in Cashfree's window.",
     CANCELLED: "This payment was cancelled before any money was taken.",
     FAILED: p.status === "FAILED" ? (p.failure_reason || "The payment didn't go through. If money left your account, your bank will refund it.")
-      : wrongCard ? p.fulfilment_message
+      : wrongCard || wrongMethod ? p.fulfilment_message
       : p.refund_status === "REFUNDED" ? "The biller couldn't accept this payment. The full amount has been refunded to your original payment method."
       : p.refund_status === "PARTIAL" ? "Part of this payment has been refunded to your original payment method."
       : p.refund_status === "REQUESTED" ? "The biller couldn't accept this payment, so we've started a full refund to your original payment method (usually 5–7 working days)."
@@ -155,7 +163,7 @@ export function BillReceipt({ p }) {
         <FeeLines q={p} />
         {p.card && <Row k="Chosen card" v={p.card.label} />}
         {p.payment_method && <Row k="Paid with" v={`${titleCase(p.payment_method)}${p.card_used ? ` ${p.card_used}` : ""}`} />}
-        {p.state === "FAILED" && p.status === "SUCCESS" && !wrongCard && p.fulfilment_message && <Row k="Biller's reason" v={p.fulfilment_message} />}
+        {p.state === "FAILED" && p.status === "SUCCESS" && !wrongCard && !wrongMethod && p.fulfilment_message && <Row k="Biller's reason" v={p.fulfilment_message} />}
         {p.provider_payment_id && <Row k="Cashfree payment ID" v={<span className="font-mono text-xs">{p.provider_payment_id}</span>} />}
         {p.fulfilment_ref && <Row k="Biller reference" v={<span className="font-mono text-xs">{p.fulfilment_ref}</span>} />}
         {p.refund_status !== "NONE" && <Row k="Refund" v={REFUND_LABEL[p.refund_status] ? `${REFUND_LABEL[p.refund_status]}${p.refund_ref ? ` · ${p.refund_ref}` : ""}` : "Being handled by support"} />}
@@ -309,7 +317,7 @@ function PaymentRow({ p }) {
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-bold text-fg truncate group-hover:text-accent">{fmtINR(p.total)} · {recipientLine(p)}</span>
           <span className="block text-xs text-muted truncate">{p.category_name} · {p.account_label}{p.card ? ` · ${p.card.label}` : ""} · {fmtDateTime(p.created_at)}</span>
-          <span className="block text-[11px] text-subtle font-mono truncate">{p.transaction_id}{p.state === "FAILED" && (p.failure_reason || p.fulfilment_message) ? ` · ${p.failure_reason || p.fulfilment_message}` : ""}</span>
+          <span className="block text-xs text-subtle font-mono truncate">{p.transaction_id}{p.state === "FAILED" && (p.failure_reason || p.fulfilment_message) ? ` · ${p.failure_reason || p.fulfilment_message}` : ""}</span>
         </span>
         <Badge tone={st.tone}>{st.label}</Badge>
         <ChevronRight className="w-4 h-4 text-subtle shrink-0" aria-hidden />

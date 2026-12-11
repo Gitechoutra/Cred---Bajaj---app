@@ -42,6 +42,7 @@ def _db(app):
     db.create_all()
     from portal.seeders import run_all_seeders
     run_all_seeders()
+    app.config['NEW_DEVICE_CODE_ENABLED'] = False        # tests/test_safer_payments.py turns it on
     yield
     db.session.remove()
 

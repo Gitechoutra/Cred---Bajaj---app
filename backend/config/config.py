@@ -94,7 +94,8 @@ class BaseConfig:
     STAFF_IDLE_MINUTES = int(os.getenv('STAFF_IDLE_MINUTES', 30))         # staff sessions end when idle
 
     # ── Sign-up: a one-time code to the registered email verifies a new account ──
-    # Login itself is email + password only. (The older LOGIN_OTP_* variable names still work.)
+    # Login is email + password, plus a code on a device that has not been confirmed yet.
+    # (The older LOGIN_OTP_* variable names still work.)
     SIGNUP_OTP_LENGTH = 6
     SIGNUP_OTP_TTL_SECONDS = int(os.getenv('SIGNUP_OTP_TTL_SECONDS') or os.getenv('LOGIN_OTP_TTL_SECONDS') or 300)
     SIGNUP_OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv('SIGNUP_OTP_RESEND_COOLDOWN_SECONDS')
@@ -102,6 +103,8 @@ class BaseConfig:
     SIGNUP_OTP_MAX_ATTEMPTS = 5                 # wrong codes before the code is invalidated
     SIGNUP_OTP_MAX_SENDS = 5                    # codes per verification (first send + resends)
     SIGNUP_OTP_MAX_PER_HOUR = int(os.getenv('SIGNUP_OTP_MAX_PER_HOUR') or os.getenv('LOGIN_OTP_MAX_PER_HOUR') or 10)
+
+    NEW_DEVICE_CODE_ENABLED = _bool('NEW_DEVICE_CODE_ENABLED', True)
 
     # ── Card linking (OTP to the user's verified mobile for the chosen bank) ──
     CARD_LINK_OTP_TTL_SECONDS = int(os.getenv('CARD_LINK_OTP_TTL_SECONDS', 300))

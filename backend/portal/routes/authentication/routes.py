@@ -8,7 +8,8 @@ Flow:
   /register/resend   challenge_id → a new code to the same address (the previous code stops working).
   /register/verify   challenge_id + code → the email is verified and the session starts
                      (refresh token in an httpOnly cookie + access token).
-  /login             email + password → session. No code is sent to a verified account. An account
+  /login             email + password → session on a device confirmed before. On a new device a code is
+                     emailed (403 NEW_DEVICE with a challenge_id → /register/verify). An account
                      whose email is not verified yet gets a new verification code instead
                      (403 EMAIL_NOT_VERIFIED with a challenge_id) and finishes on /register/verify.
 On every app open the SPA calls /session; an idle-locked session is unlocked with the MPIN
@@ -32,14 +33,14 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from portal import db
 from portal.context import client_ip
-from portal.helpers import rewards, webauthn_helper
+from portal.helpers import devices, rewards, webauthn_helper
 from portal.helpers.audit import audit
 from portal.helpers.auth import (
     Auth, auth_required, clear_refresh_cookie, create_session, is_locked,
     issue_access_token, revoke_all_sessions, revoke_session, rotate_refresh, session_from_cookie,
     set_refresh_cookie,
 )
-from portal.helpers.email import email_configured, send_signup_code_email, send_verification_email
+from portal.helpers.email import email_configured, send_new_device_code_email, send_signup_code_email, send_verification_email
 from portal.helpers.mpin import check_mpin
 from portal.helpers.notify import login_alert
 from portal.helpers.onboarding import mark_complete_if_done, status_for
@@ -151,7 +152,7 @@ def _restart(message='This verification has ended. Sign in with your email and p
 
 
 def _find_challenge(body, lock=False):
-    """The sign-up verification named by challenge_id, if it can still be used; else None."""
+    """The verification named by challenge_id (sign-up or new device), if it can still be used; else None."""
     cid = str(body.get('challenge_id') or '').strip()[:32]
     if not cid:
         return None
@@ -164,8 +165,9 @@ def _find_challenge(body, lock=False):
     if utcnow() - ch.created_on > VERIFICATION_MAX_AGE:
         return None
     user = ch.user
-    # The code only ever goes to the account's current registered address, and only until it is verified.
-    if user.status != UserStatus.ACTIVE or user.email != ch.email or user.email_verified_at is not None:
+    # The code only ever goes to the account's current registered address. Sign-up: only until it is verified.
+    if user.status != UserStatus.ACTIVE or user.email != ch.email \
+            or (user.email_verified_at is None) != (ch.purpose == 'SIGNUP'):
         return None
     return ch
 
@@ -173,7 +175,7 @@ def _find_challenge(body, lock=False):
 def _code_payload(ch, delivery):
     cfg = config
     out = {'challenge_id': ch.public_id, 'message': CODE_SENT_MESSAGE, 'email': ch.user.masked_email,
-           'code_length': cfg['SIGNUP_OTP_LENGTH'], 'expires_in': cfg['SIGNUP_OTP_TTL_SECONDS'],
+           'purpose': ch.purpose, 'code_length': cfg['SIGNUP_OTP_LENGTH'], 'expires_in': cfg['SIGNUP_OTP_TTL_SECONDS'],
            'resend_after': cfg['SIGNUP_OTP_RESEND_COOLDOWN_SECONDS'],
            'dev_console_otp': delivery.get('provider') == 'console'}
     return out
@@ -182,11 +184,12 @@ def _code_payload(ch, delivery):
 def _deliver_code(ch, code):
     """Email the code. Returns (payload, error_response); on failure the verification stays
     resumable with an immediate resend."""
-    delivery = send_signup_code_email(ch.email, code, ch.user.full_name)
+    send = send_new_device_code_email if ch.purpose == 'DEVICE' else send_signup_code_email
+    delivery = send(ch.email, code, ch.user.full_name)
     if not delivery.get('success'):
         ch.status = LCS.SEND_FAILED
         db.session.commit()
-        audit('SIGNUP_CODE_SEND_FAILED', ch.user_id, 'SIGNUP', ch.public_id, status='FAILED')
+        audit(f'{ch.purpose}_CODE_SEND_FAILED', ch.user_id, ch.purpose, ch.public_id, status='FAILED')
         return None, fail('We could not send the verification code right now. Please try again in a moment.', 502,
                           code='EMAIL_SEND_FAILED', challenge_id=ch.public_id, resend_after=0)
     payload = _code_payload(ch, delivery)
@@ -196,8 +199,8 @@ def _deliver_code(ch, code):
     return payload, None
 
 
-def _start_verification(user, request):
-    """Issue a new sign-up code for an account whose email is not verified yet.
+def _start_verification(user, request, purpose='SIGNUP'):
+    """Issue a new code: SIGNUP for an account whose email is not verified yet, DEVICE for a new device.
     Returns (payload, error_response)."""
     cfg = config
     if _codes_sent_last_hour(user.user_id) >= cfg['SIGNUP_OTP_MAX_PER_HOUR']:
@@ -207,7 +210,7 @@ def _start_verification(user, request):
                                  LoginChallenges.status.in_([LCS.PENDING, LCS.SEND_FAILED, LCS.FAILED])) \
         .update({'status': LCS.SUPERSEDED}, synchronize_session=False)
     now = utcnow()
-    ch = LoginChallenges(user_id=user.user_id, email=user.email, otp_hash='-', status=LCS.PENDING,
+    ch = LoginChallenges(user_id=user.user_id, email=user.email, purpose=purpose, otp_hash='-', status=LCS.PENDING,
                          expires_at=now + timedelta(seconds=cfg['SIGNUP_OTP_TTL_SECONDS']),
                          last_sent_at=now, send_count=1, ip_address=client_ip(request))
     db.session.add(ch)
@@ -215,7 +218,7 @@ def _start_verification(user, request):
     code = _new_code()
     ch.otp_hash = _code_hash(ch, code)
     db.session.commit()
-    audit('SIGNUP_CODE_SENT', user.user_id, 'SIGNUP', ch.public_id)
+    audit(f'{purpose}_CODE_SENT', user.user_id, purpose, ch.public_id)
     return _deliver_code(ch, code)
 
 
@@ -315,7 +318,7 @@ def register_resend(payload: Optional[ChallengeIn] = None):
         ch.expires_at = now + timedelta(seconds=cfg['SIGNUP_OTP_TTL_SECONDS'])
         ch.last_sent_at, ch.send_count = now, ch.send_count + 1
         db.session.commit()
-        audit('SIGNUP_CODE_RESENT', ch.user_id, 'SIGNUP', ch.public_id)
+        audit(f'{ch.purpose}_CODE_RESENT', ch.user_id, ch.purpose, ch.public_id)
         sent, err = _deliver_code(ch, code)
         return err or ok(sent)
     except Exception:
@@ -328,7 +331,7 @@ def register_resend(payload: Optional[ChallengeIn] = None):
                          'verified, the session starts (refresh token in an httpOnly cookie) and an access token '
                          'is returned. Later sign-ins need only email + password.',
              dependencies=[rate_limit('10 per minute'), rate_limit('30 per 15 minutes', key_func=_challenge_rate_key)])
-def register_verify(payload: Optional[CodeVerifyIn] = None):
+def register_verify(request: Request, payload: Optional[CodeVerifyIn] = None):
     try:
         body = body_dict(payload)
         code, err = validate_signup_otp(body.get('otp'))
@@ -357,7 +360,7 @@ def register_verify(payload: Optional[CodeVerifyIn] = None):
             if remaining <= 0:
                 ch.status = LCS.FAILED
             db.session.commit()
-            audit('SIGNUP_CODE_INVALID', ch.user_id, 'SIGNUP', ch.public_id, status='FAILED')
+            audit(f'{ch.purpose}_CODE_INVALID', ch.user_id, ch.purpose, ch.public_id, status='FAILED')
             if remaining <= 0:
                 return fail('Too many incorrect codes. Request a new code.', 400, code='OTP_ATTEMPTS_EXCEEDED',
                             attempts_remaining=0)
@@ -367,15 +370,23 @@ def register_verify(payload: Optional[CodeVerifyIn] = None):
         now = utcnow()
         ch.status, ch.verified_at = LCS.VERIFIED, now        # single use
         user = ch.user
-        user.email_verified_at = now                         # the code proves the address
+        new_device = ch.purpose == 'DEVICE'
+        if not new_device:
+            user.email_verified_at = now                     # the code proves the address
         mark_complete_if_done(user)
         first_login = user.last_login is None
         user.last_login = now
         session, raw = create_session(user)
+        device = devices.trust(user, request)
         db.session.commit()
-        audit('EMAIL_VERIFIED', user.user_id, 'SIGNUP', ch.public_id)
-        audit('USER_LOGIN', user.user_id, 'SESSION', session.public_id, details={'method': 'SIGNUP_EMAIL_OTP'})
-        return _session_response(user, session, raw, {'is_new_user': first_login, 'requires_unlock': False})
+        if not new_device:
+            audit('EMAIL_VERIFIED', user.user_id, 'SIGNUP', ch.public_id)
+        audit('USER_LOGIN', user.user_id, 'SESSION', session.public_id,
+              details={'method': 'PASSWORD_NEW_DEVICE_CODE' if new_device else 'SIGNUP_EMAIL_OTP'})
+        if new_device:
+            login_alert(user, request.headers.get('User-Agent'))
+        return devices.set_cookie(_session_response(user, session, raw, {'is_new_user': first_login,
+                                                                         'requires_unlock': False}), device)
     except Exception:
         db.session.rollback()
         return server_error(logger, 'register/verify')
@@ -385,7 +396,8 @@ def register_verify(payload: Optional[CodeVerifyIn] = None):
 
 @router.post('/login', summary='Login (email + password)',
              description='Check email + password and start the session (refresh token in an httpOnly cookie + '
-                         'access token). No code is sent. A wrong email and a wrong password get the same answer. '
+                         'access token). On a device not confirmed before, a 6-digit code is emailed instead and the '
+                         'response is 403 NEW_DEVICE with a challenge_id for /register/verify. A wrong email and a wrong password get the same answer. '
                          'If the account has not verified its email yet, a new 6-digit code is emailed instead and '
                          'the response is 403 EMAIL_NOT_VERIFIED with a challenge_id for /register/verify.',
              dependencies=[rate_limit('10 per minute'), rate_limit('10 per 15 minutes', key_func=_email_rate_key)])
@@ -423,6 +435,17 @@ def login(request: Request, payload: Optional[LoginIn] = None):
             sent.pop('message', None)
             return fail('Verify your email address to finish creating your account. We have sent a 6-digit '
                         'code to it.', 403, code='EMAIL_NOT_VERIFIED', **sent)
+
+        if config['NEW_DEVICE_CODE_ENABLED'] and not devices.is_trusted(user, request):
+            if not email_configured():
+                return fail('We could not send your sign-in code: email delivery is not configured.', 503,
+                            code='EMAIL_PROVIDER_NOT_CONFIGURED')
+            sent, err = _start_verification(user, request, 'DEVICE')
+            if err:
+                return err
+            sent.pop('message', None)
+            return fail("You're signing in on a new device. Enter the 6-digit code we emailed you.", 403,
+                        code='NEW_DEVICE', **sent)
 
         now = utcnow()
         mark_complete_if_done(user)

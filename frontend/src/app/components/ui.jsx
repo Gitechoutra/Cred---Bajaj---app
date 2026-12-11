@@ -62,7 +62,7 @@ const VARIANTS = {
 };
 
 export function Button({ variant = "primary", size = "md", loading, className = "", children, disabled, type = "button", ...props }) {
-  const sz = variant === "link" ? "text-sm" : size === "sm" ? "h-9 px-3.5 text-sm rounded-xl" : size === "lg" ? "h-13 px-6 text-base rounded-[var(--radius-control)]" : "h-12 px-5 text-sm rounded-[var(--radius-control)]";
+  const sz = variant === "link" ? "text-sm" : size === "sm" ? "h-9 pointer-coarse:h-11 px-3.5 text-sm rounded-xl whitespace-nowrap" : size === "lg" ? "h-13 px-6 text-base rounded-[var(--radius-control)]" : "h-12 px-5 text-sm rounded-[var(--radius-control)]";
   return (
     <button {...props} type={type} disabled={disabled || loading} aria-busy={loading || undefined}
       className={`inline-flex items-center justify-center gap-2 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed select-none ${sz} ${VARIANTS[variant]} ${className}`}>
@@ -187,7 +187,7 @@ export function ModalShell({ title, subtitle, onClose, children, busy = false, w
             {subtitle && <p className="text-sm text-muted mt-0.5">{subtitle}</p>}
           </div>
           <button onClick={onClose} disabled={busy} aria-label="Close"
-            className="p-2 -m-1 rounded-xl text-muted hover:text-fg hover:bg-surface-2 disabled:opacity-40">
+            className="touch-target p-2 -m-1 rounded-xl text-muted hover:text-fg hover:bg-surface-2 disabled:opacity-40">
             <X className="w-5 h-5" />
           </button>
         </div>

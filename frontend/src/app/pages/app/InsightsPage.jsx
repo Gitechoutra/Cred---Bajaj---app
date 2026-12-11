@@ -103,7 +103,7 @@ function MonthBars({ months }) {
         {months.map((m, i) => (
           <button key={m.month} type="button" aria-label={`${m.label}: ${inr(m.total)}`} onPointerEnter={() => setOn(i)} onFocus={() => setOn(i)} onBlur={() => setOn(null)} onClick={() => setOn(i)}
             className="flex-1 h-full flex flex-col items-center justify-end rounded-t-lg focus-visible:outline-2 focus-visible:outline-mint-600">
-            <span className={`text-[11px] font-semibold tabular mb-1 whitespace-nowrap ${shown === i ? "text-fg" : "invisible"}`} aria-hidden>{inr(m.total)}</span>
+            <span className={`text-xs font-semibold tabular mb-1 whitespace-nowrap ${shown === i ? "text-fg" : "invisible"}`} aria-hidden>{inr(m.total)}</span>
             <span className={`w-5 rounded-t-[4px] bg-accent transition-opacity ${on !== null && on !== i ? "opacity-40" : ""}`}
               style={{ height: Number(m.total) > 0 ? `${Math.max(3, (Number(m.total) / max) * 78)}%` : 0 }} />
           </button>
@@ -193,7 +193,7 @@ function CreditScores({ onChanged }) {
           <div className="relative h-1.5 rounded-full bg-surface-2 mt-3" aria-hidden>
             <div className="h-full rounded-full bg-accent" style={{ width: `${((last.score - 300) / 600) * 100}%` }} />
           </div>
-          <div className="flex justify-between text-[11px] text-subtle mt-1 tabular" aria-hidden><span>300</span><span>900</span></div>
+          <div className="flex justify-between text-xs text-subtle mt-1 tabular" aria-hidden><span>300</span><span>900</span></div>
           <ul className="divide-y divide-line mt-3 max-h-60 overflow-y-auto">
             {rows.map((s) => {
               const prev = rows.slice(rows.indexOf(s) + 1).find((x) => x.bureau === s.bureau);
@@ -203,7 +203,7 @@ function CreditScores({ onChanged }) {
                   <span className="font-bold text-fg tabular w-10">{s.score}</span>
                   <span className="flex-1 text-muted">{s.bureau} · {fmtDate(s.checked_on)}</span>
                   {diff !== null && <span className={`text-xs font-semibold tabular ${diff > 0 ? "text-success-fg" : diff < 0 ? "text-danger-fg" : "text-muted"}`}>{diff > 0 ? "+" : ""}{diff}</span>}
-                  <button type="button" onClick={() => remove(s.id)} aria-label={`Delete score ${s.score} from ${fmtDate(s.checked_on)}`} className="p-2 rounded-xl text-muted hover:text-danger-fg hover:bg-danger-soft"><Trash2 className="w-4 h-4" aria-hidden /></button>
+                  <button type="button" onClick={() => remove(s.id)} aria-label={`Delete score ${s.score} from ${fmtDate(s.checked_on)}`} className="touch-target p-2 rounded-xl text-muted hover:text-danger-fg hover:bg-danger-soft"><Trash2 className="w-4 h-4" aria-hidden /></button>
                 </li>
               );
             })}

@@ -172,7 +172,9 @@ class BillPaymentIn(BillFetchIn):
     saved_biller_id: Any = _f('Pay a saved biller')
     save: Any = _f('Save this biller after paying (true / false)', False)
     nickname: Any = _f('Nickname when saving')
-    card_id: Any = _f('The linked credit card to pay with (GET /cards → card_id)')
+    pay_from: Any = _f('CARD = a linked credit card, BANK = UPI / net banking / debit card. Credit card bills: always BANK', 'BANK')
+    card_id: Any = _f('The linked credit card to pay with when pay_from is CARD (GET /cards → card_id)')
+    mpin: Any = _f('4-digit MPIN (POST /bills/payments/session)', '4826')
     idempotency_key: Any = _f('Unique key per payment attempt (16–64 chars)')
 
 
@@ -196,6 +198,7 @@ class CardTransferIn(RequestBody):
     category: Any = _f('Or the bill category it is for (e.g. ELECTRICITY), when there is no saved bill')
     amount: Any = _f('Amount to credit to the bank account, in rupees', '2500.00')
     idempotency_key: Any = _f('Unique key per transfer attempt (16–64 chars)')
+    mpin: Any = _f('4-digit MPIN (to create a transfer)', '4826')
 
 
 # ── Card bills ──────────────────────────────────────────────────────────────

@@ -593,11 +593,12 @@ def add_desk_routes(router, role):
         audit('DESK_CUSTOMER_VIEWED', auth.user.user_id, 'USER', u.public_id)
         return ok({'customer': {
             **{k: v for k, v in d.items() if k not in ('recent_bill_payments', 'tickets')},
-            'kyc': {'status': 'VERIFIED' if d['email_verified'] and d['mobile_verified'] and d['cards'] else
+            'kyc': {'status': 'VERIFIED' if d['email_verified'] and d['mobile_verified']
+                    and any(c['confirmed'] for c in d['cards']) else
                     'PARTIAL' if d['email_verified'] else 'NOT_STARTED',
                     'checks': [{'key': 'email', 'label': 'Email address', 'done': d['email_verified']},
                                {'key': 'mobile', 'label': 'Mobile number', 'done': d['mobile_verified']},
-                               {'key': 'card', 'label': 'Card ownership (issuer OTP)', 'done': len(d['cards']) > 0},
+                               {'key': 'card', 'label': 'Credit card confirmed by a payment', 'done': any(c['confirmed'] for c in d['cards'])},
                                {'key': 'bank', 'label': 'Own bank account (name match)',
                                 'done': any(b.status == BankAccountStatus.VERIFIED for b in banks)},
                                {'key': 'mpin', 'label': 'MPIN set', 'done': d['has_mpin']}],

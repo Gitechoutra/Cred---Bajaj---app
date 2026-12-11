@@ -181,7 +181,7 @@ function CustomerView({ id }) {
             {!c.cards.length ? <Empty icon={CreditCard} title="No cards linked" /> : c.cards.map((k) => (
               <div key={k.card_id} className="px-5 py-3 border-b border-line/60 last:border-0 text-sm flex items-center justify-between gap-3">
                 <span className="min-w-0"><span className="block font-semibold text-fg truncate">{k.provider?.short_name || k.provider?.name} {k.masked_number}{k.is_primary ? " · primary" : ""}</span>
-                  <span className="block text-xs text-muted truncate">{k.verification_label} · verified {fmtDate(k.verified_at)}</span></span>
+                  <span className="block text-xs text-muted truncate">{k.verification_label} · linked {fmtDate(k.verified_at)}</span></span>
                 <span className="text-right shrink-0"><span className="block text-xs text-muted">Outstanding</span><span className="font-bold text-fg tabular">{k.outstanding !== null ? fmtINR(k.outstanding) : "—"}</span></span>
               </div>
             ))}

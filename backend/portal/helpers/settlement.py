@@ -105,7 +105,7 @@ def sync_bill(txn):
     elif txn.fulfilment_status == F.FAILED:
         notify(uid, 'REFUND', f'REFUND:{ref}', f'{who}: not paid, refund started' if txn.refund_status != RefundStatus.FAILED
                else f'{who}: not paid', f'{txn.fulfilment_message or "The biller could not be paid."} '
-               f'{_inr(txn.total)} goes back to the card you used.', path)
+               f'{_inr(txn.total)} goes back to the way you paid.', path)
 
 
 def sync_transfer(t):
@@ -188,7 +188,7 @@ def apply_refund_state(r, txn, gateway_status):
     if st == 'SUCCESS':
         r.status, r.completed_at, r.error = RefundState.SUCCESS, utcnow(), None
         _post(txn.receipt_number, f'REFUND:{r.refund_id}'[:48], txn.user_id, [('REFUNDS', 'DEBIT', r.amount), ('GATEWAY', 'CREDIT', r.amount)])
-        notify(txn.user_id, 'REFUND', f'REFUNDED:{r.refund_id}', 'Refund completed', f'{_inr(r.amount)} was returned to your card.',
+        notify(txn.user_id, 'REFUND', f'REFUNDED:{r.refund_id}', 'Refund completed', f'{_inr(r.amount)} was returned to the way you paid.',
                f'/dashboard/bill-pay/payments/{txn.public_id}')
     elif st in ('FAILED', 'CANCELLED'):
         r.status, r.error = RefundState.FAILED, f'Gateway status: {st}'

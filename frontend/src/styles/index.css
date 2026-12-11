@@ -250,6 +250,12 @@ input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appe
 input[type="search"]::-ms-clear { display: none; }
 input[type="number"] { -moz-appearance: textfield; }
 
+/* On touch screens, small icon buttons and text links get a full-size (44px) target. */
+@media (pointer: coarse) {
+  .touch-target { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .touch-link { min-height: 44px; display: flex; width: fit-content; align-items: center; }
+}
+
 /* Soft brand glow used behind hero areas */
 .brand-glow {
   background:

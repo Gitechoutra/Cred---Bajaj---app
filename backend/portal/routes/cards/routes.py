@@ -7,8 +7,8 @@ Credit-card linking.
     POST /link/verify  the OTP → the card is linked
 
 Verification is an OTP to the mobile number the user already verified, so the
-linked card is labelled "verified by mobile OTP" — it is not a confirmation from
-the bank. Only display-safe identifiers are accepted and stored: never a full
+linked card is labelled "not confirmed" — the bank has no part in this OTP. It becomes
+confirmed when a payment is really charged to a card with those last 4 digits. Only display-safe identifiers are accepted and stored: never a full
 card number or CVV.
 """
 
@@ -43,7 +43,8 @@ from portal.settings import config
 
 from . import logger, router
 
-VERIFICATION_LABELS = {'MOBILE_OTP': 'Verified with an OTP to your registered mobile number'}
+CONFIRMED_LABEL = 'Confirmed by a payment you made with this card'
+UNCONFIRMED_LABEL = 'Added by you · not confirmed by the bank yet'
 
 
 def serialize_provider(p):
@@ -89,7 +90,8 @@ def serialize_card(c):
                      'brand_color': p.brand_color, 'card_product_name': p.card_product_name},
         'last4': c.last4, 'masked_number': f'•••• {c.last4}',
         'verification_method': c.verification_method,
-        'verification_label': VERIFICATION_LABELS.get(c.verification_method, c.verification_method),
+        'verification_label': CONFIRMED_LABEL if c.confirmed_at else UNCONFIRMED_LABEL,
+        'confirmed': c.confirmed_at is not None,
         'is_primary': c.is_primary, 'status': c.status, 'verified_at': iso(c.verified_at),
         'bill': serialize_bill(bill),
         'outstanding': money(owed) if owed is not None else None,

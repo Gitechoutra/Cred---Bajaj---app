@@ -40,7 +40,10 @@ class LinkedCards(CrudMixin, Base):
     is_primary = sa.Column(sa.Boolean, nullable=False, default=False)
     gateway_token_id = sa.Column(sa.String(64), nullable=True)
     gateway_token_saved_at = sa.Column(sa.DateTime, nullable=True)
-    verified_at = sa.Column(sa.DateTime, nullable=False, default=utcnow)
+    verified_at = sa.Column(sa.DateTime, nullable=False, default=utcnow)     # the OTP reached the customer's mobile
+    # The gateway charged a credit card with these last 4 digits for this customer. Until then the card is only
+    # what the customer typed in: the OTP goes to their own mobile, not through the card's bank.
+    confirmed_at = sa.Column(sa.DateTime, nullable=True)
     created_on = sa.Column(sa.DateTime, nullable=False, default=utcnow)
     updated_on = sa.Column(sa.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
