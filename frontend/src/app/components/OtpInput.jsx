@@ -38,7 +38,7 @@ export function OtpInput({ value, onChange, length = 6, disabled, error, autoFoc
   };
 
   return (
-    <div role="group" aria-label={label} className="flex gap-2 sm:gap-2.5 justify-between max-w-sm">
+    <div role="group" aria-label={label} className={`flex gap-2 sm:gap-2.5 justify-between max-w-sm ${error ? "shake" : ""}`}>
       {digits.map((d, i) => (
         <input key={i} ref={(el) => (refs.current[i] = el)}
           value={d} disabled={disabled} inputMode="numeric" pattern="[0-9]*" maxLength={length}
@@ -46,7 +46,7 @@ export function OtpInput({ value, onChange, length = 6, disabled, error, autoFoc
           aria-label={`Digit ${i + 1} of ${length}`} aria-invalid={!!error || undefined}
           onChange={(e) => onInput(i, e)} onKeyDown={(e) => onKeyDown(i, e)} onFocus={(e) => e.target.select()}
           className={`w-full min-w-0 aspect-[5/6] max-w-14 text-center text-xl font-bold tabular rounded-[var(--radius-control)] bg-surface border
-            ${error ? "border-danger" : d ? "border-mint-600" : "border-line-strong"} text-fg
+            ${error ? "border-danger" : d ? "border-mint-600 otp-filled" : "border-line-strong"} text-fg
             focus:outline-none focus:border-mint-600 focus:ring-4 focus:ring-mint-500/15 transition disabled:opacity-60`} />
       ))}
     </div>

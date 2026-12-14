@@ -8,6 +8,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { Logo } from "../../components/Logo";
+import { RouteProgress } from "../../motion/RouteProgress";
 import { AppCtx, useApp } from "./AppContext";
 
 /** Main navigation: a floating bottom bar. `match` lists the routes that keep a tab
@@ -50,11 +51,12 @@ export function AppShell() {
   return (
     <AppCtx.Provider value={{ version, reload: () => setVersion((v) => v + 1), unread, setUnread }}>
       <div className="min-h-dvh bg-page">
+        <RouteProgress />
         <TopBar />
         <main className="pt-16 pb-36">
-          {/* A plain CSS fade: an exit animation could be cut short by a quick tap and leave the next page invisible.
-              Opacity only, since a transform would re-anchor fixed dialogs opened inside a page. */}
-          <div key={location.pathname} className="animate-page-in max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-9">
+          {/* Entrances only (see motion/reveal.js): an exit animation could be cut short by a quick tap and leave the
+              next page invisible. */}
+          <div key={location.pathname} data-motion-root className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-9">
             <Outlet />
           </div>
         </main>
@@ -86,6 +88,7 @@ function TopBar() {
           <AccountMenu />
         </div>
       </div>
+      <span aria-hidden className="scroll-hairline" />
     </header>
   );
 }
@@ -106,7 +109,7 @@ function BellLink() {
     <Link to="/dashboard/notifications" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}
       className="relative w-10 h-10 rounded-full border border-line bg-surface flex items-center justify-center text-muted hover:text-fg hover:border-line-strong">
       <Bell className="w-[18px] h-[18px]" aria-hidden />
-      {unread > 0 && <span aria-hidden className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-xs font-bold flex items-center justify-center tabular">{unread > 9 ? "9+" : unread}</span>}
+      {unread > 0 && <span key={unread} aria-hidden className="badge-pop absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-xs font-bold flex items-center justify-center tabular">{unread > 9 ? "9+" : unread}</span>}
     </Link>
   );
 }

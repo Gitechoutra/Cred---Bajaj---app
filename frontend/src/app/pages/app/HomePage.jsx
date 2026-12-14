@@ -54,7 +54,7 @@ export function HomePage() {
       {/* Money transfer */}
       <section aria-labelledby="mt-h" className="mb-10 min-w-0 lg:order-4 lg:col-span-2">
         <h2 id="mt-h" className="text-lg font-bold text-fg mb-4">Money transfer</h2>
-        <motion.div variants={list} initial="hidden" animate="show" className="grid grid-cols-1 xs:grid-cols-2 gap-3 sm:gap-4">
+        <motion.div data-motion="off" variants={list} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.2 }} className="grid grid-cols-1 xs:grid-cols-2 gap-3 sm:gap-4">
           <CardsTile cards={cards} />
           <TransferTile />
         </motion.div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import {
   ArrowRight, BellRing, CalendarClock, Check, ChevronDown, CreditCard, Fingerprint, Headset, History, KeyRound,
   LockKeyhole, MailCheck, Menu, Moon, ScanLine, ShieldCheck, Sun, UserRound, Wallet, X,
@@ -7,6 +8,8 @@ import {
 import { Logo } from "../components/Logo";
 import { CardPreview } from "../components/CardPreview";
 import { useTheme } from "../context/ThemeContext";
+import { EASE_CURVE } from "../motion/curve";
+import { RisingWords, ScrollWords } from "../motion/ScrollText";
 
 /* What visitors are told must be what works. PAYMENTS_LIVE: set to true once the payment gateway and the
    bill provider are connected; until then in-app payments are described as coming soon. */
@@ -82,12 +85,12 @@ function ThemeToggle() {
 
 function CtaLink({ to, children, variant = "primary", className = "" }) {
   const styles = variant === "primary"
-    ? "bg-mint-600 text-on-primary hover:bg-mint-500 active:bg-mint-700 shadow-sm"
+    ? "btn-shine bg-mint-600 text-on-primary hover:bg-mint-500 active:bg-mint-700 shadow-sm"
     : variant === "dark"
       ? "bg-white/10 text-white border border-white/15 hover:bg-white/15"
       : "bg-surface border border-line-strong text-fg hover:bg-surface-2";
   return (
-    <Link to={to} className={`inline-flex items-center justify-center gap-2 h-12 px-5 rounded-[var(--radius-control)] text-sm sm:text-[15px] font-semibold transition-colors ${styles} ${className}`}>
+    <Link to={to} data-magnetic className={`inline-flex items-center justify-center gap-2 h-12 px-5 rounded-[var(--radius-control)] text-sm sm:text-[15px] font-semibold transition-colors ${styles} ${className}`}>
       {children}
     </Link>
   );
@@ -97,20 +100,47 @@ function SectionHeading({ eyebrow, title, text, center = true, inverse = false }
   return (
     <div className={center ? "text-center max-w-2xl mx-auto" : "max-w-xl"}>
       <p className={`text-xs font-bold uppercase tracking-[0.18em] ${inverse ? "text-mint-400" : "text-accent"}`}>{eyebrow}</p>
-      <h2 className={`mt-3 text-[28px] sm:text-4xl font-extrabold tracking-tight leading-[1.15] ${inverse ? "text-white" : "text-fg"}`}>{title}</h2>
+      <h2 className={`mt-3 text-[28px] sm:text-4xl font-extrabold tracking-tight leading-[1.15] ${inverse ? "text-white" : "text-fg"}`} data-motion="off"><ScrollWords text={title} /></h2>
       {text && <p className={`mt-4 text-[15px] sm:text-base leading-relaxed ${inverse ? "text-neutral-400" : "text-muted"}`}>{text}</p>}
     </div>
   );
 }
 
+/** Scroll position of `ref` as a smoothed 0–1 value; stays at 0 when motion is reduced. */
+function useScene(ref, offset) {
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset });
+  const smooth = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.4 });
+  return { p: smooth, reduce };
+}
+
+/** A part of the hero that floats in, then drifts at its own pace as the page scrolls. */
+function Drift({ p, reduce, y, rotate = 0, lean = 0, delay, from = 40, className, children }) {
+  const ty = useTransform(p, [0, 1], [0, reduce ? 0 : y]);
+  const tr = useTransform(p, [0, 1], [0, reduce ? 0 : rotate]);
+  const rx = useTransform(p, [0, 1], [0, reduce ? 0 : lean]);
+  const ry = useTransform(p, [0, 1], [0, reduce ? 0 : -lean * 0.7]);
+  return (
+    <motion.div style={{ y: ty, rotate: tr, rotateX: rx, rotateY: ry, transformPerspective: 1100 }} className={className}>
+      <motion.div initial={reduce ? false : { opacity: 0, y: from, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 1.1, delay, ease: EASE_CURVE }}>
+        {children}
+      </motion.div>
+    </motion.div>
+  );
+}
+
 /** A product preview built from the app's own components (illustrative values). */
-function HeroVisual() {
+function HeroVisual({ scene }) {
+  const glow = useTransform(scene.p, [0, 1], [1, 0.4]);
   return (
     <div className="relative mx-auto w-full max-w-[420px] lg:max-w-none">
-      <div aria-hidden className="absolute -inset-6 sm:-inset-10 rounded-[40px] bg-[radial-gradient(60%_60%_at_50%_40%,rgb(0_245_184/0.25),transparent_70%)]" />
+      <motion.div aria-hidden style={{ opacity: glow }} className="absolute -inset-6 sm:-inset-10 rounded-[40px] bg-[radial-gradient(60%_60%_at_50%_40%,rgb(0_245_184/0.25),transparent_70%)]" />
       <div className="relative">
-        <CardPreview last4="4321" network="VISA" name="Asha Rao" issuer="HDFC Bank" brand="#0F3D7A" className="mx-auto lg:ml-auto lg:mr-0 rotate-[-4deg]" />
-        <div className="absolute -bottom-14 left-0 sm:-left-4 w-[78%] max-w-[300px] rounded-[var(--radius-card)] bg-surface border border-line shadow-[var(--shadow-pop)] p-4">
+        <Drift {...scene} y={-70} rotate={8} lean={46} delay={0.25} from={90}>
+          <CardPreview last4="4321" network="VISA" name="Asha Rao" issuer="HDFC Bank" brand="#0F3D7A" className="mx-auto lg:ml-auto lg:mr-0 rotate-[-4deg]" />
+        </Drift>
+        <Drift {...scene} y={46} delay={0.55} from={60} className="absolute -bottom-14 left-0 sm:-left-4 w-[78%] max-w-[300px]">
+        <div data-tilt className="rounded-[var(--radius-card)] bg-surface border border-line shadow-[var(--shadow-pop)] p-4">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-muted">Electricity bill</p>
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-warning-soft text-warning-fg">Due in 4 days</span>
@@ -121,7 +151,9 @@ function HeroVisual() {
           </div>
           <div className="mt-3 h-9 rounded-xl bg-mint-600 text-on-primary text-sm font-semibold flex items-center justify-center">View bill</div>
         </div>
-        <div className="absolute -top-6 right-2 sm:-right-2 rounded-2xl bg-surface border border-line shadow-[var(--shadow-card)] px-3.5 py-2.5 flex items-center gap-2.5">
+        </Drift>
+        <Drift {...scene} y={-150} delay={0.8} from={-30} className="absolute -top-6 right-2 sm:-right-2">
+        <div className="rounded-2xl bg-surface border border-line shadow-[var(--shadow-card)] px-3.5 py-2.5 flex items-center gap-2.5">
           <span className="w-8 h-8 rounded-full bg-accent-soft flex items-center justify-center">
             <Check className="w-4 h-4 text-accent" aria-hidden />
           </span>
@@ -130,6 +162,7 @@ function HeroVisual() {
             <span className="block text-xs text-muted">We'll email you before it's due</span>
           </span>
         </div>
+        </Drift>
       </div>
       <p className="sr-only">Illustration: a linked credit card and a reminder for an upcoming bill.</p>
     </div>
@@ -145,8 +178,85 @@ function Faq({ q, a }) {
         {q}
         <ChevronDown className={`w-5 h-5 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
-      {open && <p className="pb-5 -mt-1 text-[15px] leading-relaxed text-muted">{a}</p>}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div data-motion="off" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.34, ease: EASE_CURVE }} className="overflow-hidden">
+            <p className="pb-5 -mt-1 text-[15px] leading-relaxed text-muted">{a}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
+  );
+}
+
+/** The hero: the headline rises word by word, and the scene falls back as you scroll on. */
+function Hero() {
+  const ref = useRef(null);
+  const scene = useScene(ref, ["start start", "end start"]);
+  const { p, reduce } = scene;
+  const y = useTransform(p, [0, 1], [0, reduce ? 0 : 90]);
+  const opacity = useTransform(p, [0, 0.85], [1, reduce ? 1 : 0.15]);
+  const fade = (delay) => ({ initial: reduce ? false : { opacity: 0, y: 24 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.8, delay, ease: EASE_CURVE } });
+  return (
+    <section ref={ref} data-motion="off" className="relative overflow-hidden brand-glow">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-28 sm:pb-32 grid lg:grid-cols-[1.05fr_1fr] gap-16 lg:gap-10 items-center">
+        <motion.div style={{ y, opacity }}>
+          <motion.span {...fade(0.05)} className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted">
+            <ShieldCheck className="w-3.5 h-3.5 text-accent" aria-hidden /> Security built in
+          </motion.span>
+          <h1 className="mt-5 text-[40px] leading-[1.06] sm:text-[56px] font-extrabold tracking-tight text-fg">
+            <RisingWords delay={0.12} parts={["Your", { text: "credit cards", className: "text-accent" }, "and bills, in one place."]} />
+          </h1>
+          <motion.p {...fade(0.55)} className="mt-5 text-base sm:text-lg leading-relaxed text-muted max-w-xl">
+            Kredo brings your credit cards and bills together. Link a card, save your billers and get
+            reminded before anything is due — all behind your MPIN or fingerprint.
+          </motion.p>
+          <motion.div {...fade(0.68)} className="mt-8 flex flex-col xs:flex-row gap-3">
+            <CtaLink to="/welcome?mode=register">Create your free account <ArrowRight className="w-4 h-4" aria-hidden /></CtaLink>
+            <CtaLink to="/welcome?mode=signin" variant="secondary">I already have an account</CtaLink>
+          </motion.div>
+          <motion.ul {...fade(0.8)} className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+            {["No card number or CVV stored", "32 banks supported", "MPIN + biometric lock"].map((t) => (
+              <li key={t} className="flex items-center gap-2"><Check className="w-4 h-4 text-accent" aria-hidden />{t}</li>
+            ))}
+          </motion.ul>
+        </motion.div>
+        <HeroVisual scene={scene} />
+      </div>
+    </section>
+  );
+}
+
+/** The line above the four steps fills as you read down them. */
+function StepsLine() {
+  const ref = useRef(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "start 0.35"] });
+  return (
+    <div ref={ref} aria-hidden data-motion="off" className="hidden lg:block mt-14 -mb-9 h-0.5 rounded-full bg-line overflow-hidden">
+      <motion.div style={{ scaleX: scrollYProgress }} className="h-full origin-left bg-gradient-to-r from-mint-700 to-mint-500" />
+    </div>
+  );
+}
+
+/** A dark section that opens from a rounded panel to the full width of the screen. */
+function OpeningSection({ children, ...props }) {
+  const ref = useRef(null);
+  const { p, reduce } = useScene(ref, ["start end", "start 0.25"]);
+  const clipPath = useTransform(p, [0, 1], ["inset(3% 5% 0% 5% round 56px)", "inset(0% 0% 0% 0% round 0px)"]);
+  return <motion.section ref={ref} {...props} style={reduce ? undefined : { clipPath }}>{children}</motion.section>;
+}
+
+/** The last call to action grows into place. */
+function ClosingPanel({ children }) {
+  const ref = useRef(null);
+  const { p, reduce } = useScene(ref, ["start end", "center 0.6"]);
+  const scale = useTransform(p, [0, 1], [0.88, 1]);
+  const glow = useTransform(p, [0, 1], [0, 1]);
+  return (
+    <motion.div ref={ref} data-motion="off" style={reduce ? undefined : { scale }} className="relative overflow-hidden max-w-6xl mx-auto rounded-[28px] bg-ink-950 px-6 sm:px-12 py-14 sm:py-16 text-center">
+      <motion.div aria-hidden style={reduce ? undefined : { opacity: glow }} className="absolute inset-0 bg-[radial-gradient(50%_70%_at_50%_0%,rgb(0_245_184/0.25),transparent_70%)]" />
+      {children}
+    </motion.div>
   );
 }
 
@@ -203,6 +313,12 @@ function SignInMenu() {
 export function LandingPage() {
   const [menu, setMenu] = useState(false);
   const year = new Date().getFullYear();
+  // The menu's links glide to their section.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("smooth-scroll");
+    return () => root.classList.remove("smooth-scroll");
+  }, []);
 
   return (
     <div className="min-h-dvh bg-page text-fg">
@@ -212,7 +328,7 @@ export function LandingPage() {
           <Link to="/" aria-label="Kredo home"><Logo size="sm" /></Link>
           <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
             {NAV.map(([label, href]) => (
-              <a key={href} href={href} className="px-3 py-2 rounded-lg text-sm font-medium text-muted hover:text-fg hover:bg-surface-2 transition-colors">{label}</a>
+              <a key={href} href={href} className="nav-line px-3 py-2 rounded-lg text-sm font-medium text-muted hover:text-fg transition-colors">{label}</a>
             ))}
           </nav>
           <div className="flex items-center gap-1 sm:gap-2">
@@ -225,8 +341,11 @@ export function LandingPage() {
             </button>
           </div>
         </div>
+        <span aria-hidden className="scroll-hairline" />
+        <AnimatePresence>
         {menu && (
-          <nav aria-label="Mobile" className="md:hidden border-t border-line bg-page px-4 py-3 space-y-1">
+          <motion.nav initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: EASE_CURVE }}
+            aria-label="Mobile" className="overflow-hidden md:hidden border-t border-line bg-page px-4 py-3 space-y-1">
             {NAV.map(([label, href]) => (
               <a key={href} href={href} onClick={() => setMenu(false)} className="block px-3 py-2.5 rounded-lg text-[15px] font-medium text-fg hover:bg-surface-2">{label}</a>
             ))}
@@ -235,38 +354,14 @@ export function LandingPage() {
             <div className="pt-2">
               <CtaLink to="/welcome?mode=register" className="w-full">Get started</CtaLink>
             </div>
-          </nav>
+          </motion.nav>
         )}
+        </AnimatePresence>
       </header>
 
-      <main>
+      <main data-motion-root>
         {/* ── Hero ───────────────────────────────────────────────────────── */}
-        <section className="relative overflow-hidden brand-glow">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-28 sm:pb-32 grid lg:grid-cols-[1.05fr_1fr] gap-16 lg:gap-10 items-center">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted">
-                <ShieldCheck className="w-3.5 h-3.5 text-accent" aria-hidden /> Security built in
-              </span>
-              <h1 className="mt-5 text-[40px] leading-[1.06] sm:text-[56px] font-extrabold tracking-tight text-fg">
-                Your <span className="text-accent">credit cards</span> and bills, in one place.
-              </h1>
-              <p className="mt-5 text-base sm:text-lg leading-relaxed text-muted max-w-xl">
-                Kredo brings your credit cards and bills together. Link a card, save your billers and get
-                reminded before anything is due — all behind your MPIN or fingerprint.
-              </p>
-              <div className="mt-8 flex flex-col xs:flex-row gap-3">
-                <CtaLink to="/welcome?mode=register">Create your free account <ArrowRight className="w-4 h-4" aria-hidden /></CtaLink>
-                <CtaLink to="/welcome?mode=signin" variant="secondary">I already have an account</CtaLink>
-              </div>
-              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
-                {["No card number or CVV stored", "32 banks supported", "MPIN + biometric lock"].map((t) => (
-                  <li key={t} className="flex items-center gap-2"><Check className="w-4 h-4 text-accent" aria-hidden />{t}</li>
-                ))}
-              </ul>
-            </div>
-            <HeroVisual />
-          </div>
-        </section>
+        <Hero />
 
         {/* ── Banks ──────────────────────────────────────────────────────── */}
         <section aria-labelledby="banks-title" className="border-y border-line bg-surface">
@@ -275,7 +370,7 @@ export function LandingPage() {
             <ul className="mt-6 flex flex-wrap justify-center gap-3 sm:gap-4">
               {BANKS.map(([file, name]) => (
                 <li key={file} title={name}
-                  className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border border-line flex items-center justify-center shadow-[var(--shadow-card)]">
+                  className="lift w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border border-line flex items-center justify-center shadow-[var(--shadow-card)]">
                   <img src={`/banks/${file}.png`} alt={name} loading="lazy" className="w-[70%] h-[70%] object-contain" />
                 </li>
               ))}
@@ -289,7 +384,7 @@ export function LandingPage() {
             text="Designed around how you actually pay: link once, know what's due, never miss a date." />
           <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {FEATURES.map((f) => (
-              <article key={f.title} className="rounded-[var(--radius-card)] bg-surface border border-line p-6 shadow-[var(--shadow-card)] hover:border-line-strong transition-colors">
+              <article key={f.title} data-tilt className="rounded-[var(--radius-card)] bg-surface border border-line p-6 shadow-[var(--shadow-card)] hover:border-line-strong transition-colors">
                 <span className="w-11 h-11 rounded-xl bg-accent-soft flex items-center justify-center">
                   <f.icon className="w-5 h-5 text-accent" aria-hidden />
                 </span>
@@ -305,9 +400,10 @@ export function LandingPage() {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28">
             <SectionHeading eyebrow="How it works" title="Up and running in four steps"
               text="The whole setup takes a few minutes." />
+            <StepsLine />
             <ol className="mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {STEPS.map((s, i) => (
-                <li key={s.title} className="relative rounded-[var(--radius-card)] border border-line bg-page p-6">
+                <li key={s.title} data-spot className="relative rounded-[var(--radius-card)] border border-line bg-page p-6">
                   <span className="font-mono text-xs font-semibold text-accent">{String(i + 1).padStart(2, "0")}</span>
                   <span className="mt-4 w-11 h-11 rounded-xl bg-ink-950 flex items-center justify-center">
                     <s.icon className="w-5 h-5 text-mint-400" aria-hidden />
@@ -321,7 +417,7 @@ export function LandingPage() {
         </section>
 
         {/* ── Security ───────────────────────────────────────────────────── */}
-        <section id="security" className="scroll-mt-20 relative overflow-hidden bg-ink-950 text-white">
+        <OpeningSection id="security" className="scroll-mt-20 relative overflow-hidden bg-ink-950 text-white">
           <div aria-hidden className="absolute inset-0 bg-[radial-gradient(55%_50%_at_0%_0%,rgb(0_245_184/0.18),transparent_70%),radial-gradient(45%_45%_at_100%_100%,rgb(0_145_112/0.22),transparent_70%)]" />
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28 grid lg:grid-cols-[0.9fr_1.1fr] gap-12 items-start">
             <div>
@@ -338,7 +434,7 @@ export function LandingPage() {
             </div>
             <ul className="grid sm:grid-cols-2 gap-4">
               {SECURITY.map((t) => (
-                <li key={t} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 flex gap-3">
+                <li key={t} data-spot className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 flex gap-3">
                   <span className="mt-0.5 w-6 h-6 rounded-full bg-mint-600/20 flex items-center justify-center shrink-0">
                     <Check className="w-3.5 h-3.5 text-mint-400" aria-hidden />
                   </span>
@@ -347,7 +443,7 @@ export function LandingPage() {
               ))}
             </ul>
           </div>
-        </section>
+        </OpeningSection>
 
         {/* ── FAQ ────────────────────────────────────────────────────────── */}
         <section id="faq" className="scroll-mt-20 max-w-3xl mx-auto px-4 sm:px-6 py-20 sm:py-28">
@@ -359,8 +455,7 @@ export function LandingPage() {
 
         {/* ── Final CTA ──────────────────────────────────────────────────── */}
         <section className="px-4 sm:px-6 pb-20 sm:pb-28">
-          <div className="relative overflow-hidden max-w-6xl mx-auto rounded-[28px] bg-ink-950 px-6 sm:px-12 py-14 sm:py-16 text-center">
-            <div aria-hidden className="absolute inset-0 bg-[radial-gradient(50%_70%_at_50%_0%,rgb(0_245_184/0.25),transparent_70%)]" />
+          <ClosingPanel>
             <div className="relative">
               <h2 className="text-[28px] sm:text-4xl font-extrabold tracking-tight text-white">Never miss a due date again.</h2>
               <p className="mt-4 text-neutral-400 max-w-xl mx-auto">Create your account, verify your email and link your first card in minutes.</p>
@@ -369,7 +464,7 @@ export function LandingPage() {
                 <CtaLink to="/welcome?mode=signin" variant="dark">Sign in</CtaLink>
               </div>
             </div>
-          </div>
+          </ClosingPanel>
         </section>
       </main>
 

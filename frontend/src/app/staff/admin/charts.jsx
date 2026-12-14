@@ -92,8 +92,8 @@ export function AreaChart({ data, valueKey, format = "inr", valueLabel, height =
           {xTicks(data.length, iw).map((i) => (
             <text key={i} x={x(i)} y={height - 8} textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"} fontSize="11" fill="var(--le-subtle)">{short(data[i].date)}</text>
           ))}
-          <path d={area} fill={`url(#ag-${valueKey})`} />
-          <path d={line} fill="none" stroke={SERIES} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          <path key={`a${data.length}${data[0]?.date}`} className="fade-area" d={area} fill={`url(#ag-${valueKey})`} />
+          <path key={`l${data.length}${data[0]?.date}`} className="draw-line" pathLength="1" d={line} fill="none" stroke={SERIES} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
           {hover !== null && (
             <g>
               <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={PAD.t + ih} stroke="var(--le-line-strong)" />
@@ -147,8 +147,8 @@ export function StackedBars({ data, keys, height = 230 }) {
                 rx={Math.min(3, bw / 2)} fill={color} opacity={hover === null || hover === i ? 1 : 0.45} />;
             });
             return (
-              <g key={d.date}>
-                {segs}
+              <g key={`${data.length}${d.date}`}>
+                <g className="grow-y" style={{ transformOrigin: `0 ${PAD.t + ih}px`, animationDelay: `${Math.min(i * 14, 500)}ms` }}>{segs}</g>
                 <rect x={PAD.l + slot * i} y={PAD.t} width={slot} height={ih} fill="transparent" onPointerEnter={() => setHover(i)} />
               </g>
             );
@@ -222,7 +222,7 @@ export function BarList({ items, empty = "No data for this period." }) {
             <span className="text-fg font-semibold tabular shrink-0">{it.display}{it.sub && <span className="text-muted font-normal"> · {it.sub}</span>}</span>
           </div>
           <div className="mt-1.5 h-2 rounded-full bg-surface-2 overflow-hidden" aria-hidden>
-            <div className="h-full rounded-full bg-gradient-to-r from-mint-700 to-mint-500 transition-[width] duration-700" style={{ width: `${max ? Math.max((Number(it.value) / max) * 100, 2) : 0}%` }} />
+            <div className="grow-x h-full rounded-full bg-gradient-to-r from-mint-700 to-mint-500 transition-[width] duration-700" style={{ width: `${max ? Math.max((Number(it.value) / max) * 100, 2) : 0}%` }} />
           </div>
         </li>
       ))}
@@ -236,10 +236,10 @@ export function StatusBar({ mix }) {
   const total = order.reduce((s, [k]) => s + (mix[k] || 0), 0);
   return (
     <div>
-      <div className="flex h-3 rounded-full overflow-hidden gap-[2px] bg-surface-2" role="img"
+      <div className="rounded-full overflow-hidden bg-surface-2"><div className="grow-x flex h-3 rounded-full overflow-hidden gap-[2px]" role="img"
         aria-label={order.map(([k, l]) => `${l} ${mix[k] || 0}`).join(", ")}>
-        {total > 0 && order.map(([k]) => (mix[k] ? <span key={k} style={{ width: `${(mix[k] / total) * 100}%`, background: STATUS_COLOR[k] }} /> : null))}
-      </div>
+        {total > 0 && order.map(([k]) => (mix[k] ? <span key={k} style={{ width: `${(mix[k] / total) * 100}%`, background: STATUS_COLOR[k] }} className="transition-[width] duration-700" /> : null))}
+      </div></div>
       <ul className="mt-4 grid grid-cols-2 gap-3">
         {order.map(([k, l]) => (
           <li key={k} className="rounded-xl border border-line bg-surface-2/50 px-3 py-2.5">

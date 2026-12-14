@@ -25,7 +25,7 @@ function Bars({ rows }) {
               <span className="text-fg font-semibold tabular group-hover:text-accent">{r.value}</span>
             </div>
             <div className="mt-1.5 h-2 rounded-full bg-surface-2 overflow-hidden" aria-hidden>
-              <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${r.value ? Math.max((r.value / max) * 100, 3) : 0}%`, background: r.color }} />
+              <div className="grow-x h-full rounded-full transition-[width] duration-700" style={{ width: `${r.value ? Math.max((r.value / max) * 100, 3) : 0}%`, background: r.color }} />
             </div>
           </Link>
         </li>
@@ -68,7 +68,7 @@ function Workload({ agents, meId }) {
                 <td className="px-3 py-3 w-[180px]">
                   <span className="text-xs text-muted tabular">{a.active} / {a.capacity}</span>
                   <div className="mt-1 h-1.5 rounded-full bg-surface-2 overflow-hidden" role="img" aria-label={`${a.active} of ${a.capacity} tickets`}>
-                    <div className={`h-full rounded-full ${pct >= 90 ? "bg-danger" : pct >= 70 ? "bg-warning" : "bg-mint-500"}`} style={{ width: `${pct}%` }} />
+                    <div className={`grow-x h-full rounded-full transition-[width] duration-700 ${pct >= 90 ? "bg-danger" : pct >= 70 ? "bg-warning" : "bg-mint-500"}`} style={{ width: `${pct}%` }} />
                   </div>
                 </td>
                 <td className={`px-3 py-3 text-right tabular ${a.awaiting_accept ? "text-warning-fg font-semibold" : "text-muted"}`}>{a.awaiting_accept}</td>

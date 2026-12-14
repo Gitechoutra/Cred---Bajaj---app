@@ -38,7 +38,9 @@ export function ProgressSteps({ steps = {}, viewing, complete }) {
                 <span className="sr-only">{s.label}: {label}</span>
               </span>
               {i < JOURNEY.length - 1 && (
-                <span aria-hidden className={`h-0.5 flex-1 rounded-full min-w-3 ${done ? "bg-mint-600" : "bg-line"}`} />
+                <span aria-hidden className="h-0.5 flex-1 rounded-full min-w-3 bg-line overflow-hidden">
+                  <span className={`block h-full bg-mint-600 origin-left transition-[scale] duration-700 ${done ? "scale-x-100" : "scale-x-0"}`} />
+                </span>
               )}
             </li>
           );

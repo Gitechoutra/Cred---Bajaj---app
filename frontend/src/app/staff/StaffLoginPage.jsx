@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router";
 import { ArrowLeft, Eye, EyeOff, Headset, ShieldCheck } from "lucide-react";
-import { Logo, LogoMark } from "../components/Logo";
+import { Logo, LogoLoader } from "../components/Logo";
 import { Banner, Button, Field, inputCls } from "../components/ui";
 import { validateEmail } from "../utils/validation";
 import { useStaff } from "./StaffAuth";
@@ -18,7 +18,7 @@ export function StaffLoginPage() {
 
   if (status === "ready") return <Navigate to={meta.home} replace />;
   if (status === "loading") {
-    return <div className="min-h-dvh flex items-center justify-center bg-ink-950"><LogoMark className="w-12 h-12 animate-pulse" /></div>;
+    return <div className="min-h-dvh flex items-center justify-center bg-ink-950"><LogoLoader /></div>;
   }
 
   const Icon = portal === "admin" ? ShieldCheck : Headset;
@@ -50,7 +50,7 @@ export function StaffLoginPage() {
           <ArrowLeft className="w-4 h-4" aria-hidden /> Back to site
         </Link>
       </header>
-      <main className="relative flex-1 flex items-center justify-center px-4 py-10">
+      <main data-motion-root className="relative flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-[420px] rounded-[var(--radius-card)] bg-surface border border-line shadow-[var(--shadow-pop)] p-6 sm:p-8">
           <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft text-accent text-xs font-bold uppercase tracking-[0.14em] px-3 py-1.5">
             <Icon className="w-3.5 h-3.5" aria-hidden /> {meta.title}

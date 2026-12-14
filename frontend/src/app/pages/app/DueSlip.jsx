@@ -25,7 +25,7 @@ function Pocket({ children }) {
     </div>
   );
 }
-const GO = "relative flex items-center justify-between gap-3 w-full min-h-[54px] px-4 sm:px-5 rounded-2xl bg-[#00D9A3] text-[#04120c] font-extrabold text-[16px] shadow-[inset_0_-3px_0_#00a67d] active:translate-y-0.5 active:shadow-none transition-transform focus-visible:outline-white";
+const GO = "btn-shine relative flex items-center justify-between gap-3 w-full min-h-[54px] px-4 sm:px-5 rounded-2xl bg-[#00D9A3] text-[#04120c] font-extrabold text-[16px] shadow-[inset_0_-3px_0_#00a67d] active:translate-y-0.5 active:shadow-none transition-transform focus-visible:outline-white";
 
 /** Home: what you owe, on a paper slip in a dark wallet (`d` is GET /dashboard). One button pays the soonest. */
 export function DueSlip({ d, cards, failed }) {
@@ -37,7 +37,7 @@ export function DueSlip({ d, cards, failed }) {
   const more = d.dues_total - Math.min(SHOWN, dues.length);
   const partial = d.dues_total > dues.length;
   return (
-    <section aria-label="What you owe" className="mb-10 px-3 max-w-xl">
+    <section data-atom aria-label="What you owe" className="mb-10 px-3 max-w-xl">
       <motion.div initial={{ y: 56 }} animate={{ y: 0 }} transition={{ duration: 0.7, ease: [0.2, 0.9, 0.2, 1] }}
         className="rounded-t-[16px] bg-[#f0ede2] text-[#15201a] px-4 sm:px-5 pt-5 pb-8">
         {dues.length === 0 ? (
@@ -71,11 +71,11 @@ export function DueSlip({ d, cards, failed }) {
       </motion.div>
       <Pocket>
         {next ? (
-          <Link to={target(next, cards)} className={GO}>
+          <Link to={target(next, cards)} data-magnetic className={GO}>
             <span className="min-w-0 truncate">{next.type === "TRACKED_LOAN" ? "Open" : "Pay"} {shortTitle(next)}</span>
             <span className="flex items-center gap-2 shrink-0 tabular">{next.amount != null && inr(next.amount)}<ArrowRight className="w-5 h-5" aria-hidden /></span>
           </Link>
-        ) : <Link to="/dashboard/bill-pay" className={GO}>Add or pay a bill<Plus className="w-5 h-5" aria-hidden /></Link>}
+        ) : <Link to="/dashboard/bill-pay" data-magnetic className={GO}>Add or pay a bill<Plus className="w-5 h-5" aria-hidden /></Link>}
       </Pocket>
     </section>
   );

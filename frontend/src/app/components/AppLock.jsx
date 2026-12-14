@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Lock } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { isBiometricAvailable } from "../utils/webauthn";
 import { Logo } from "./Logo";
 import { PinPad } from "./PinPad";
 import { Button } from "./ui";
+import { leave } from "../motion/reveal";
 
 /** Full-screen lock: MPIN keypad, plus fingerprint / Face ID when enrolled and the
  *  device supports it. Shown on app open and after idle; routes stay mounted underneath. */
@@ -16,6 +17,12 @@ export function AppLock() {
   const [shake, setShake] = useState(0);
   const [bioOk, setBioOk] = useState(false);
   const tried = useRef(false);
+  const screen = useRef(null);
+  // Unlocking opens onto the page behind.
+  useLayoutEffect(() => {
+    const node = screen.current;
+    return () => leave(node, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: 1.04 }]);
+  }, []);
 
   useEffect(() => {
     if (!lockInfo?.biometric_enabled) return;
@@ -50,8 +57,8 @@ export function AppLock() {
   const first = (lockInfo?.full_name || "").split(" ")[0];
 
   return (
-    <div className="fixed inset-0 z-[80] bg-page overflow-y-auto">
-      <div className="min-h-full flex flex-col items-center justify-center px-4 py-10 brand-glow">
+    <div ref={screen} className="fixed inset-0 z-[80] bg-page overflow-y-auto">
+      <div data-motion-root className="min-h-full flex flex-col items-center justify-center px-4 py-10 brand-glow">
         <Logo className="mb-8" />
         <div className="w-14 h-14 rounded-2xl bg-accent-soft flex items-center justify-center mb-4">
           <Lock className="w-6 h-6 text-accent" aria-hidden />

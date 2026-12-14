@@ -5,7 +5,7 @@ import { MotionConfig } from "motion/react";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AppLock } from "./components/AppLock";
 import { AppErrorBoundary } from "./components/ErrorBoundary";
-import { LogoMark } from "./components/Logo";
+import { LogoLoader } from "./components/Logo";
 import { ToastProvider } from "./components/ui";
 
 const isStaffPath = () => /^\/(admin|support)(\/|$)/.test(window.location.pathname);
@@ -17,7 +17,7 @@ function Shell() {
   if (status === "loading") {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-page" role="status" aria-label="Loading">
-        <LogoMark className="w-12 h-12 animate-pulse" />
+        <LogoLoader />
       </div>
     );
   }

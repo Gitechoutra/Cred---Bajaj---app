@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { motion } from "motion/react";
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Minus, Search, X } from "lucide-react";
 import { Banner, Button, Skeleton } from "../../components/ui";
+import { Num } from "../../motion/Num";
 import { useStaff } from "../StaffAuth";
 
 /* ── data ───────────────────────────────────────────────────────────────── */
@@ -101,19 +102,18 @@ export function Delta({ value, points, invert = false }) {
 export function Kpi({ label, value, delta, points, hint, icon: Icon, tone = "mint", loading }) {
   const ring = { mint: "from-mint-500/20 text-mint-300", gold: "from-gold-300/20 text-gold-150", red: "from-danger/20 text-danger-fg", blue: "from-navy-700/40 text-neutral-200" }[tone];
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className="relative rounded-[22px] border border-line bg-surface p-5 shadow-[var(--shadow-card)] overflow-hidden">
+    <div data-spot className="lift relative h-full rounded-[22px] border border-line bg-surface p-5 shadow-[var(--shadow-card)] overflow-hidden">
       <div aria-hidden className="absolute -top-16 -right-16 w-40 h-40 rounded-full bg-mint-500/[0.04] blur-2xl" />
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
         {Icon && <span className={`w-9 h-9 rounded-xl bg-gradient-to-br ${ring} to-transparent border border-line flex items-center justify-center`}><Icon className="w-4 h-4" aria-hidden /></span>}
       </div>
-      {loading ? <Skeleton className="h-8 w-32 mt-3" /> : <p className="mt-2 text-[26px] leading-tight font-extrabold tabular text-fg">{value}</p>}
+      {loading ? <Skeleton className="h-8 w-32 mt-3" /> : <p className="mt-2 text-[26px] leading-tight font-extrabold tabular text-fg"><Num>{value}</Num></p>}
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-h-5">
         {delta !== undefined && !loading && <Delta value={delta} points={points} />}
         {hint && <span className="text-xs text-muted">{hint}</span>}
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -234,7 +234,7 @@ export const REFUND_LABEL = { REQUESTED: "Refund on its way", PARTIAL: "Partly r
 export function Pill({ status, map = TXN_STATUS, children }) {
   const s = map[status] || { label: status, dot: "bg-neutral-400", cls: "text-muted bg-surface-2 border-line-strong" };
   return (
-    <span className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border text-[11.5px] font-semibold whitespace-nowrap ${s.cls}`}>
+    <span key={status} className={`pill-in inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border text-[11.5px] font-semibold whitespace-nowrap ${s.cls}`}>
       <span aria-hidden className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />{children || s.label}
     </span>
   );

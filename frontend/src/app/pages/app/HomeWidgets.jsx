@@ -40,7 +40,7 @@ export function TransferTile() {
   useEffect(() => { api("/card-transfers/config").then((r) => setCfg(r.ok ? r.data : { available: false })); }, [api]);
   return (
     <motion.div variants={item} whileHover={{ y: -3 }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="h-full">
-      <Link to="/dashboard/self-transfer" className={`${tileBase} bg-surface border border-line shadow-[var(--shadow-card)] hover:border-mint-600/50 transition-colors`}>
+      <Link to="/dashboard/self-transfer" data-tilt className={`${tileBase} bg-surface border border-line shadow-[var(--shadow-card)] hover:border-mint-600/50 transition-colors`}>
         <div className="relative flex items-start justify-between">
           <span className="w-11 h-11 rounded-xl bg-accent-soft flex items-center justify-center">
             <Landmark className="w-5 h-5 text-accent" aria-hidden />
@@ -74,7 +74,7 @@ export function CardsTile({ cards }) {
   return (
     <motion.div variants={item} whileHover="hover" initial="rest" animate="rest" className="@container h-full">
       <motion.div variants={{ rest: { y: 0 }, hover: { y: -3 } }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="h-full">
-        <Link to="/dashboard/cards" className={`${tileBase} bg-surface border border-line shadow-[var(--shadow-card)] hover:border-mint-600/50 transition-colors`}>
+        <Link to="/dashboard/cards" data-tilt className={`${tileBase} bg-surface border border-line shadow-[var(--shadow-card)] hover:border-mint-600/50 transition-colors`}>
           <div className="relative flex items-start justify-between">
             <span className="w-11 h-11 rounded-xl bg-accent-soft flex items-center justify-center">
               <CreditCard className="w-5 h-5 text-accent" aria-hidden />

@@ -23,6 +23,9 @@ export function ThemeProvider({ children }) {
   }, [theme]);
 
   const setTheme = useCallback((t) => {
+    const root = document.documentElement;
+    root.classList.add("theme-fade");
+    setTimeout(() => root.classList.remove("theme-fade"), 450);
     setThemeState(t);
     try {
       localStorage.setItem("le_theme", t);

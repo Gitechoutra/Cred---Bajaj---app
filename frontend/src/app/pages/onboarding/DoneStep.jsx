@@ -1,7 +1,7 @@
-import { motion } from "motion/react";
-import { ArrowRight, Check, CreditCard, Fingerprint, UserRound } from "lucide-react";
+import { ArrowRight, CreditCard, Fingerprint, UserRound } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { Button, Card } from "../../components/ui";
+import { StatusMark } from "../../motion/StatusMark";
 
 /** Onboarding complete — reflects the server's view of each step. */
 export function DoneStep({ onboarding, go }) {
@@ -14,10 +14,7 @@ export function DoneStep({ onboarding, go }) {
   ];
   return (
     <div className="max-w-xl mx-auto text-center">
-      <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }}
-        className="w-20 h-20 rounded-full bg-mint-600 mx-auto flex items-center justify-center shadow-[0_16px_40px_-12px_rgb(0_197_148/0.7)]">
-        <Check className="w-10 h-10 text-on-primary" strokeWidth={3} aria-hidden />
-      </motion.div>
+      <span data-motion="off" className="flex justify-center pt-4"><StatusMark state="success" size={88} /></span>
       <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-fg mt-6">You're all set!</h1>
       <p className="text-muted mt-2 text-[15px]">Welcome to your finance dashboard, {(user.full_name || "").split(" ")[0]}.</p>
       <Card className="p-5 sm:p-6 mt-8 text-left">

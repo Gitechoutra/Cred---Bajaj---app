@@ -3,7 +3,7 @@ import { StaffAuthProvider } from "./staff/StaffAuth";
 import { useAuth } from "./context/AuthContext";
 import { RouteError } from "./components/ErrorBoundary";
 import { LandingPage } from "./pages/LandingPage";
-import { LogoMark } from "./components/Logo";
+import { LogoLoader } from "./components/Logo";
 
 /** Code-splitting: each area is downloaded only when it is first opened, so visitors to the
  *  landing page do not download the dashboard or the staff portals. */
@@ -14,7 +14,7 @@ const app = (name, file) => page(() => import(`./pages/app/${file}.jsx`), name);
 function PageLoader() {
   return (
     <div className="min-h-dvh flex items-center justify-center bg-page" role="status" aria-label="Loading">
-      <LogoMark className="w-12 h-12 animate-pulse" />
+      <LogoLoader />
     </div>
   );
 }

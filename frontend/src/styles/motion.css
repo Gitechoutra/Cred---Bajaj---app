@@ -1,0 +1,187 @@
+/* ───────────────────────────────────────────────────────────────────────────
+   Kredo motion system. See src/app/motion/ for the JavaScript half.
+   One curve (--ease-out-soft), three speeds: 180ms feedback · 340ms change · 720ms entrance.
+   Movement is transform, translate, scale, rotate, opacity and clip-path only.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+html { scrollbar-gutter: stable; }                       /* opening a dialog doesn't nudge the page */
+html.smooth-scroll { scroll-behavior: smooth; }
+
+/* ── Cursor ─────────────────────────────────────────────────────────────── */
+.kc-dot, .kc-ring { position: fixed; left: 0; top: 0; z-index: 2147483000; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+.kc-on .kc-dot, .kc-on .kc-ring { opacity: 1; }
+.kc-dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #00F5B8; box-shadow: 0 0 0 1px rgb(0 60 45 / 0.35), 0 0 10px rgb(0 245 184 / 0.7); }
+.kc-ring { width: 34px; height: 34px; border-radius: 34px;
+  transition: width 0.28s var(--ease-out-soft), height 0.28s var(--ease-out-soft), border-radius 0.28s var(--ease-out-soft), opacity 0.2s; }
+.kc-face { position: absolute; left: 0; top: 0; width: 100%; height: 100%; translate: -50% -50%; border-radius: inherit;
+  border: 1.5px solid rgb(0 197 148 / 0.6); background: rgb(0 217 163 / 0.05);
+  transition: scale 0.28s var(--ease-out-soft), border-color 0.28s, background-color 0.28s; }
+.kc-ring[data-state="link"] { width: 50px; height: 50px; border-radius: 50px; }
+.kc-ring[data-state="link"] .kc-face { background: rgb(0 217 163 / 0.14); border-color: rgb(0 197 148 / 0.35); }
+.kc-ring[data-state="button"] .kc-face { background: transparent; border-color: rgb(0 197 148 / 0.85); }
+.kc-ring[data-state="card"] { width: 88px; height: 88px; border-radius: 88px; }
+.kc-ring[data-state="card"] .kc-face { border-color: rgb(0 217 163 / 0.2); background: radial-gradient(closest-side, rgb(0 245 184 / 0.16), transparent); }
+.kc-ring[data-state="drag"] { width: 66px; height: 66px; border-radius: 66px; }
+.kc-ring[data-state="drag"] .kc-face { border-color: rgb(0 197 148 / 0.9); background: rgb(0 217 163 / 0.1); }
+.kc-ring[data-state="drag"] .kc-face::before, .kc-ring[data-state="drag"] .kc-face::after {
+  content: ""; position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -4px; border: solid #00C594; border-width: 2px 2px 0 0; }
+.kc-face::before { left: 10px; rotate: -135deg; }
+.kc-face::after { right: 10px; rotate: 45deg; }
+.kc-ring[data-state="off"] { width: 22px; height: 22px; }
+.kc-ring[data-state="off"] .kc-face { border-color: rgb(155 165 160 / 0.5); background: transparent; }
+.kc-ring.kc-down .kc-face { scale: 0.84; }
+.kc-ring[data-state="button"].kc-down .kc-face { scale: 0.96; }
+.kc-on .kc-ring.kc-quiet { opacity: 0.4; }
+.kc-on .kc-dot.kc-off, .kc-on .kc-ring[data-state="native"], .kc-on .kc-ring[data-state="native"] + .kc-dot { opacity: 0; }
+.kc-hide, .kc-hide * { cursor: none !important; }
+.kc-hide :is(input:not([type="checkbox"]):not([type="radio"]), textarea) { cursor: text !important; }
+.kc-hide :is(select, select *, input[type="date"], input[type="range"], iframe) { cursor: default !important; }
+
+/* ── Cards: light, tilt, lift ───────────────────────────────────────────── */
+@layer components {
+  [data-spot], [data-tilt] { position: relative; }
+}
+:is([data-spot], [data-tilt])::before, :is([data-spot], [data-tilt])::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+:is([data-spot], [data-tilt])::after { background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgb(0 245 184 / 0.05), transparent 65%); }
+:is([data-spot], [data-tilt])::before { padding: 1px; background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgb(0 217 163 / 0.65), transparent 70%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+[data-lit]::before, [data-lit]::after { opacity: 1; }
+[data-tilt] { transition: transform 0.45s var(--ease-out-soft), box-shadow 0.45s var(--ease-out-soft), border-color 0.25s, background-color 0.25s; }
+/* Only while tilting: a resting transform would re-anchor fixed elements inside. */
+[data-tilting] { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.012); transition-duration: 0.16s, 0.45s, 0.25s, 0.25s; }
+[data-tilting]:not([data-tilt="strong"]) { box-shadow: 0 24px 44px -24px rgb(0 0 0 / 0.55); }
+[data-tilt="strong"]::after { mix-blend-mode: screen;
+  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.13), transparent 60%),
+    linear-gradient(115deg, transparent 32%, rgb(255 255 255 / 0.1) 44%, rgb(140 255 225 / 0.11) 50%, rgb(255 225 160 / 0.07) 56%, transparent 68%) calc(50% - var(--px, 0) * 45%) 0 / 240% 100%; }
+.tilt-near { transform: translate3d(calc(var(--px, 0) * 7px), calc(var(--py, 0) * 5px), 0); transition: transform 0.2s ease-out; }
+.tilt-far { transform: translate3d(calc(var(--px, 0) * -4px), calc(var(--py, 0) * -3px), 0); transition: transform 0.2s ease-out; }
+.lift { transition: translate 0.35s var(--ease-out-soft), box-shadow 0.35s var(--ease-out-soft), border-color 0.25s; }
+@media (hover: hover) { .lift:hover { translate: 0 -3px; box-shadow: 0 20px 40px -24px rgb(0 0 0 / 0.6); } }
+
+/* ── Buttons and links ──────────────────────────────────────────────────── */
+[data-magnetic] { transform: translate3d(var(--mag-x, 0), var(--mag-y, 0), 0);
+  transition: transform 0.4s var(--ease-out-soft), scale 0.18s var(--ease-out-soft), translate 0.15s, background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s; }
+@layer base {
+  button:not(:disabled):not([data-cursor="drag"]):active, [data-magnetic]:active { scale: 0.975; }
+  :focus-visible { animation: focus-in 0.22s var(--ease-out-soft); }
+}
+@keyframes focus-in { from { outline-offset: 7px; outline-color: transparent; } }
+.btn-shine { position: relative; overflow: hidden; }
+.btn-shine::before { content: ""; position: absolute; inset: 0; pointer-events: none; translate: -110% 0;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.42) 50%, transparent 70%); }
+@media (hover: hover) { .btn-shine:hover:not(:disabled)::before { translate: 110% 0; transition: translate 0.75s var(--ease-out-soft); } }
+.btn-shine[aria-busy="true"]::before { animation: btn-busy 1.3s ease-in-out infinite; }
+@keyframes btn-busy { from { translate: -110% 0; } to { translate: 110% 0; } }
+.btn-spin { animation: btn-spin 0.28s var(--ease-out-soft); }
+@keyframes btn-spin { from { width: 0; margin-right: -0.5rem; opacity: 0; } }
+
+.lucide { transition: transform 0.28s var(--ease-out-soft), rotate 0.4s var(--ease-out-soft); }
+@media (hover: hover) {
+  :is(a, button):hover > .lucide-arrow-right, :is(a, button):hover > span > .lucide-arrow-right { transform: translateX(4px); }
+  :is(a, button):hover > .lucide-chevron-right { transform: translateX(3px); }
+  :is(a, button):hover > .lucide-arrow-left, :is(a, button):hover > .lucide-chevron-left { transform: translateX(-3px); }
+  :is(a, button):hover :is(.lucide-arrow-up-right, .lucide-external-link) { transform: translate(2px, -2px); }
+  :is(a, button):hover > .lucide-settings { rotate: 60deg; }
+  :is(a, button):hover > .lucide-plus { rotate: 90deg; }
+  button:hover > .lucide-x { rotate: 90deg; }
+  :is(a, button):hover > .lucide-bell { animation: bell 0.7s var(--ease-out-soft); transform-origin: 50% 10%; }
+  button:hover > :is(.lucide-trash-2, .lucide-pencil) { rotate: -8deg; }
+}
+button[aria-busy="true"] > .lucide-refresh-cw { animation: turn 1s linear infinite; }
+@keyframes turn { to { rotate: 360deg; } }
+@keyframes bell { 20% { rotate: 14deg; } 45% { rotate: -11deg; } 70% { rotate: 6deg; } 100% { rotate: 0deg; } }
+button[aria-label$="password"] > svg { animation: icon-swap 0.26s var(--ease-out-soft); }
+@keyframes icon-swap { from { opacity: 0; scale: 0.5; rotate: -25deg; } }
+.badge-pop { animation: badge-pop 0.45s var(--ease-out-soft); }
+@keyframes badge-pop { from { scale: 0; } 60% { scale: 1.18; } }
+
+.nav-line { position: relative; }
+.nav-line::after { content: ""; position: absolute; left: 0.75rem; right: 0.75rem; bottom: 0.2rem; height: 2px; border-radius: 2px; background: var(--le-accent);
+  scale: 0 1; transform-origin: right; transition: scale 0.35s var(--ease-out-soft); }
+@media (hover: hover) { .nav-line:hover::after { scale: 1 1; transform-origin: left; } }
+nav [aria-current="page"] svg { animation: icon-pop 0.5s var(--ease-out-soft); }
+@keyframes icon-pop { 40% { scale: 1.2; translate: 0 -2px; } }
+
+/* ── Form controls ──────────────────────────────────────────────────────── */
+.field > label { transition: color 0.2s; }
+.field:focus-within > label { color: var(--le-accent); }
+@media (hover: hover) { :is(input, select, textarea):not(:focus):not(:disabled):not([aria-invalid]):hover { border-color: color-mix(in srgb, var(--le-accent) 45%, var(--le-line-strong)); } }
+:is(input, select, textarea)[aria-invalid="true"] { animation: refuse 0.35s; }
+@keyframes refuse { 25% { translate: -4px 0; } 50% { translate: 4px 0; } 75% { translate: -2px 0; } }
+/* A message opens its own space instead of pushing the form down in one jump. */
+.field-msg { display: grid; animation: field-msg 0.3s var(--ease-out-soft); }
+.field-msg > * { min-height: 0; overflow: hidden; }
+@keyframes field-msg { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; } }
+[role="switch"] > span { transition: transform 0.38s cubic-bezier(0.34, 1.4, 0.5, 1), translate 0.38s cubic-bezier(0.34, 1.4, 0.5, 1); }
+.otp-filled { animation: otp-fill 0.24s var(--ease-out-soft); }
+@keyframes otp-fill { 45% { scale: 1.1; } }
+.shake { animation: refuse 0.4s; }
+details[open] > *:not(summary) { animation: rise-sm 0.34s var(--ease-out-soft); }
+
+/* ── Loading ────────────────────────────────────────────────────────────── */
+.skeleton { position: relative; overflow: hidden; }
+.skeleton::after { content: ""; position: absolute; inset: 0; translate: -100% 0;
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--le-fg) 7%, transparent) 50%, transparent 80%); animation: shimmer 1.7s ease-in-out infinite; }
+@keyframes shimmer { to { translate: 100% 0; } }
+.mark-draw path { stroke-dasharray: 1; animation: mark-draw 1.5s var(--ease-out-soft) infinite alternate; }
+.mark-draw path:last-child { animation-delay: 0.22s; animation-fill-mode: backwards; }
+@keyframes mark-draw { from { stroke-dashoffset: 1; } 60%, to { stroke-dashoffset: 0; } }
+.route-progress { position: fixed; inset: 0 0 auto; z-index: 70; height: 2px; background: linear-gradient(90deg, #009170, #00F5B8); transform-origin: left;
+  box-shadow: 0 0 12px rgb(0 245 184 / 0.7); animation: route-progress 6s 0.15s cubic-bezier(0.1, 0.8, 0.2, 1) both; }
+@keyframes route-progress { from { scale: 0 1; } to { scale: 0.94 1; } }
+.ring-spin { width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 2px solid var(--le-line-strong); border-top-color: #00C594; animation: turn 0.8s linear infinite; }
+.status-orbit { transform-origin: 48px 48px; animation: turn 1.5s linear infinite; }
+
+/* ── Dialogs, menus, alerts ─────────────────────────────────────────────── */
+.modal-scrim { animation: appear 0.28s ease-out; }
+@keyframes appear { from { opacity: 0; } }
+[role="dialog"]:focus-visible { outline: none; animation: none; }       /* it takes focus on opening; the dialog itself isn't a control */
+.ghost, .ghost * { animation: none !important; }
+[role="menu"] { transform-origin: top right; }
+[role="menu"]:not([style]) { animation: menu-in 0.22s var(--ease-out-soft); }
+[role="menu"] > * { animation: rise-sm 0.32s var(--ease-out-soft) backwards; }
+[role="menu"] > :nth-child(2) { animation-delay: 0.025s; } [role="menu"] > :nth-child(3) { animation-delay: 0.05s; }
+[role="menu"] > :nth-child(4) { animation-delay: 0.075s; } [role="menu"] > :nth-child(5) { animation-delay: 0.1s; }
+[role="menu"] > :nth-child(n + 6) { animation-delay: 0.125s; }
+@keyframes menu-in { from { opacity: 0; scale: 0.96; translate: 0 -6px; } }
+[role="alert"] { animation: rise-sm 0.32s var(--ease-out-soft); }
+.pill-in { animation: pill-in 0.34s var(--ease-out-soft); }
+@keyframes pill-in { from { opacity: 0; scale: 0.88; } }
+.crit > svg { animation: crit 1s ease-in-out 3; }
+@keyframes crit { 50% { opacity: 0.35; scale: 0.86; } }
+
+/* ── Charts ─────────────────────────────────────────────────────────────── */
+.grow-x { transform-origin: left; animation: grow-x 0.95s var(--ease-out-soft) backwards; }
+.grow-y { transform-origin: bottom; animation: grow-y 0.8s var(--ease-out-soft) backwards; }
+.draw-line { stroke-dasharray: 1; animation: draw-line 1.3s var(--ease-out-soft) backwards; }
+.fade-area { animation: appear 0.9s 0.45s ease-out backwards; }
+@keyframes grow-x { from { scale: 0 1; } }
+@keyframes grow-y { from { scale: 1 0; } }
+@keyframes draw-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* ── Receipts: lines print one after another ────────────────────────────── */
+.print-lines > * { animation: rise-sm 0.45s var(--ease-out-soft) 0.62s backwards; }
+.print-lines > :nth-child(1) { animation-delay: 0.2s; } .print-lines > :nth-child(2) { animation-delay: 0.25s; } .print-lines > :nth-child(3) { animation-delay: 0.3s; }
+.print-lines > :nth-child(4) { animation-delay: 0.35s; } .print-lines > :nth-child(5) { animation-delay: 0.4s; } .print-lines > :nth-child(6) { animation-delay: 0.45s; }
+.print-lines > :nth-child(7) { animation-delay: 0.5s; } .print-lines > :nth-child(8) { animation-delay: 0.55s; }
+@keyframes rise-sm { from { opacity: 0; translate: 0 7px; } }
+
+/* How far down the page you are (no script: the browser drives it from the scrollbar). */
+.scroll-hairline { display: none; }
+@supports (animation-timeline: scroll()) {
+  .scroll-hairline { display: block; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; transform-origin: left;
+    background: linear-gradient(90deg, transparent, #00D9A3); animation: scroll-hairline linear both; animation-timeline: scroll(root); }
+}
+@keyframes scroll-hairline { from { scale: 0 1; } to { scale: 1 1; } }
+
+/* Switching theme cross-fades instead of snapping. */
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after { transition: background-color 0.4s, border-color 0.4s, color 0.3s, fill 0.3s !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.smooth-scroll { scroll-behavior: auto; }
+  .skeleton::after, .scroll-hairline { display: none; }
+  .lucide, .tilt-near, .tilt-far, [data-tilting], [data-magnetic] { transform: none !important; }
+  .mark-draw path, .btn-shine::before { animation: none !important; }
+  .mark-draw path { stroke-dashoffset: 0; }
+}

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { motion } from "motion/react";
+import { SPRING } from "../../motion/curve";
 import {
   ArrowUpRight, CheckCircle2, Hand, History, Lock, MessageSquare, Paperclip, RotateCcw, Send, ShieldAlert, ShieldCheck, StickyNote, UserPlus, X,
 } from "lucide-react";
@@ -392,7 +394,9 @@ export function TicketWorkspace({ id, onChanged }) {
           <div role="tablist" aria-label="Ticket details" className="flex p-1 rounded-2xl bg-surface-2/80 border border-line mb-3">
             {[["details", "Customer"], ["history", `History · ${t.events.length}`], ["files", `Files · ${t.attachments.length}`]].map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={sideTab === k} onClick={() => setSideTab(k)}
-                className={`flex-1 h-9 rounded-xl text-xs font-semibold whitespace-nowrap ${sideTab === k ? "bg-surface text-fg border border-line-strong" : "text-muted hover:text-fg"}`}>{l}</button>
+                className={`relative flex-1 h-9 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${sideTab === k ? "text-fg" : "text-muted hover:text-fg"}`}>
+                {sideTab === k && <motion.span layoutId="ticket-side" aria-hidden className="absolute inset-0 rounded-xl bg-surface border border-line-strong" transition={SPRING} />}
+                <span className="relative">{l}</span></button>
             ))}
           </div>
           {sideTab === "details" && <CustomerCard c={customer} ticket={t} />}

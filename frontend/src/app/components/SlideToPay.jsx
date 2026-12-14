@@ -18,7 +18,7 @@ export function SlideToPay({ label, onConfirm, disabled, loading }) {
   const back = () => animate(x, 0, { type: "spring", stiffness: 420, damping: 34 });
 
   return (
-    <button ref={track} type="button" disabled={off} aria-busy={loading || undefined}
+    <button ref={track} type="button" data-cursor="drag" disabled={off} aria-busy={loading || undefined}
       onPointerDown={measure} onFocus={measure} onClick={() => { if (!dragged.current) onConfirm(); dragged.current = false; }}
       className="relative w-full h-16 rounded-[20px] bg-surface-2 border border-line overflow-hidden select-none touch-pan-y disabled:opacity-60 disabled:cursor-not-allowed">
       <motion.span aria-hidden style={{ width: fill }} className="absolute inset-y-0 left-0 bg-mint-600/15" />

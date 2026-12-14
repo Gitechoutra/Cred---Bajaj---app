@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
+import { motion } from "motion/react";
+import { SPRING } from "../motion/curve";
 import { ArrowLeft, CreditCard, Eye, EyeOff, Fingerprint, LayoutDashboard, MailCheck, ShieldCheck, UserRound } from "lucide-react";
 import { publicPost, useAuth } from "../context/AuthContext";
 import { Logo } from "../components/Logo";
@@ -179,7 +181,7 @@ export function AuthPage() {
   return (
     <div className="min-h-dvh grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] bg-page">
       {/* Brand panel — journey preview instead of illustrations */}
-      <aside className="hidden lg:flex relative overflow-hidden bg-ink-950 text-white p-12 xl:p-16 flex-col justify-between">
+      <aside data-motion-root className="hidden lg:flex relative overflow-hidden bg-ink-950 text-white p-12 xl:p-16 flex-col justify-between">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(60%_50%_at_10%_0%,rgb(0_245_184/0.22),transparent_70%),radial-gradient(50%_40%_at_100%_100%,rgb(0_145_112/0.25),transparent_70%)]" />
         <div className="relative"><Link to="/" aria-label="Kredo home"><Logo inverse /></Link></div>
         <div className="relative max-w-md">
@@ -214,7 +216,7 @@ export function AuthPage() {
 
       {/* Form */}
       <main className="flex flex-col px-4 sm:px-8 py-8 sm:py-12 lg:justify-center brand-glow lg:bg-none">
-        <div className="w-full max-w-[440px] mx-auto">
+        <div key={step} data-motion-root className="w-full max-w-[440px] mx-auto">
           <Link to="/" aria-label="Kredo home" className="lg:hidden inline-block mb-10"><Logo /></Link>
 
           {step === "details" ? (
@@ -230,8 +232,9 @@ export function AuthPage() {
               <div role="tablist" aria-label="Account" className="mt-7 grid grid-cols-2 p-1 rounded-[var(--radius-control)] bg-surface-2 border border-line">
                 {[["register", "Create account"], ["signin", "Sign in"]].map(([k, l]) => (
                   <button key={k} role="tab" aria-selected={mode === k} type="button" onClick={() => switchMode(k)}
-                    className={`h-10 rounded-xl text-sm font-semibold transition-colors ${mode === k ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
-                    {l}
+                    className={`relative h-10 rounded-xl text-sm font-semibold transition-colors ${mode === k ? "text-fg" : "text-muted hover:text-fg"}`}>
+                    {mode === k && <motion.span layoutId="auth-mode" aria-hidden className="absolute inset-0 rounded-xl bg-surface shadow-sm" transition={SPRING} />}
+                    <span className="relative">{l}</span>
                   </button>
                 ))}
               </div>

@@ -16,6 +16,16 @@ export function LogoMark({ className = "w-9 h-9" }) {
   );
 }
 
+/** The mark drawing itself, while the app is getting ready. */
+export function LogoLoader() {
+  return (
+    <svg viewBox="0 0 64 64" className="w-14 h-14 mark-draw" aria-hidden fill="none" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
+      <path pathLength="1" d="M22 14v36" stroke="#00A67D" />
+      <path pathLength="1" d="M44 14L29 31l15 19" stroke="#00D9A3" />
+    </svg>
+  );
+}
+
 export function Logo({ className = "", size = "md", inverse = false }) {
   const mark = size === "sm" ? "w-8 h-8" : "w-9 h-9";
   return (

@@ -42,7 +42,7 @@ export function NotificationBell() {
         className="relative w-10 h-10 rounded-xl flex items-center justify-center text-fg border border-line bg-surface-2/50 hover:bg-surface-2">
         <Bell className="w-[18px] h-[18px]" aria-hidden />
         {unread > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-danger text-white text-[10.5px] font-bold tabular flex items-center justify-center ring-2 ring-page">
+          <span key={unread} className="badge-pop absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-danger text-white text-[10.5px] font-bold tabular flex items-center justify-center ring-2 ring-page">
             {unread > 99 ? "99+" : unread}
           </span>
         )}

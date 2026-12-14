@@ -1,6 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, Loader2, X } from "lucide-react";
+import { EASE_CURVE, SPRING } from "../motion/curve";
+import { leave } from "../motion/reveal";
 
 /* ── Toasts ─────────────────────────────────────────────────────────────── */
 const ToastCtx = createContext(() => {});
@@ -29,8 +32,8 @@ export function ToastProvider({ children }) {
             const tone = TOAST_TONE[t.type] || TOAST_TONE.info;
             const Icon = tone.icon;
             return (
-              <motion.div key={t.id}
-                initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}
+              <motion.div key={t.id} layout
+                initial={{ opacity: 0, y: 20, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.16 } }} transition={SPRING}
                 className={`pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-2xl border bg-surface text-fg text-sm shadow-[var(--shadow-pop)] sm:max-w-sm ${tone.cls}`}>
                 <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${tone.iconCls}`} aria-hidden />
                 <span>{t.text}</span>
@@ -46,7 +49,7 @@ export function ToastProvider({ children }) {
 /* ── Surfaces ───────────────────────────────────────────────────────────── */
 export function Card({ className = "", children, as: Tag = "div", ...props }) {
   return (
-    <Tag {...props} className={`bg-surface border border-line rounded-[var(--radius-card)] shadow-[var(--shadow-card)] ${className}`}>
+    <Tag data-spot {...props} className={`bg-surface border border-line rounded-[var(--radius-card)] shadow-[var(--shadow-card)] ${className}`}>
       {children}
     </Tag>
   );
@@ -54,7 +57,7 @@ export function Card({ className = "", children, as: Tag = "div", ...props }) {
 
 /* ── Buttons ────────────────────────────────────────────────────────────── */
 const VARIANTS = {
-  primary: "bg-mint-600 text-on-primary font-semibold hover:bg-mint-500 active:bg-mint-700 active:translate-y-px shadow-[inset_0_-3px_0_rgb(0_0_0/0.16)]",
+  primary: "btn-shine bg-mint-600 text-on-primary font-semibold hover:bg-mint-500 active:bg-mint-700 active:translate-y-px shadow-[inset_0_-3px_0_rgb(0_0_0/0.16)]",
   secondary: "bg-surface border border-line-strong text-fg font-semibold hover:bg-surface-2",
   ghost: "text-muted hover:text-fg hover:bg-surface-2 font-medium",
   danger: "bg-danger text-white font-semibold hover:opacity-90",
@@ -64,9 +67,9 @@ const VARIANTS = {
 export function Button({ variant = "primary", size = "md", loading, className = "", children, disabled, type = "button", ...props }) {
   const sz = variant === "link" ? "text-sm" : size === "sm" ? "h-9 pointer-coarse:h-11 px-3.5 text-sm rounded-xl whitespace-nowrap" : size === "lg" ? "h-13 px-6 text-base rounded-[var(--radius-control)]" : "h-12 px-5 text-sm rounded-[var(--radius-control)]";
   return (
-    <button {...props} type={type} disabled={disabled || loading} aria-busy={loading || undefined}
+    <button {...(variant === "primary" || variant === "danger" ? { "data-magnetic": "" } : {})} {...props} type={type} disabled={disabled || loading} aria-busy={loading || undefined}
       className={`inline-flex items-center justify-center gap-2 transition-[background-color,border-color,color,transform] duration-150 disabled:opacity-50 disabled:cursor-not-allowed select-none ${sz} ${VARIANTS[variant]} ${className}`}>
-      {loading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}
+      {loading && <span className="btn-spin w-4 shrink-0 inline-flex"><Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden /></span>}
       {children}
     </button>
   );
@@ -83,15 +86,17 @@ export function Field({ label, hint, error, optional, children, className = "" }
   const id = useId();
   const describedBy = error ? `${id}-err` : hint ? `${id}-hint` : undefined;
   return (
-    <div className={className}>
+    <div className={`field ${className}`}>
       <label htmlFor={id} className="flex items-baseline justify-between gap-2 text-sm font-medium text-fg mb-1.5">
         <span>{label}{optional && <span className="text-subtle font-normal"> (optional)</span>}</span>
       </label>
       {children({ id, "aria-invalid": !!error || undefined, "aria-describedby": describedBy })}
       {error ? (
-        <p id={`${id}-err`} className="mt-1.5 flex items-start gap-1.5 text-[13px] text-danger-fg" role="alert">
-          <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />{error}
-        </p>
+        <div className="field-msg"><div>
+          <p id={`${id}-err`} className="mt-1.5 flex items-start gap-1.5 text-[13px] text-danger-fg" role="alert">
+            <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />{error}
+          </p>
+        </div></div>
       ) : hint ? (
         <p id={`${id}-hint`} className="mt-1.5 text-[13px] text-muted">{hint}</p>
       ) : null}
@@ -140,13 +145,13 @@ export function Badge({ tone = "neutral", children, className = "", icon: Icon }
 
 /* ── Loading / empty ────────────────────────────────────────────────────── */
 export function Skeleton({ className = "" }) {
-  return <div className={`animate-pulse rounded-xl bg-surface-2 ${className}`} aria-hidden />;
+  return <div data-skeleton className={`skeleton rounded-xl bg-surface-2 ${className}`} aria-hidden />;
 }
 
 export function EmptyState({ icon: Icon, title, text, action }) {
   return (
     <div className="flex flex-col items-center text-center px-6 py-10 rounded-2xl border border-dashed border-line-strong">
-      {Icon && <div className="w-12 h-12 rounded-2xl bg-accent-soft flex items-center justify-center mb-3"><Icon className="w-5 h-5 text-accent" aria-hidden /></div>}
+      {Icon && <div className="pill-in w-12 h-12 rounded-2xl bg-accent-soft flex items-center justify-center mb-3"><Icon className="w-5 h-5 text-accent" aria-hidden /></div>}
       <h3 className="text-sm font-semibold text-fg">{title}</h3>
       {text && <p className="text-sm text-muted mt-1 max-w-sm">{text}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -156,8 +161,8 @@ export function EmptyState({ icon: Icon, title, text, action }) {
 
 export function Spinner({ label = "Loading" }) {
   return (
-    <div className="flex items-center justify-center py-10 text-muted gap-2 text-sm" role="status">
-      <Loader2 className="w-5 h-5 animate-spin text-mint-600" aria-hidden />{label}…
+    <div data-skeleton className="flex items-center justify-center py-10 text-muted gap-2.5 text-sm" role="status">
+      <span className="ring-spin" aria-hidden />{label}…
     </div>
   );
 }
@@ -165,6 +170,12 @@ export function Spinner({ label = "Loading" }) {
 /* ── Dialogs ────────────────────────────────────────────────────────────── */
 export function ModalShell({ title, subtitle, onClose, children, busy = false, wide = false }) {
   const ref = useRef(null);
+  const scrim = useRef(null);
+  // Closing: the app moves on at once while a copy of the dialog fades away.
+  useLayoutEffect(() => {
+    const node = scrim.current;
+    return () => leave(node, undefined, [{ opacity: 1, translate: "0 0", scale: 1 }, { opacity: 0, translate: "0 14px", scale: 0.98 }]);
+  }, []);
   useEffect(() => {
     const prev = document.activeElement;
     const onKey = (e) => { if (e.key === "Escape" && !busy) onClose?.(); };
@@ -174,11 +185,12 @@ export function ModalShell({ title, subtitle, onClose, children, busy = false, w
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = overflow; prev?.focus?.(); };
   }, [onClose, busy]);
-  return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 bg-ink-950/50 backdrop-blur-[2px]"
+  // Outside the page content, so nothing on the page can move or clip it. The staff consoles keep their own palette.
+  return createPortal(
+    <div ref={scrim} data-modal className="modal-scrim fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 bg-ink-950/55 backdrop-blur-[6px]"
       onClick={() => !busy && onClose?.()}>
       <motion.div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
-        initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        initial={{ opacity: 0, y: 36, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.36, ease: EASE_CURVE }}
         onClick={(e) => e.stopPropagation()}
         className={`bg-surface border border-line rounded-t-[28px] sm:rounded-[var(--radius-card)] w-full ${wide === "xl" ? "sm:max-w-5xl" : wide ? "sm:max-w-2xl" : "sm:max-w-md"} shadow-[var(--shadow-pop)] max-h-[92dvh] flex flex-col outline-none`}>
         <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-line flex items-start justify-between gap-3 shrink-0">
@@ -193,7 +205,8 @@ export function ModalShell({ title, subtitle, onClose, children, busy = false, w
         </div>
         <div className="p-5 sm:p-6 overflow-y-auto">{children}</div>
       </motion.div>
-    </div>
+    </div>,
+    document.querySelector(".admin-theme") || document.body,
   );
 }
 

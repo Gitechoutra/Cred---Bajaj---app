@@ -212,7 +212,7 @@ export function BillsHomeSection() {
       {error ? <p className="text-sm text-muted">Bills are unavailable right now.</p> : !data ? (
         <div className={GRID}>{Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-[104px] !rounded-2xl" />)}</div>
       ) : (
-        <motion.ul variants={list} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.05 }} className={GRID}>
+        <motion.ul data-motion="off" variants={list} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.05 }} className={GRID}>
           {tiles.slice(0, SHOWN).map((c, i) => (
             <CategoryTile key={c.code} cat={c} status={tileStatus(c.code, saved)} onOpen={open} className={i >= SHOWN_PHONE ? "hidden sm:block" : ""} />
           ))}

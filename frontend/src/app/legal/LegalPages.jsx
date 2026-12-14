@@ -31,7 +31,7 @@ function LegalLayout({ title, intro, children }) {
           </Link>
         </div>
       </header>
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <main data-motion-root className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14">
         {missing.length > 0 && (
           <div className="mb-8 flex gap-3 rounded-2xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-fg" role="note">
             <AlertTriangle className="w-4 h-4 mt-0.5 text-warning shrink-0" aria-hidden />

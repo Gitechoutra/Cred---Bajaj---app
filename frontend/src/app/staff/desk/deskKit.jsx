@@ -108,7 +108,7 @@ export const StatusPill = ({ status }) => <Pill status={status} map={STATUS} />;
 export function PriorityTag({ priority, compact }) {
   const p = PRIORITY[priority] || PRIORITY.MEDIUM;
   return (
-    <span className={`inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-bold uppercase tracking-wide whitespace-nowrap ${p.cls}`}>
+    <span key={priority} className={`pill-in ${priority === "CRITICAL" ? "crit" : ""} inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-bold uppercase tracking-wide whitespace-nowrap ${p.cls}`}>
       {priority === "CRITICAL" && <AlertOctagon className="w-3 h-3" aria-hidden />}{compact ? p.label.slice(0, 4) : p.label}
     </span>
   );

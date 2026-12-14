@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtINR } from "../../utils/format";
 import { Banner, Button, Card, Field, ModalShell, Skeleton, inputCls, useToast } from "../../components/ui";
 import { useApp } from "./AppContext";
+import { Num } from "../../motion/Num";
 import { PageHeader } from "./AppShell";
 import { DueList } from "./NotificationsPage";
 
@@ -59,7 +60,7 @@ export function InsightsPage() {
             <Card className="p-5 sm:p-6">
               <div className="flex items-baseline justify-between gap-3 mb-1">
                 <h2 className="text-lg font-bold text-fg">Due in 30 days</h2>
-                {d.obligations.items.length > 0 && <span className="font-bold text-fg tabular">{inr(d.obligations.total)}</span>}
+                {d.obligations.items.length > 0 && <span className="font-bold text-fg tabular"><Num>{inr(d.obligations.total)}</Num></span>}
               </div>
               {d.obligations.items.length === 0 ? <p className="text-sm text-muted">Nothing due.</p> : (
                 <>
@@ -104,8 +105,8 @@ function MonthBars({ months }) {
           <button key={m.month} type="button" aria-label={`${m.label}: ${inr(m.total)}`} onPointerEnter={() => setOn(i)} onFocus={() => setOn(i)} onBlur={() => setOn(null)} onClick={() => setOn(i)}
             className="flex-1 h-full flex flex-col items-center justify-end rounded-t-lg focus-visible:outline-2 focus-visible:outline-mint-600">
             <span className={`text-xs font-semibold tabular mb-1 whitespace-nowrap ${shown === i ? "text-fg" : "invisible"}`} aria-hidden>{inr(m.total)}</span>
-            <span className={`w-5 rounded-t-[4px] bg-accent transition-opacity ${on !== null && on !== i ? "opacity-40" : ""}`}
-              style={{ height: Number(m.total) > 0 ? `${Math.max(3, (Number(m.total) / max) * 78)}%` : 0 }} />
+            <span className={`grow-y w-5 rounded-t-[4px] bg-accent transition-opacity ${on !== null && on !== i ? "opacity-40" : ""}`}
+              style={{ animationDelay: `${i * 60}ms`, height: Number(m.total) > 0 ? `${Math.max(3, (Number(m.total) / max) * 78)}%` : 0 }} />
           </button>
         ))}
       </div>
@@ -127,7 +128,7 @@ function CategoryBars({ items, total }) {
               <span className="text-fg truncate">{c.emoji} {c.name}</span>
               <span className="text-fg font-semibold tabular shrink-0">{inr(c.total)} <span className="text-muted font-normal">{Math.round(pct)}%</span></span>
             </div>
-            <div className="h-1.5 mt-1 rounded-full bg-surface-2 overflow-hidden" aria-hidden><div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} /></div>
+            <div className="h-1.5 mt-1 rounded-full bg-surface-2 overflow-hidden" aria-hidden><div className="grow-x h-full rounded-full bg-accent" style={{ width: `${pct}%` }} /></div>
           </li>
         );
       })}
@@ -161,7 +162,7 @@ export function Utilization({ value }) {
   if (value === null || value === undefined) return null;
   return (
     <div className="h-1.5 mt-1.5 rounded-full bg-surface-2 overflow-hidden" role="progressbar" aria-label="Credit used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(value))}>
-      <div className={`h-full rounded-full ${value > 75 ? "bg-danger" : value > 30 ? "bg-warning" : "bg-accent"}`} style={{ width: `${Math.min(100, value)}%` }} />
+      <div className={`grow-x h-full rounded-full ${value > 75 ? "bg-danger" : value > 30 ? "bg-warning" : "bg-accent"}`} style={{ width: `${Math.min(100, value)}%` }} />
     </div>
   );
 }
@@ -189,9 +190,9 @@ function CreditScores({ onChanged }) {
         <p className="text-sm text-muted mt-2">Each bureau gives you one free report a year. Add the score from yours to track it here.</p>
       ) : (
         <>
-          <p className="mt-3 flex items-baseline gap-2"><span className="text-4xl font-extrabold text-fg tabular">{last.score}</span><span className="text-sm text-muted">out of 900 · {last.bureau} · {fmtDate(last.checked_on)}</span></p>
+          <p className="mt-3 flex items-baseline gap-2"><span className="text-4xl font-extrabold text-fg tabular"><Num>{last.score}</Num></span><span className="text-sm text-muted">out of 900 · {last.bureau} · {fmtDate(last.checked_on)}</span></p>
           <div className="relative h-1.5 rounded-full bg-surface-2 mt-3" aria-hidden>
-            <div className="h-full rounded-full bg-accent" style={{ width: `${((last.score - 300) / 600) * 100}%` }} />
+            <div className="grow-x h-full rounded-full bg-accent" style={{ width: `${((last.score - 300) / 600) * 100}%` }} />
           </div>
           <div className="flex justify-between text-xs text-subtle mt-1 tabular" aria-hidden><span>300</span><span>900</span></div>
           <ul className="divide-y divide-line mt-3 max-h-60 overflow-y-auto">

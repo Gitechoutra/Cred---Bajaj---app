@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { BarChart3, CreditCard, Gift, Landmark } from "lucide-react";
 import { fmtINR } from "../../utils/format";
 import { Skeleton } from "../../components/ui";
+import { Num } from "../../motion/Num";
 
 const inr = (v) => fmtINR(v, { decimals: 0 });
 
@@ -24,10 +25,10 @@ export function HomeMoney({ d, failed }) {
       <h2 id="ym-h" className="text-lg font-bold text-fg mb-4">Your money</h2>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 sm:gap-4">
         {!tiles ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32" />) : tiles.map((t) => (
-          <Link key={t.to} to={t.to} className="min-w-0 p-4 rounded-[var(--radius-card)] bg-surface border border-line shadow-[var(--shadow-card)] hover:border-mint-600/50 transition-colors">
+          <Link key={t.to} to={t.to} data-tilt className="min-w-0 p-4 rounded-[var(--radius-card)] bg-surface border border-line shadow-[var(--shadow-card)] hover:border-mint-600/50 transition-colors">
             <span className="w-9 h-9 rounded-xl bg-accent-soft flex items-center justify-center"><t.icon className="w-[18px] h-[18px] text-accent" aria-hidden /></span>
             <p className="text-xs text-muted mt-3">{t.label}</p>
-            <p className="text-lg sm:text-xl font-extrabold text-fg tabular tracking-tight truncate">{t.value}</p>
+            <p className="text-lg sm:text-xl font-extrabold text-fg tabular tracking-tight truncate"><Num>{t.value}</Num></p>
             <p className={`text-xs mt-0.5 ${t.alert ? "text-danger-fg font-semibold" : "text-muted"}`}>{t.sub}</p>
           </Link>
         ))}

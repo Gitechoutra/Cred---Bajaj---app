@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { motion } from "motion/react";
 import {
-  AlertTriangle, CheckCircle2, ChevronRight, Clock, Loader2, MoreHorizontal, Pencil, ReceiptText, Search,
+  AlertTriangle, CheckCircle2, ChevronRight, MoreHorizontal, Pencil, ReceiptText, Search,
   Star, Trash2, Wallet, XCircle,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -19,6 +18,8 @@ import { BillGroups } from "./BillsHome";
 import { categoryHref, useBillCatalogue } from "./billData";
 import { FeeLines } from "../../components/FeeLines";
 import { ReceiptButton } from "./Transactions";
+import { StatusMark } from "../../motion/StatusMark";
+import { prefersReduced } from "../../motion/reveal";
 
 const REFUND_LABEL = { REQUESTED: "On its way", PARTIAL: "Partly refunded", REFUNDED: "Refunded" };
 const OPEN = ["AWAITING_PAYMENT", "PROCESSING"];
@@ -107,15 +108,16 @@ function recipientLine(p) {
 }
 
 export function BillReceipt({ p }) {
+  // The outcome is the first thing to see, even if the page was scrolled down to the pay button.
+  const top = useRef(null);
+  useEffect(() => { top.current?.scrollIntoView({ block: "center", behavior: prefersReduced() ? "auto" : "smooth" }); }, [p.state]);
   const st = BILL_STATE[p.state] || BILL_STATE.PROCESSING;
-  const Icon = p.state === "PAID" ? CheckCircle2 : p.state === "FAILED" || p.state === "CANCELLED" ? XCircle : p.state === "PROCESSING" ? Clock : Loader2;
   // Charged on a card other than the one chosen (or not on a card): the biller isn't paid and it's refunded.
   const wrongCard = !!p.card && p.status === "SUCCESS" && p.state === "FAILED"
     && (!String(p.payment_method || "").startsWith("credit_card") || !p.card_used || !p.card.label.endsWith(p.card_used.slice(-4)));
   // A credit card bill paid with credit instead of from a bank account: also refunded.
   const wrongMethod = p.pay_from === "BANK" && p.category === "CREDIT_CARD" && p.status === "SUCCESS" && p.state === "FAILED"
     && !["upi", "net_banking", "debit_card"].includes(p.payment_method);
-  const color = { success: "text-mint-600", danger: "text-danger", warning: "text-warning", neutral: "text-muted" }[st.tone];
   const message = {
     PAID: `Paid to ${p.biller_name}. Keep the biller reference for your records.`,
     PROCESSING: p.status === "SUCCESS"
@@ -132,20 +134,13 @@ export function BillReceipt({ p }) {
   }[p.state];
   return (
     <div className="space-y-5">
-      <div className="flex flex-col items-center text-center pt-1" aria-live="polite">
-        {p.state === "PAID" ? (
-          <motion.span aria-hidden initial={{ scale: 0.3 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 320, damping: 15 }}
-            className="w-24 h-24 rounded-full bg-mint-600 text-on-primary flex items-center justify-center">
-            <svg viewBox="0 0 24 24" className="w-12 h-12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-              <motion.path d="M5 13l4.5 4.5L19 7" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.35, delay: 0.2 }} />
-            </svg>
-          </motion.span>
-        ) : <Icon className={`w-14 h-14 ${color} ${p.state === "AWAITING_PAYMENT" ? "animate-spin" : ""}`} aria-hidden />}
-        <p className="text-3xl font-extrabold text-fg mt-3 tabular">{fmtINR(p.total)}</p>
-        <Badge tone={st.tone} className="mt-2">{st.label}</Badge>
+      <div ref={top} className="flex flex-col items-center text-center pt-1" aria-live="polite">
+        <StatusMark state={{ PAID: "success", FAILED: "failed", CANCELLED: "cancelled" }[p.state] || "pending"} size={p.state === "PAID" ? 96 : 64} />
+        <p className="text-3xl font-extrabold text-fg mt-4 tabular">{fmtINR(p.total)}</p>
+        <Badge key={p.state} tone={st.tone} className="pill-in mt-2">{st.label}</Badge>
         <p className="text-sm text-muted mt-3 max-w-sm">{message}</p>
       </div>
-      <div className="rounded-2xl border border-line bg-surface-2 p-4">
+      <div key={p.state} className="print-lines rounded-2xl border border-line bg-surface-2 p-4">
         <p className="flex items-center gap-2 text-sm font-semibold text-fg mb-1"><ReceiptText className="w-4 h-4" aria-hidden />Transaction details</p>
         <Row k="Transaction ID" v={<span className="font-mono text-xs">{p.transaction_id}</span>} />
         <Row k="Bill" v={`${p.emoji || ""} ${p.category_name}`} />
@@ -245,8 +240,8 @@ export function BillReturnPage() {
       <PageHeader title="Payment status" text="We confirm every payment directly with Cashfree." />
       <Card className="p-5 sm:p-6 max-w-xl">
         {error ? <Banner tone="error">{error}</Banner> : (
-          <div className="flex items-center justify-center gap-2 py-12 text-muted text-sm" role="status">
-            <Loader2 className="w-5 h-5 animate-spin text-mint-600" aria-hidden />Checking payment status…
+          <div className="flex items-center justify-center gap-2.5 py-12 text-muted text-sm" role="status">
+            <span className="ring-spin" aria-hidden />Checking payment status…
           </div>
         )}
       </Card>

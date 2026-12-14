@@ -3,6 +3,7 @@ import { BadgePercent, Copy, Gift, Share2, Sparkles, Users } from "lucide-react"
 import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtINR } from "../../utils/format";
 import { Badge, Banner, Button, Card, EmptyState, Field, Skeleton, inputCls, useToast } from "../../components/ui";
+import { Num } from "../../motion/Num";
 import { PageHeader } from "./AppShell";
 import { Segmented } from "./Segmented";
 
@@ -30,10 +31,10 @@ export function RewardsPage() {
       {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner>
         : !r ? <div className="space-y-4"><Skeleton className="h-40" /><Skeleton className="h-48" /></div> : (
           <>
-            <div className="relative overflow-hidden rounded-[26px] p-6 sm:p-7 mb-6 text-white bg-[linear-gradient(140deg,#0A0F0D_0%,#14211D_55%,#023D2E_100%)] shadow-[0_24px_50px_-28px_rgb(0_58_45/0.85)]">
+            <div data-tilt className="relative overflow-hidden rounded-[26px] p-6 sm:p-7 mb-6 text-white bg-[linear-gradient(140deg,#0A0F0D_0%,#14211D_55%,#023D2E_100%)] shadow-[0_24px_50px_-28px_rgb(0_58_45/0.85)]">
               <div aria-hidden className="absolute -right-20 -top-24 w-64 h-64 rounded-full bg-mint-500/15 blur-3xl" />
               <p className="relative flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-mint-200/80"><Sparkles className="w-4 h-4" aria-hidden />Your points</p>
-              <p className="relative text-4xl font-extrabold tracking-tight tabular mt-1">{Number(r.balance).toLocaleString("en-IN")}</p>
+              <p className="relative text-4xl font-extrabold tracking-tight tabular mt-1"><Num>{Number(r.balance).toLocaleString("en-IN")}</Num></p>
               {worthKnown && <p className="relative text-sm text-white/70 mt-1">Worth {fmtINR(r.worth)} off your fees</p>}
               <p className="relative text-sm text-white/70 mt-4 max-w-md">
                 {!r.enabled ? "Rewards are paused right now. Your points are safe."
@@ -63,7 +64,7 @@ function Offers({ data }) {
       {data.offers.length === 0 ? <EmptyState icon={BadgePercent} title="No offers right now" text="New offers and coupons appear here." /> : (
         <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {data.offers.map((o) => (
-            <Card as="li" key={o.id} className="p-5 flex flex-col">
+            <Card as="li" data-tilt key={o.id} className="p-5 flex flex-col">
               <div className="flex items-start justify-between gap-3">
                 <span className="min-w-0"><span className="block font-bold text-fg">{o.title}</span>
                   {o.merchant && <span className="block text-xs text-muted">{o.merchant}</span>}</span>

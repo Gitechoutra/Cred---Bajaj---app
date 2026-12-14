@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { AlertTriangle, ArrowRightLeft, CheckCircle2, ChevronRight, Clock, CreditCard, Landmark, Loader2, Pencil, Plus, ReceiptText, ShieldCheck, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, CheckCircle2, ChevronRight, CreditCard, Landmark, Pencil, Plus, ReceiptText, ShieldCheck, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtDateTime, fmtINR } from "../../utils/format";
 import { DUE_STATE, dueText } from "../../utils/bills";
@@ -12,6 +12,7 @@ import { useApp } from "./AppContext";
 import { FeeLines } from "../../components/FeeLines";
 import { ReceiptButton } from "./Transactions";
 import { PageHeader } from "./AppShell";
+import { StatusMark } from "../../motion/StatusMark";
 
 /**
  * Bills → Other Bills: every bill the customer saved, with "Pay / Transfer" — a transfer from a linked
@@ -525,7 +526,6 @@ export function TransferReceiptPage() {
   }, [api, transferId]);
 
   const st = t ? TRANSFER_STATE[t.status] || TRANSFER_STATE.PROCESSING : null;
-  const Icon = !t ? Loader2 : t.status === "SUCCESS" ? CheckCircle2 : ["FAILED", "CANCELLED"].includes(t.status) ? XCircle : Clock;
   const message = t && {
     SUCCESS: "The provider confirmed the money was credited to your bank account.",
     PROCESSING: "Your card was charged and the provider is crediting your bank account. This updates automatically — please don't transfer again.",
@@ -541,12 +541,12 @@ export function TransferReceiptPage() {
         {error ? <Banner tone="error">{error}</Banner> : t === undefined ? <Skeleton className="h-80" /> : (
           <div className="space-y-5">
             <div className="flex flex-col items-center text-center pt-1" aria-live="polite">
-              <Icon className={`w-14 h-14 ${t.status === "SUCCESS" ? "text-mint-600" : ["FAILED", "CANCELLED"].includes(t.status) ? "text-danger" : "text-warning"}`} aria-hidden />
-              <p className="text-3xl font-extrabold text-fg mt-3 tabular">{fmtINR(t.amount)}</p>
-              <Badge tone={st.tone} className="mt-2">{st.label}</Badge>
+              <StatusMark state={{ SUCCESS: "success", FAILED: "failed", CANCELLED: "cancelled" }[t.status] || "pending"} size={t.status === "SUCCESS" ? 96 : 64} />
+              <p className="text-3xl font-extrabold text-fg mt-4 tabular">{fmtINR(t.amount)}</p>
+              <Badge key={t.status} tone={st.tone} className="pill-in mt-2">{st.label}</Badge>
               <p className="text-sm text-muted mt-3 max-w-sm">{message}</p>
             </div>
-            <div className="rounded-2xl border border-line bg-surface-2 p-4">
+            <div key={t.status} className="print-lines rounded-2xl border border-line bg-surface-2 p-4">
               <p className="flex items-center gap-2 text-sm font-semibold text-fg mb-1"><ReceiptText className="w-4 h-4" aria-hidden />Transaction details</p>
               <Row k="Transaction ID" v={<span className="font-mono text-xs">{t.transaction_id}</span>} />
               {t.bill.name && <Row k="For bill" v={t.bill.name} />}
@@ -576,7 +576,7 @@ export function TransferReturnPage() {
     <>
       <PageHeader title="Transfer status" />
       <Card className="p-5 sm:p-6 max-w-xl">
-        {id ? <div className="flex items-center justify-center gap-2 py-12 text-muted text-sm" role="status"><Loader2 className="w-5 h-5 animate-spin text-mint-600" aria-hidden />Checking transfer status…</div>
+        {id ? <div className="flex items-center justify-center gap-2 py-12 text-muted text-sm" role="status"><span className="ring-spin" aria-hidden />Checking transfer status…</div>
           : <Banner tone="error">This link has no transfer reference.</Banner>}
       </Card>
     </>

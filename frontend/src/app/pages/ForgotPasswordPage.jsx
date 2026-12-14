@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router";
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, KeyRound } from "lucide-react";
 import { publicPost, useAuth } from "../context/AuthContext";
 import { Logo } from "../components/Logo";
+import { StatusMark } from "../motion/StatusMark";
 import { OtpInput } from "../components/OtpInput";
 import { Banner, Button, Field, inputCls } from "../components/ui";
 import { validateEmail, validatePassword } from "../utils/validation";
@@ -103,11 +104,11 @@ export function ForgotPasswordPage() {
           <ArrowLeft className="w-4 h-4" aria-hidden /> Back to sign in
         </Link>
       </header>
-      <main className="flex-1 flex items-start sm:items-center justify-center px-4 py-8">
+      <main data-motion-root className="flex-1 flex items-start sm:items-center justify-center px-4 py-8">
         <div className="w-full max-w-[440px] rounded-[var(--radius-card)] bg-surface border border-line shadow-[var(--shadow-card)] p-6 sm:p-8">
           {step === "done" ? (
             <div className="text-center">
-              <CheckCircle2 className="w-14 h-14 text-mint-600 mx-auto" aria-hidden />
+              <span className="flex justify-center py-4"><StatusMark state="success" size={72} /></span>
               <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-fg">Password changed</h1>
               <p className="mt-2 text-muted">For your security, every device has been signed out. Sign in with your new password.</p>
               <Link to="/welcome?mode=signin" className="mt-6 inline-flex w-full items-center justify-center h-12 rounded-[var(--radius-control)] bg-mint-600 text-on-primary font-semibold hover:bg-mint-500">
