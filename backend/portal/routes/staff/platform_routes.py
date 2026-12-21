@@ -27,7 +27,8 @@ from sqlalchemy.exc import IntegrityError
 from portal import db
 from portal.database import paginate
 from portal.helpers import fees, rewards, settlement
-from portal.helpers import cashfree as cf
+from portal.helpers import gateways
+from portal.helpers.gateway_base import GatewayError
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, staff_required
 from portal.helpers.bill_catalogue import CATEGORIES, CATEGORY_BY_CODE
@@ -613,7 +614,7 @@ def add_platform_routes(router):
                              'discount': money(p.discount), 'total': money(p.total), 'rule': p.fee_snapshot}})
 
     @router.post('/payments/{payment_id}/refund', summary='Refund a payment',
-                 description='Full (no amount) or partial, through Cashfree. Body: amount, reason.', status_code=201, dependencies=[rate_limit('10 per minute')])
+                 description='Full (no amount) or partial, through the gateway that collected it. Body: amount, reason.', status_code=201, dependencies=[rate_limit('10 per minute')])
     def refund(payment_id: str, payload: Optional[RefundIn] = None, auth: Auth = Depends(admin)):
         try:
             p = BillPayments.query.filter(or_(BillPayments.public_id == payment_id[:40], BillPayments.receipt_number == payment_id[:40])) \
@@ -639,7 +640,7 @@ def add_platform_routes(router):
             audit('REFUND_STARTED', auth.user.user_id, 'BILL_PAYMENT', p.public_id, status='SUCCESS' if r.status != 'FAILED' else 'FAILED',
                   details={'amount': str(amount), 'reason': why, 'refund': r.refund_id})
             if r.status == RefundState.FAILED:
-                return fail(f'Cashfree did not accept the refund: {r.error} It is listed under Refunds so you can retry it.', 502, code='REFUND_FAILED',
+                return fail(f'{gateways.for_payment(p).label} did not accept the refund: {r.error} It is listed under Refunds so you can retry it.', 502, code='REFUND_FAILED',
                             refund=settlement.serialize_refund(r))
             return ok({'refund': settlement.serialize_refund(r)}, 201)
         except Exception:
@@ -657,7 +658,7 @@ def add_platform_routes(router):
             if action == 'REFUND_RETRIED' and r.status == RefundState.FAILED:
                 return fail(f'It failed again: {r.error}', 502, code='REFUND_FAILED')
             return ok({'refund': settlement.serialize_refund(r)})
-        except cf.CashfreeError as e:
+        except GatewayError as e:
             db.session.rollback()
             return fail(str(e), 502, code='PAYMENT_PROVIDER_ERROR')
         except Exception:
@@ -668,7 +669,7 @@ def add_platform_routes(router):
     def retry(refund_id: str, auth: Auth = Depends(admin)):
         return _one_refund(refund_id, settlement.retry_refund, 'REFUND_RETRIED', auth)
 
-    @router.post('/refunds/{refund_id}/check', summary='Ask Cashfree how a refund is going', dependencies=[rate_limit('30 per minute')])
+    @router.post('/refunds/{refund_id}/check', summary='Ask the gateway how a refund is going', dependencies=[rate_limit('30 per minute')])
     def check(refund_id: str, auth: Auth = Depends(admin)):
         return _one_refund(refund_id, settlement.check_refund, 'REFUND_CHECKED', auth)
 
@@ -722,7 +723,7 @@ def add_platform_routes(router):
         for a, d, x, n in q:
             acc[a][d] += Decimal(str(x))
             acc[a]['n'] += n
-        label = {'GATEWAY': 'Collected at Cashfree (net of refunds)', 'TRANSFER_PROVIDER': 'Collected by the transfer provider',
+        label = {'GATEWAY': 'Collected at the payment gateway (net of refunds)', 'TRANSFER_PROVIDER': 'Collected by the transfer provider',
                  'BILLER_PAYABLE': 'Owed to billers', 'BILLER_SETTLED': 'Paid to billers and banks', 'FEE_REVENUE': 'Platform fees',
                  'TAX_PAYABLE': 'Tax collected on fees', 'PROVIDER_CHARGES': 'Provider charges collected', 'PROMO_EXPENSE': 'Discounts given',
                  'REFUNDS': 'Refunded to customers'}

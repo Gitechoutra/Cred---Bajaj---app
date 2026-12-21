@@ -26,7 +26,7 @@ function RefundList({ f, setF }) {
   if (!data) return <TableSkeleton />;
   const s = data.summary;
   const act = async (r, what) => {
-    const x = await run(`/refunds/${r.id}/${what}`, { key: r.id + what, done: what === "retry" ? "Refund sent to Cashfree again." : undefined });
+    const x = await run(`/refunds/${r.id}/${what}`, { key: r.id + what, done: what === "retry" ? "Refund sent to the payment gateway again." : undefined });
     if (x.ok || x.status === 502) reload();
   };
   return (

@@ -103,7 +103,7 @@ function CaseDialog({ row, onClose, onChanged }) {
             <Tabs id="case" label="Action" value={mode} onChange={(m) => { setMode(m); setErrors({}); }} tabs={[
               { key: "note", label: "Add finding" }, { key: "resolve", label: "Resolve" }, { key: "escalate", label: "Escalate" },
             ]} />
-            {mode === "note" && <FormRow label="What you checked or did" id="pc-note" error={errors.note}><textarea id="pc-note" rows={3} maxLength={2000} value={f.note} onChange={set("note")} className={`${fieldCls(errors.note)} py-3`} placeholder="e.g. Cashfree shows the payment captured; biller rejected it — refund to be initiated" /></FormRow>}
+            {mode === "note" && <FormRow label="What you checked or did" id="pc-note" error={errors.note}><textarea id="pc-note" rows={3} maxLength={2000} value={f.note} onChange={set("note")} className={`${fieldCls(errors.note)} py-3`} placeholder="e.g. The gateway shows the payment captured; biller rejected it — refund to be initiated" /></FormRow>}
             {mode === "resolve" && <FormRow label="Resolution" id="pc-res" error={errors.resolution} hint="Record the actual outcome (e.g. refund reference). This does not move money — it records what happened."><textarea id="pc-res" rows={3} maxLength={2000} value={f.resolution} onChange={set("resolution")} className={`${fieldCls(errors.resolution)} py-3`} /></FormRow>}
             {mode === "escalate" && (
               <>

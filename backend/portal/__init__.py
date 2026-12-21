@@ -27,7 +27,7 @@ TAGS = [
     {'name': 'onboarding', 'description': 'Onboarding progress (account → card → security)'},
     {'name': 'security', 'description': 'MPIN, biometric (WebAuthn) enrolment and device sessions'},
     {'name': 'cards', 'description': 'Credit-card linking (OTP to the verified mobile)'},
-    {'name': 'payments', 'description': 'Cashfree payment webhook (bill payments)'},
+    {'name': 'payments', 'description': 'Payment gateway webhooks (Razorpay, Cashfree)'},
     {'name': 'scan', 'description': 'Scanned UPI QR hand-offs'},
 ]
 

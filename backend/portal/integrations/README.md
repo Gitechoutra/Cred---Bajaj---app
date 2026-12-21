@@ -17,7 +17,7 @@ The Admin panel (Money → Integrations) lists every outside service and its sta
 | BBPS, recharges, DTH, electricity, rent, education | `portal/providers/bill_pay/base.py` (see its README) |
 | Card to bank transfer, bank account check | `portal/providers/card_transfer/base.py` |
 | Card data, statements, bank information, credit bureau, KYC | `base.py` in this folder |
-| Payments and refunds | `portal/helpers/cashfree.py` |
+| Payments and refunds | `portal/helpers/gateways.py` (Razorpay, Cashfree) |
 | Email, SMS | `portal/helpers/email.py`, `portal/helpers/sms.py` |
 
 ## Adding an adapter

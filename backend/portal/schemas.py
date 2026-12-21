@@ -179,7 +179,9 @@ class BillPaymentIn(BillFetchIn):
 
 
 class BillVerifyIn(RequestBody):
-    order_id: Any = _f('The Cashfree order id (transaction ID)')
+    order_id: Any = _f("The gateway's order id")
+    razorpay_payment_id: Any = _f('From Razorpay Checkout')
+    razorpay_signature: Any = _f('From Razorpay Checkout: HMAC-SHA256(order id | payment id)')
 
 
 # ── Card → own bank account transfers (Other Bills) ─────────────────────────

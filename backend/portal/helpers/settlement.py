@@ -15,9 +15,9 @@ from decimal import Decimal
 from sqlalchemy.exc import IntegrityError
 
 from portal import db
-from portal.helpers import cashfree as cf
-from portal.helpers import rewards
+from portal.helpers import gateways, rewards
 from portal.helpers.bill_catalogue import CATEGORY_BY_CODE
+from portal.helpers.gateway_base import GatewayError
 from portal.helpers.validators import money
 from portal.models.base import utcnow
 from portal.models.bill_pay import FulfilmentStatus, PaymentStatus, RefundStatus
@@ -150,12 +150,12 @@ def _refund_totals(txn):
 
 def _send(r, txn):
     try:
-        res = cf.create_refund(txn.provider_order_id, refund_id=r.refund_id, amount=Decimal(r.amount),
-                               note=f'{r.reason or "Refund"} ({txn.receipt_number})') or {}
-        r.provider_ref = str(res.get('cf_refund_id') or r.refund_id)[:64]
+        ref, state = gateways.for_payment(txn).refund(txn, refund_id=r.refund_id, amount=Decimal(r.amount),
+                                                      note=f'{r.reason or "Refund"} ({txn.receipt_number})')
+        r.provider_ref = str(ref or r.refund_id)[:64]
         r.status, r.error = RefundState.PENDING, None
-        apply_refund_state(r, txn, res.get('refund_status'))
-    except cf.CashfreeError as e:
+        apply_refund_state(r, txn, state)
+    except GatewayError as e:
         r.status, r.error = RefundState.FAILED, str(e)[:255]
         app_logger.error(f'[refund] {r.refund_id} failed: {e}')
     _refund_totals(txn)
@@ -202,16 +202,15 @@ def apply_refund_state(r, txn, gateway_status):
 def check_refund(r):
     """Ask the gateway how a refund is going."""
     if r.status == RefundState.PENDING:
-        res = cf.fetch_refund(r.payment.provider_order_id, r.refund_id) or {}
-        apply_refund_state(r, r.payment, res.get('refund_status'))
+        apply_refund_state(r, r.payment, gateways.for_payment(r.payment).refund_status(r))
     return r
 
 
 def refund_webhook(data):
-    """REFUND_STATUS_WEBHOOK. True when it was about one of our refunds."""
+    """Cashfree's REFUND_STATUS_WEBHOOK. True when it was about one of our refunds."""
     d = data.get('refund') if isinstance(data.get('refund'), dict) else {}
     r = Refunds.query.filter_by(refund_id=str(d.get('refund_id') or '')[:40]).first()
-    if r is None or str(d.get('order_id') or '') != r.payment.provider_order_id:
+    if r is None or r.payment.provider != 'CASHFREE' or str(d.get('order_id') or '') != r.payment.provider_order_id:
         return False
     try:
         if d.get('refund_amount') is not None and Decimal(str(d['refund_amount'])).quantize(CENT) != Decimal(r.amount):
@@ -220,6 +219,24 @@ def refund_webhook(data):
     except ArithmeticError:
         return False
     apply_refund_state(r, r.payment, d.get('refund_status'))
+    return True
+
+
+def razorpay_refund_webhook(entity):
+    """refund.created / refund.processed / refund.failed. True when it was about one of our refunds."""
+    notes = entity.get('notes') if isinstance(entity.get('notes'), dict) else {}
+    r = Refunds.query.filter_by(refund_id=str(notes.get('refund_id') or '')[:40]).first()
+    if r is None or r.payment.provider != 'RAZORPAY' or entity.get('payment_id') != r.payment.provider_payment_id:
+        return False
+    if entity.get('amount') != int(Decimal(r.amount) * 100):
+        app_logger.error(f'[refund] webhook amount does not match {r.refund_id}')
+        return False
+    if entity.get('status') == 'failed' and entity.get('id') != r.provider_ref:
+        return True                                          # an earlier try; a retry replaced it
+    if r.status == RefundState.FAILED and entity.get('status') != 'failed':
+        r.status, r.error = RefundState.PENDING, None        # our request timed out, but Razorpay did create it
+    r.provider_ref = str(entity.get('id') or r.provider_ref)[:64]
+    apply_refund_state(r, r.payment, gateways.rz.REFUND_STATUS.get(entity.get('status')))
     return True
 
 

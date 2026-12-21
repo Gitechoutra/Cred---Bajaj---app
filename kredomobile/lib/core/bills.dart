@@ -132,3 +132,6 @@ String validateBillAmount(String raw, Json category, [Json? bill]) {
 
 /// The credit-card-bill biller for a linked card.
 String cardBillerCode(Json card) => 'CREDIT_CARD:${card['provider']?['code'] ?? ''}';
+
+/// The gateway a payment was made with (payment.provider).
+String gatewayName(dynamic provider) => switch (provider) { 'RAZORPAY' => 'Razorpay', 'CASHFREE' => 'Cashfree', _ => 'Payment gateway' };

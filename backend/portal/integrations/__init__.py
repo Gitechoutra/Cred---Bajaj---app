@@ -14,22 +14,18 @@ from portal.settings import config
 READY, SANDBOX, PENDING, UNSUPPORTED = 'READY', 'SANDBOX', 'INTEGRATION_PENDING', 'UNSUPPORTED'
 
 
-def _has(*keys):
-    return all(config.get(k) for k in keys)
-
-
 def catalogue():
-    from portal.helpers.cashfree import environment
+    from portal.helpers import gateways
     from portal.helpers.email import email_configured
     from portal.helpers.sms import sms_configured
     from portal.providers.bill_pay import registry as bills
     from portal.providers.card_transfer import registry as transfers
 
     def bill(*codes):
-        return READY if any(bills.get_provider(c) for c in codes) else PENDING
-    gateway = PENDING
-    if _has('CASHFREE_APP_ID', 'CASHFREE_SECRET_KEY'):
-        gateway = READY if environment() == 'production' else SANDBOX
+        found = [p for p in map(bills.get_provider, codes) if p]
+        return PENDING if not found else SANDBOX if all(getattr(p, 'sandbox', False) for p in found) else READY
+    gw = gateways.active()
+    gateway = {'live': READY, 'test': SANDBOX}.get(gateways.status()['mode'], PENDING)
     transfer = READY if transfers.get_provider() else PENDING
     bbps = 'portal/providers/bill_pay'
     base = 'portal/integrations/base.py'
@@ -37,7 +33,7 @@ def catalogue():
     def row(key, name, status, where, env, note):
         return {'key': key, 'name': name, 'status': status, 'where': where, 'env': env, 'note': note}
     return [
-        row('gateway', 'Payment gateway (Cashfree)', gateway, 'portal/helpers/cashfree.py', ['CASHFREE_APP_ID', 'CASHFREE_SECRET_KEY', 'CASHFREE_ENV'],
+        row('gateway', f'Payment gateway ({gw.label})', gateway, gw.where, ['PAYMENT_GATEWAY', *gw.env],
             'Collects card payments and makes refunds.'),
         row('bbps', 'BBPS bill payments', bill('ELECTRICITY'), bbps, ['BILLPAY_PROVIDER'], 'Pays billers. Needs a contract with a BBPS agent institution.'),
         row('recharge', 'Mobile recharge', bill('MOBILE_PREPAID'), bbps, ['BILLPAY_PROVIDER'], 'Plans and recharges, through the same adapter.'),

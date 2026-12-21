@@ -1,6 +1,9 @@
 /** Bills & Payments helpers. Field rules mirror backend/portal/helpers/bill_forms.py (the server
  *  re-validates everything). Pure functions (unit-tested). */
 
+/** The gateway a payment was made with (payment.provider). */
+export const gatewayName = (provider) => ({ RAZORPAY: "Razorpay", CASHFREE: "Cashfree" }[provider] || "Payment gateway");
+
 export const BILL_STATE = {
   PAID: { label: "Paid", tone: "success" },
   PROCESSING: { label: "Processing", tone: "warning" },

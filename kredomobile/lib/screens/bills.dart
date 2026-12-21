@@ -465,7 +465,7 @@ class BillReceipt extends StatelessWidget {
     final said = '${p['fulfilment_message'] ?? ''}';
     final message = switch (state) {
       'PAID' => 'Paid to ${p['biller_name']}. Keep the biller reference for your records.',
-      'AWAITING_PAYMENT' => "Waiting for you to complete the payment in Cashfree's window.",
+      'AWAITING_PAYMENT' => "Waiting for you to complete the payment in ${gatewayName(p['provider'])}'s window.",
       'CANCELLED' => 'This payment was cancelled before any money was taken.',
       'FAILED' => p['status'] == 'FAILED'
           ? '${p['failure_reason'] ?? "The payment didn't go through. If money left your account, your bank will refund it."}'
@@ -510,7 +510,7 @@ class BillReceipt extends StatelessWidget {
         row('Chosen card', card?['label']),
         if (method.isNotEmpty) row('Paid with', '${titleCase(method)} $used'),
         if (state == 'FAILED' && charged && !wrongCard && !wrongMethod) row("Biller's reason", said),
-        row('Cashfree payment ID', p['provider_payment_id'], mono: true),
+        row('${gatewayName(p['provider'])} payment ID', p['provider_payment_id'], mono: true),
         row('Biller reference', p['fulfilment_ref'], mono: true),
         if (refund != 'NONE') row('Refund', {'REQUESTED': 'On its way', 'PARTIAL': 'Partly refunded', 'REFUNDED': 'Refunded'}[refund] == null ? 'Being handled by support' : '${{'REQUESTED': 'On its way', 'PARTIAL': 'Partly refunded', 'REFUNDED': 'Refunded'}[refund]}${p['refund_ref'] == null ? '' : ' · ${p['refund_ref']}'}'),
         row('Created', fmtDateTime(p['created_at'])),
@@ -583,7 +583,7 @@ class _BillReturnScreenState extends State<BillReturnScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => KPage(title: 'Payment status', text: 'We confirm every payment directly with Cashfree.', children: [KCard(child: error.isNotEmpty ? Note(tone: 'error', text: error) : const Loading(label: 'Checking payment status'))]);
+  Widget build(BuildContext context) => KPage(title: 'Payment status', text: 'We confirm every payment directly with the payment gateway.', children: [KCard(child: error.isNotEmpty ? Note(tone: 'error', text: error) : const Loading(label: 'Checking payment status'))]);
 }
 
 // ── The pay form ──
@@ -591,7 +591,7 @@ const _freq = [('', "Doesn't repeat"), ('MONTHLY', 'Every month'), ('QUARTERLY',
 const _monthly = ['MOBILE_POSTPAID', 'BROADBAND', 'CABLE_TV', 'ELECTRICITY', 'CREDIT_CARD', 'LOAN_REPAYMENT'];
 const _confirmKey = 'payee_account_confirm';
 
-/// A category's own form → fetch the bill, choose a plan or enter an amount → review → MPIN → Cashfree → receipt.
+/// A category's own form → fetch the bill, choose a plan or enter an amount → review → MPIN → payment gateway → receipt.
 /// `saved` pays (or with `edit`, edits) a saved biller.
 class BillFormScreen extends StatefulWidget {
   final String category, saved, issuer, last4;
@@ -782,7 +782,7 @@ class _BillFormScreenState extends State<BillFormScreen> with FollowsPayment {
     return '';
   }
 
-  /// Creates the payment once the MPIN is right, then opens Cashfree. Its window closing proves nothing: the server verifies.
+  /// Creates the payment once the MPIN is right, then opens the payment gateway. Its window closing proves nothing: the server verifies.
   Future<void> pay() async {
     ApiResult? made;
     setState(() => notice = '');
@@ -817,11 +817,12 @@ class _BillFormScreenState extends State<BillFormScreen> with FollowsPayment {
       follow(id);
     }
 
-    if (co['payment_session_id'] == null) return status();
-    final end = await openCashfree('${co['payment_session_id']}', '${co['environment']}');
+    final options = co['provider'] == 'RAZORPAY' ? (co['options'] as Map?)?.cast<String, dynamic>() : null;
+    if (co['payment_session_id'] == null && options == null) return status();
+    final (:end, :signed) = options != null ? await openRazorpay(options) : (end: await openCashfree('${co['payment_session_id']}', '${co['environment']}'), signed: const <String, String>{});
     if (!mounted) return;
     if (end == CheckoutEnd.returned) {
-      final v = await auth.post('/bills/payments/verify', {'order_id': co['order_id']});
+      final v = await auth.post('/bills/payments/verify', {'order_id': co['order_id'], ...signed});
       if (!mounted) return;
       if (v.ok) payment = (v.data['payment'] as Map).cast<String, dynamic>();
       return status();
@@ -1058,7 +1059,7 @@ class _BillFormScreenState extends State<BillFormScreen> with FollowsPayment {
     return _gap(FieldShell(
       label: 'Pay with',
       error: cardErr,
-      hint: "${bankOnly ? "A credit card can't be used to pay off a credit card. " : ''}You'll finish in Cashfree's secure window. Kredo never sees your card number, CVV, UPI PIN or OTP.",
+      hint: "${bankOnly ? "A credit card can't be used to pay off a credit card. " : ''}You'll finish in the payment gateway's secure window. Kredo never sees your card number, CVV, UPI PIN or OTP.",
       child: Column(children: [
         ChoiceTile(on: payCard == 'BANK', leading: const IconTile(LucideIcons.landmark, size: 36), title: 'Bank account', sub: 'UPI, net banking or debit card', onTap: () => choose('BANK')),
         if (!bankOnly)
@@ -1106,7 +1107,7 @@ class _BillFormScreenState extends State<BillFormScreen> with FollowsPayment {
         if (r['due_date'] != null) KRow('Due date', fmtDate(r['due_date'])),
         FeeLines(r),
         KRow('Pay with', '${r['pay_label']}'),
-        KRow('Via', 'Cashfree secure checkout${r['mode'] == 'test' ? ' (sandbox)' : ''}'),
+        KRow('Via', '${r['gateway'] ?? 'Cashfree'} secure checkout${r['mode'] == 'test' ? ' (sandbox)' : ''}'),
       ]),
       SavingsBox(rewards: (r['rewards'] as Map?)?.cast<String, dynamic>(), busy: busy.isNotEmpty, onChange: reprice),
       if (saved == null)
@@ -1117,8 +1118,8 @@ class _BillFormScreenState extends State<BillFormScreen> with FollowsPayment {
       if (notice.isNotEmpty) Note(tone: 'error', text: notice),
       if (!live) Note(tone: 'warn', text: '${r['reason'] ?? ''}'),
       Muted(
-        "Cashfree's secure window opens next. Your payment details are entered there, never in Kredo.${r['card'] != null ? ' Pay with your ${r['card']['label']} there; if another card or method is used, ${transfer ? "the money isn't sent" : "the bill isn't paid"} and the full amount is refunded.' : code == 'CREDIT_CARD' ? ' Pay by UPI, net banking or debit card; a payment made on credit is refunded in full.' : ''} "
-        '${transfer ? 'The transfer is marked done only after Cashfree confirms the payment and the payout partner confirms the money reached this account.' : 'Your bill is marked paid only after Cashfree confirms the payment and the biller accepts it.'}',
+        "${r['gateway'] ?? 'Cashfree'}'s secure window opens next. Your payment details are entered there, never in Kredo.${r['card'] != null ? ' Pay with your ${r['card']['label']} there; if another card or method is used, ${transfer ? "the money isn't sent" : "the bill isn't paid"} and the full amount is refunded.' : code == 'CREDIT_CARD' ? ' Pay by UPI, net banking or debit card; a payment made on credit is refunded in full.' : ''} "
+        '${transfer ? 'The transfer is marked done only after ${r['gateway'] ?? 'Cashfree'} confirms the payment and the payout partner confirms the money reached this account.' : 'Your bill is marked paid only after ${r['gateway'] ?? 'Cashfree'} confirms the payment and the biller accepts it.'}',
         size: 12,
       ),
       SlideToPay(label: 'Slide to ${transfer ? 'transfer' : 'pay'} ${fmtINR(r['total'])}', loading: paying, onConfirm: live && busy.isEmpty ? pay : null),

@@ -36,6 +36,8 @@ android {
         release {
             // Test builds use the public debug key. Sign with your own key before publishing.
             signingConfig = signingConfigs.getByName("debug")
+            // Razorpay's checkout talks to its own page by name, so its code must not be renamed or removed.
+            proguardFiles("proguard-rules.pro")
         }
     }
 }

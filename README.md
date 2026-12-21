@@ -173,9 +173,14 @@ verification) is stored. The MPIN and biometrics are the app lock when the app i
 Gmail: `smtp.gmail.com`, port 587 (STARTTLS) and an app password. The app refuses to start with `APP_ENV=PROD`
 while either provider is `console`.
 
-## Payments (Cashfree)
+## Payments
 
-Bills & Payments are paid with a credit card through **Cashfree Payment Gateway** (sandbox or production).
+`PAYMENT_GATEWAY` in `backend/.env` chooses who collects new payments: `razorpay` or `cashfree`. Every payment stays with the
+gateway that took it. Cashfree is the real gateway; **Razorpay is only for testing, see [docs/RAZORPAY_TEST_MODE.md](docs/RAZORPAY_TEST_MODE.md).**
+
+### Cashfree
+
+With `PAYMENT_GATEWAY=cashfree`, Bills & Payments are collected through **Cashfree Payment Gateway** (sandbox or production).
 
 1. The customer picks one of their own linked credit cards to pay with (`card_id` from `GET /v1/cards`; no linked
    card → no payment). `POST /v1/bills/payments/review` → fee and total. `POST /v1/bills/payments/session` creates a Cashfree order

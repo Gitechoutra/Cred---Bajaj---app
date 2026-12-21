@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -33,6 +34,31 @@ Future<CheckoutEnd> openCashfree(String session, String environment) => _open(_C
   } catch (e) { fail(); }
 </script></body></html>''',
     ));
+
+/// Razorpay's own checkout, for the order our server made. `signed` is what Razorpay hands back after a payment; the server checks its
+/// signature, and asks Razorpay itself, before anything counts as paid.
+Future<({CheckoutEnd end, Map<String, String> signed})> openRazorpay(Map<String, dynamic> options) async {
+  final done = Completer<({CheckoutEnd end, Map<String, String> signed})>();
+  void finish(CheckoutEnd end, [Map<String, String> signed = const {}]) {
+    if (!done.isCompleted) done.complete((end: end, signed: signed));
+  }
+
+  // Holding the session open while the customer types in Razorpay's window: their taps aren't seen by Kredo.
+  final keepAwake = Timer.periodic(const Duration(minutes: 1), (_) => auth.touched());
+  Razorpay? window;
+  runZonedGuarded(() {
+    window = Razorpay()
+      ..on(Razorpay.EVENT_PAYMENT_SUCCESS, (PaymentSuccessResponse r) => finish(CheckoutEnd.returned, {'razorpay_payment_id': r.paymentId ?? '', 'razorpay_signature': r.signature ?? ''}))
+      ..on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse r) => finish([Razorpay.INVALID_OPTIONS, Razorpay.TLS_ERROR].contains(r.code) ? CheckoutEnd.failed : CheckoutEnd.closed))
+      ..on(Razorpay.EVENT_EXTERNAL_WALLET, (ExternalWalletResponse _) => finish(CheckoutEnd.closed))
+      ..open(options);
+  }, (_, _) => finish(CheckoutEnd.failed));
+  final end = await done.future;
+  keepAwake.cancel();
+  window?.clear();
+  auth.touched();
+  return end;
+}
 
 /// A transfer provider's page, where the card charge is authorised.
 Future<CheckoutEnd> openPartnerPage(Uri url) => _open(_CheckoutPage(title: 'Secure payment page', url: url));

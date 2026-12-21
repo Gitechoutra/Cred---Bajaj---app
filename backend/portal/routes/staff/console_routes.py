@@ -50,7 +50,7 @@ S, F, T = PaymentStatus, FulfilmentStatus, TransferStatus
 BP, CT, QR = BillPayments, CardTransfers, QrPayments
 ZERO = Decimal('0')
 
-# One meaning of "status" across products. A bill is SUCCESS only when Cashfree collected it AND the biller
+# One meaning of "status" across products. A bill is SUCCESS only when the gateway collected it AND the biller
 # accepted it; a scanned UPI code is only handed to the customer's UPI app, so its outcome is unknown.
 BILL_STATUS = {
     'SUCCESS': and_(BP.status == S.SUCCESS, BP.fulfilment_status == F.SUCCESS),
@@ -377,6 +377,7 @@ PERMISSIONS = [
 
 
 def system_status():
+    from portal.helpers import gateways
     from portal.helpers.bill_catalogue import CATEGORIES
     from portal.helpers.email import email_configured
     from portal.helpers.sms import sms_configured
@@ -394,9 +395,9 @@ def system_status():
     return [
         {'key': 'environment', 'label': 'Environment', 'value': c.get('APP_ENV'), 'ok': True,
          'hint': 'DEV / TEST / PROD — set by APP_ENV.'},
-        {'key': 'gateway', 'label': 'Payment gateway (Cashfree)', 'ok': gw['configured'],
+        {'key': 'gateway', 'label': f"Payment gateway ({gw['label']})", 'ok': gw['configured'],
          'value': f"Configured · {gw['mode']}" if gw['configured'] else 'Not configured',
-         'hint': 'CASHFREE_APP_ID / CASHFREE_SECRET_KEY / CASHFREE_ENV'},
+         'hint': 'PAYMENT_GATEWAY / ' + gateways.active().hint},
         {'key': 'billpay', 'label': 'Bill-payment provider (BBPS)', 'ok': bill_registry.get_provider() is not None,
          'value': f"{c.get('BILLPAY_PROVIDER') or 'None'} · {live} of {len(CATEGORIES)} bill types live",
          'hint': 'BILLPAY_PROVIDER — bills stay "not available" until it is configured.'},

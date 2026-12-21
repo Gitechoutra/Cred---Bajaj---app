@@ -87,7 +87,7 @@ def customer_detail(u):
 
 
 def payment_stats(since=None):
-    """Bill payments collected through Cashfree, by collection status."""
+    """Bill payments collected through the payment gateway, by collection status."""
     def q(*statuses):
         x = (db.session.query(func.count(BillPayments.bill_payment_id), func.coalesce(func.sum(BillPayments.total), 0))
              .filter(BillPayments.status.in_(statuses)))

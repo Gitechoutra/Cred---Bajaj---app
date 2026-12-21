@@ -7,7 +7,8 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtDateTime, fmtINR, titleCase } from "../../utils/format";
 import { loadCashfree } from "../../utils/cashfree";
-import { BILL_STATE, DUE_STATE, dueText } from "../../utils/bills";
+import { openRazorpay } from "../../utils/razorpay";
+import { BILL_STATE, DUE_STATE, dueText, gatewayName } from "../../utils/bills";
 import {
   Badge, Banner, Button, Card, ConfirmDialog, EmptyState, Row, Skeleton, inputCls, useToast,
 } from "../../components/ui";
@@ -24,11 +25,11 @@ import { prefersReduced } from "../../motion/reveal";
 const REFUND_LABEL = { REQUESTED: "On its way", PARTIAL: "Partly refunded", REFUNDED: "Refunded" };
 const OPEN = ["AWAITING_PAYMENT", "PROCESSING"];
 
-/* ── checkout (Cashfree) ────────────────────────────────────────────────── */
+/* ── checkout (Razorpay or Cashfree) ────────────────────────────────────── */
 
 /**
- * Starts a bill payment: POST /bills/payments/session → Cashfree's secure pop-up → the server
- * verifies with Cashfree and only then pays the biller. The pop-up's own result is never trusted.
+ * Starts a bill payment: POST /bills/payments/session → the gateway's secure pop-up → the server
+ * verifies with the gateway and only then pays the biller. The pop-up's own result is never trusted.
  */
 export function useBillCheckout({ onFinished } = {}) {
   const { api } = useAuth();
@@ -50,8 +51,9 @@ export function useBillCheckout({ onFinished } = {}) {
   }, [api, onFinished]);
 
   /** Returns an error message when the MPIN was refused (ask again). `onSession` runs once the payment is
-   *  created, or failed for another reason: the MPIN dialog can close. */
-  const start = async (body, { onSession } = {}) => {
+   *  created, or failed for another reason: the MPIN dialog can close. `onCancelled`: this payment is over, so the next try
+   *  needs a new idempotency key. */
+  const start = async (body, { onSession, onCancelled } = {}) => {
     if (busy) return "";
     setBusy(true); setNotice("");
     const r = await api("/bills/payments/session", { method: "POST", body });
@@ -69,9 +71,22 @@ export function useBillCheckout({ onFinished } = {}) {
     const closed = async (message = "Payment cancelled. No money was taken.") => {
       setBusy(false);
       const c = await api(`/bills/payments/${pid}/cancel`, { method: "POST" });
-      if (c.ok && c.data.payment.state === "CANCELLED") { setNotice(message); setTxn(null); return; }
+      if (c.ok && c.data.payment.state === "CANCELLED") { setNotice(message); setTxn(null); onCancelled?.(); return; }
       setShowStatus(true); poll(pid);
     };
+    const verify = async (signed) => {
+      setShowStatus(true); setBusy(false);
+      const v = await api("/bills/payments/verify", { method: "POST", body: { order_id: co.order_id, ...signed } });
+      if (v.ok) setTxn(v.data.payment);
+      poll(pid);
+      return "";
+    };
+    if (co.provider === "RAZORPAY" && co.options) {
+      const end = await openRazorpay(co.options);
+      if (end?.paid) return verify({ razorpay_payment_id: end.paid.razorpay_payment_id, razorpay_signature: end.paid.razorpay_signature });
+      await closed(end ? undefined : "Couldn't load the secure payment window. Check your connection and try again.");
+      return "";
+    }
     if (!co.payment_session_id) { setBusy(false); setShowStatus(true); poll(pid); return ""; }
     const cashfree = await loadCashfree(co.environment);
     if (!cashfree) { await closed("Couldn't load the secure payment window. Check your connection and try again."); return ""; }
@@ -82,13 +97,7 @@ export function useBillCheckout({ onFinished } = {}) {
       result = { error: true };
     }
     if (result?.redirect) return "";                             // the return page resumes
-    if (result?.paymentDetails) {
-      setShowStatus(true); setBusy(false);
-      const v = await api("/bills/payments/verify", { method: "POST", body: { order_id: co.order_id } });
-      if (v.ok) setTxn(v.data.payment);
-      poll(pid);
-      return "";
-    }
+    if (result?.paymentDetails) return verify();
     await closed();
     return "";
   };
@@ -123,7 +132,7 @@ export function BillReceipt({ p }) {
     PROCESSING: p.status === "SUCCESS"
       ? "Your payment is confirmed and the biller is processing it. This updates automatically — please don't pay again."
       : "Waiting for confirmation from the payment provider. This updates automatically — please don't pay again.",
-    AWAITING_PAYMENT: "Waiting for you to complete the payment in Cashfree's window.",
+    AWAITING_PAYMENT: `Waiting for you to complete the payment in ${gatewayName(p.provider)}'s window.`,
     CANCELLED: "This payment was cancelled before any money was taken.",
     FAILED: p.status === "FAILED" ? (p.failure_reason || "The payment didn't go through. If money left your account, your bank will refund it.")
       : wrongCard || wrongMethod ? p.fulfilment_message
@@ -167,7 +176,7 @@ export function BillReceipt({ p }) {
         {p.card && <Row k="Chosen card" v={p.card.label} />}
         {p.payment_method && <Row k="Paid with" v={`${titleCase(p.payment_method)}${p.card_used ? ` ${p.card_used}` : ""}`} />}
         {p.state === "FAILED" && p.status === "SUCCESS" && !wrongCard && !wrongMethod && p.fulfilment_message && <Row k="Biller's reason" v={p.fulfilment_message} />}
-        {p.provider_payment_id && <Row k="Cashfree payment ID" v={<span className="font-mono text-xs">{p.provider_payment_id}</span>} />}
+        {p.provider_payment_id && <Row k={`${gatewayName(p.provider)} payment ID`} v={<span className="font-mono text-xs">{p.provider_payment_id}</span>} />}
         {p.fulfilment_ref && <Row k="Biller reference" v={<span className="font-mono text-xs">{p.fulfilment_ref}</span>} />}
         {p.refund_status !== "NONE" && <Row k="Refund" v={REFUND_LABEL[p.refund_status] ? `${REFUND_LABEL[p.refund_status]}${p.refund_ref ? ` · ${p.refund_ref}` : ""}` : "Being handled by support"} />}
         <Row k="Created" v={fmtDateTime(p.created_at)} />
@@ -237,7 +246,7 @@ export function BillReturnPage() {
   }, [api, orderId, navigate]);
   return (
     <>
-      <PageHeader title="Payment status" text="We confirm every payment directly with Cashfree." />
+      <PageHeader title="Payment status" text="We confirm every payment directly with the payment gateway." />
       <Card className="p-5 sm:p-6 max-w-xl">
         {error ? <Banner tone="error">{error}</Banner> : (
           <div className="flex items-center justify-center gap-2.5 py-12 text-muted text-sm" role="status">

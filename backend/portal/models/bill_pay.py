@@ -2,10 +2,10 @@
 
 bill_categories / billers  master data, synced from portal/helpers/bill_catalogue.py by the seeder
 saved_billers              a customer's saved bills (identifiers encrypted, shown masked)
-bill_payments              every bill payment: collection through Cashfree (status) and payment of
+bill_payments              every bill payment: collection through the gateway in `provider` (status) and payment of
                            the biller through the bill-payment provider (fulfilment_status)
 
-A bill counts as PAID only when Cashfree confirmed the collection server-to-server AND the
+A bill counts as PAID only when the gateway confirmed the collection server-to-server AND the
 bill-payment provider confirmed the biller was paid. Neither is ever inferred from the browser.
 """
 
@@ -17,10 +17,10 @@ from .base import CrudMixin, utcnow, new_public_id
 
 
 class PaymentStatus:
-    """Collection status of a bill payment at Cashfree (bill_payments.status)."""
+    """Collection status of a bill payment at its gateway (bill_payments.status)."""
     CREATED = 'CREATED'        # order created, user has not paid yet
     PENDING = 'PENDING'        # payment authorised / awaiting capture or confirmation
-    SUCCESS = 'SUCCESS'        # captured — confirmed server-to-server with Cashfree
+    SUCCESS = 'SUCCESS'        # captured — confirmed server-to-server with the gateway
     FAILED = 'FAILED'
     CANCELLED = 'CANCELLED'    # order abandoned with no payment attempt
 
@@ -36,7 +36,7 @@ class FulfilmentStatus:
 
 class RefundStatus:
     NONE = 'NONE'
-    REQUESTED = 'REQUESTED'        # refund created at Cashfree
+    REQUESTED = 'REQUESTED'        # refund created at the gateway
     FAILED = 'FAILED'              # refund could not be created — support follows up
     PARTIAL = 'PARTIAL'            # part of the money returned
     REFUNDED = 'REFUNDED'          # all of the money returned
@@ -129,12 +129,12 @@ class BillPayments(CrudMixin, Base):
     discount = sa.Column(sa.Numeric(14, 2), nullable=False, default=0, server_default='0')
     fee_snapshot = sa.Column(sa.JSON, nullable=True)                      # the rule this was priced with
 
-    provider = sa.Column(sa.String(30), nullable=False, default='CASHFREE')
+    provider = sa.Column(sa.String(30), nullable=False, default='CASHFREE')    # CASHFREE | RAZORPAY
     provider_mode = sa.Column(sa.String(10), nullable=False, default='test')
     provider_order_id = sa.Column(sa.String(64), unique=True, nullable=False)
     provider_payment_id = sa.Column(sa.String(64), unique=True, nullable=True)
     payment_method = sa.Column(sa.String(30), nullable=True)
-    # The linked credit card the customer chose to pay with, and the last 4 digits of the card Cashfree
+    # The linked credit card the customer chose to pay with, and the last 4 digits of the card the gateway
     # reports was actually charged. The biller is paid only when they match; otherwise the money is refunded.
     card_id = sa.Column(sa.Integer, sa.ForeignKey('linked_cards.card_id'), nullable=True, index=True)
     # CARD (a linked credit card) | BANK (UPI, net banking or debit card); NULL on older payments = CARD.

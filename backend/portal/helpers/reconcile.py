@@ -13,8 +13,8 @@ from decimal import Decimal
 from sqlalchemy import and_, func, or_
 
 from portal import db
-from portal.helpers import cashfree as cf
-from portal.helpers import settlement
+from portal.helpers import gateways, settlement
+from portal.helpers.gateway_base import GatewayError
 from portal.models.base import utcnow
 from portal.models.bill_pay import BillPayments, FulfilmentStatus, PaymentStatus
 from portal.models.card_transfers import CardTransfers, TransferStatus
@@ -29,7 +29,7 @@ EXPIRE_AFTER = timedelta(hours=24)
 
 
 def run(staff_id=None):
-    from portal.routes.bills.routes import fulfil, gateway_config, reconcile_fulfilment, reconcile_gateway
+    from portal.routes.bills.routes import fulfil, reconcile_fulfilment, reconcile_gateway
     from portal.routes.card_transfers.routes import reconcile as reconcile_transfer
     rec = ReconciliationRuns(started_by=staff_id)
     db.session.add(rec)
@@ -47,7 +47,7 @@ def run(staff_id=None):
                 db.session.commit()
                 if state(row) != before:
                     n['updated'] += 1
-            except (cf.CashfreeError, TransferProviderError, ValueError) as e:
+            except (GatewayError, TransferProviderError, ValueError) as e:
                 db.session.rollback()
                 n['errors'] += 1
                 problems.append({'ref': label, 'problem': f'Could not be checked: {str(e)[:120] or e.__class__.__name__}'})
@@ -60,7 +60,7 @@ def run(staff_id=None):
     B, S, F = BillPayments, PaymentStatus, FulfilmentStatus
 
     def bill(p):
-        if gateway_config()['configured'] and p.status in S.OPEN:
+        if gateways.for_payment(p).configured() and p.status in S.OPEN:
             reconcile_gateway(p)
             if p.status == S.CREATED and now - p.created_at > EXPIRE_AFTER:
                 p.status, p.failure_reason = S.CANCELLED, 'The payment window expired.'

@@ -54,7 +54,7 @@ export function PaymentIssues({ onOpenCustomer }) {
   if (error) return <Banner tone="error">{error}</Banner>;
   if (loading && !data) return <Skeleton className="h-64" />;
   const sections = [
-    ["stuck", "Stuck in progress", "Collected or pending for over 30 minutes without a final result. Check them in Cashfree / the biller.", Clock],
+    ["stuck", "Stuck in progress", "Collected or pending for over 30 minutes without a final result. Check them in the payment gateway / the biller.", Clock],
     ["failed", "Failed payments", "Declined at the gateway, or refused by the biller (refunded).", XCircle],
     ["refunds", "Refunds", "Bill payments refunded because the biller declined them.", RotateCcw],
   ];

@@ -75,6 +75,7 @@ class PayResult:
 
 class BillPayProvider(ABC):
     name: str = ''
+    sandbox: bool = False                    # a test stand-in that pays nobody
     categories: tuple = ()                   # bill categories this adapter can pay
 
     def is_configured(self) -> bool:

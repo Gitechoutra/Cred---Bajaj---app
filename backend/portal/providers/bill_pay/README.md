@@ -1,6 +1,6 @@
 # Bill-payment providers
 
-Kredo collects the customer's money through **Cashfree PG** (already integrated). Paying the
+Kredo collects the customer's money through **Razorpay or Cashfree** (already integrated). Paying the
 **biller** needs a separate, licensed partner. Until one is integrated, every bill category
 reports *"Live bill payment is not available yet"* and the server refuses to create a payment,
 so no money is ever collected for a bill that cannot be paid.
@@ -26,13 +26,16 @@ Every response is validated by `registry.valid_bill / valid_plans / valid_result
 ## Payment lifecycle
 
 ```
-session → Cashfree order (status CREATED)
-        → customer pays in Cashfree checkout
-        → /bills/payments/verify or webhook: Cashfree confirms SUCCESS (server-to-server)
+session → gateway order (status CREATED)
+        → customer pays in the gateway's checkout
+        → /bills/payments/verify or webhook: the gateway confirms SUCCESS (server-to-server)
         → provider.pay(txn_ref)                    fulfilment PENDING
         → SUCCESS: bill PAID, receipt shows the biller reference
-        → FAILED : refund created at Cashfree      (refund_status REQUESTED)
+        → FAILED : refund created at the gateway   (refund_status REQUESTED)
 ```
+
+`BILLPAY_PROVIDER=sandbox` (`sandbox.py`) is a stand-in for testing payments. It pays **nobody**, works only while the gateway is
+in test mode, and is refused when `APP_ENV=PROD`.
 
 Tests use an in-process fake adapter through `registry.set_test_provider()`, which is refused
 unless `TESTING` is on.

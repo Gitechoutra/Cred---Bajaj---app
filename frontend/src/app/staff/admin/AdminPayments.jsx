@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { AlertTriangle, ArrowLeft, Copy, Download, ExternalLink, Receipt } from "lucide-react";
 import { Button, Skeleton, useToast } from "../../components/ui";
 import { fmtDateTime, fmtINR, titleCase } from "../../utils/format";
+import { gatewayName } from "../../utils/bills";
 import { useStaff } from "../StaffAuth";
 import { PaymentIssues } from "../StaffDesk";
 import {
@@ -206,7 +207,7 @@ export function AdminPayment() {
             <span className="text-xs text-muted">ID <Copyable v={p.transaction_id || p.id} /></span>
           </div>
         </div>
-        {data.kind === "BILL" && p.provider_mode === "test" && <p className="text-xs text-warning-fg mt-3">Cashfree sandbox (test mode) — no real money moved.</p>}
+        {data.kind === "BILL" && p.provider_mode === "test" && <p className="text-xs text-warning-fg mt-3">{gatewayName(p.provider)} test mode — no real money moved.</p>}
         {data.kind === "SCAN" && <p className="text-xs text-muted mt-3">The customer was handed to their UPI app to pay; Kredo does not see the UPI outcome or move this money.</p>}
       </div>
 
@@ -222,13 +223,13 @@ export function AdminPayment() {
             <PriceRows p={p} />
             <KV k="Chosen card" v={p.card?.label} />
             <KV k="Paid with" v={p.payment_method ? `${titleCase(p.payment_method)}${p.card_used ? ` ${p.card_used}` : ""}` : null} />
-            <KV k="Collection (Cashfree)" v={titleCase(p.status)} />
+            <KV k={`Collection (${gatewayName(p.provider)})`} v={titleCase(p.status)} />
             <KV k="Biller confirmation" v={titleCase(p.fulfilment_status)} />
             {p.fulfilment_message && <KV k="Biller message" v={p.fulfilment_message} />}
             {p.failure_reason && <KV k="Failure reason" v={<span className="text-danger-fg">{p.failure_reason}</span>} />}
             <KV k="Refund" v={p.refund_status === "NONE" ? "None" : `${REFUND_LABEL[p.refund_status] || titleCase(p.refund_status)}${p.refund_ref ? ` · ${p.refund_ref}` : ""}`} />
-            <KV k="Cashfree order" v={<Copyable v={p.provider_order_id} />} />
-            <KV k="Cashfree payment" v={<Copyable v={p.provider_payment_id} />} />
+            <KV k={`${gatewayName(p.provider)} order`} v={<Copyable v={p.provider_order_id} />} />
+            <KV k={`${gatewayName(p.provider)} payment`} v={<Copyable v={p.provider_payment_id} />} />
             <KV k="Biller reference" v={<Copyable v={p.fulfilment_ref} />} />
             <KV k="Created" v={fmtDateTime(p.created_at)} />
             <KV k="Completed" v={p.completed_at ? fmtDateTime(p.completed_at) : null} />

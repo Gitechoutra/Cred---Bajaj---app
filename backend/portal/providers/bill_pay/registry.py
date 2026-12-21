@@ -20,8 +20,10 @@ def register(cls):
 
 
 def _load_builtin():
-    """Register real adapters here (see README.md). None is integrated yet, so every bill
-    category reports 'live payment unavailable'."""
+    """Register real adapters here (see README.md). None is integrated yet, so every bill category reports
+    'live payment unavailable', unless BILLPAY_PROVIDER=sandbox (test mode only: it pays nobody)."""
+    from .sandbox import SandboxBillPay
+    _ADAPTERS.setdefault(SandboxBillPay.name, SandboxBillPay)
 
 
 def get_provider(category=None):

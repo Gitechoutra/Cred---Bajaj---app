@@ -18,6 +18,7 @@ limits==5.8.0            # rate limiting
 
 # Integrations / config / CLI
 requests==2.34.2
+razorpay==2.0.2          # Razorpay's official SDK
 python-dotenv==1.2.4
 click==8.5.1
 

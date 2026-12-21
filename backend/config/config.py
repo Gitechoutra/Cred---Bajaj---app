@@ -131,7 +131,19 @@ class BaseConfig:
     # would publish every endpoint (incl. Admin / Support). API_DOCS_ENABLED=true turns them on.
     API_DOCS_ENABLED = _bool('API_DOCS_ENABLED', os.getenv('APP_ENV', 'DEV').upper() != 'PROD')
 
-    # ── Payments (Cashfree Payment Gateway) ───────────────────────────────
+    # ── Payments ──────────────────────────────────────────────────────────
+    # Who collects NEW payments: razorpay | cashfree. Payments already made stay with their own gateway.
+    PAYMENT_GATEWAY = os.getenv('PAYMENT_GATEWAY', '').strip().lower() or 'cashfree'
+    # test | live. test refuses live keys, so no real money can be collected. Empty = test for Razorpay
+    # (Cashfree keeps following CASHFREE_ENV).
+    PAYMENT_MODE = os.getenv('PAYMENT_MODE', '').strip().lower()
+    # Razorpay Dashboard (Test Mode) → Account & Settings → API Keys / Webhooks. The key id is public; the key
+    # secret and the webhook secret (your own choice, typed into the dashboard's webhook form) are not.
+    RAZORPAY_KEY_ID = os.getenv('RAZORPAY_KEY_ID', '').strip()
+    RAZORPAY_KEY_SECRET = os.getenv('RAZORPAY_KEY_SECRET', '').strip()
+    RAZORPAY_WEBHOOK_SECRET = os.getenv('RAZORPAY_WEBHOOK_SECRET', '').strip()
+
+    # ── Cashfree Payment Gateway ───────────────────────────────
     # App ID / Secret key: Cashfree Merchant Dashboard → Payment Gateway → Developers → API Keys.
     # The secret also verifies webhook signatures. Sandbox and production keys are different.
     CASHFREE_APP_ID = os.getenv('CASHFREE_APP_ID', '').strip()
@@ -182,6 +194,11 @@ class TestingConfig(BaseConfig):
     RATELIMIT_ENABLED = False
     SMS_PROVIDER = 'console'
     EMAIL_PROVIDER = 'console'
+    PAYMENT_GATEWAY = 'cashfree'                   # tests/test_razorpay.py switches to razorpay
+    PAYMENT_MODE = 'test'
+    RAZORPAY_KEY_ID = ''
+    RAZORPAY_KEY_SECRET = ''
+    RAZORPAY_WEBHOOK_SECRET = ''
     CASHFREE_APP_ID = 'TEST_APP_ID'
     CASHFREE_SECRET_KEY = 'test_cashfree_secret'
     CASHFREE_ENV = 'sandbox'
@@ -263,5 +280,19 @@ def validate_config(c):
             problems.append('CASHFREE_NOTIFY_URL (must be https in PROD)')
     if c.get('CASHFREE_ENV') not in ('sandbox', 'production'):
         problems.append('CASHFREE_ENV (must be sandbox or production)')
+    gateway, mode, key = c.get('PAYMENT_GATEWAY'), c.get('PAYMENT_MODE') or '', c.get('RAZORPAY_KEY_ID') or ''
+    if gateway not in ('razorpay', 'cashfree'):
+        problems.append('PAYMENT_GATEWAY (must be razorpay or cashfree)')
+    if mode not in ('', 'test', 'live'):
+        problems.append('PAYMENT_MODE (must be test or live)')
+    if key and not key.startswith('rzp_live_' if mode == 'live' else 'rzp_test_'):
+        problems.append('RAZORPAY_KEY_ID (PAYMENT_MODE=test needs an rzp_test_ key, live an rzp_live_ key)')
+    if gateway == 'cashfree' and mode == 'test' and c.get('CASHFREE_ENV') == 'production':
+        problems.append('CASHFREE_ENV (production is not allowed while PAYMENT_MODE=test)')
+    if c['APP_ENV'] == 'PROD':
+        if c.get('BILLPAY_PROVIDER') == 'sandbox':
+            problems.append('BILLPAY_PROVIDER (sandbox pays nobody and is not allowed in PROD)')
+        if gateway == 'razorpay' and key and not c.get('RAZORPAY_WEBHOOK_SECRET'):
+            problems.append('RAZORPAY_WEBHOOK_SECRET')
     if problems:
         raise RuntimeError('Missing/unsafe configuration: ' + ', '.join(problems))

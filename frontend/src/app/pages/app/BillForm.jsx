@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtINR } from "../../utils/format";
 import { newIdempotencyKey } from "../../utils/validation";
 import { preloadCashfree } from "../../utils/cashfree";
+import { loadRazorpay } from "../../utils/razorpay";
 import { cardBillerCode, detailsFrom, validateBillAmount, validateForm } from "../../utils/bills";
 import { BankLogo } from "../../components/BankLogo";
 import { SlideToPay } from "../../components/SlideToPay";
@@ -144,7 +145,7 @@ function PayWith({ value, onChange, error, bankOnly }) {
         ))}
       </div>
       {error ? <p className="text-xs text-danger mt-1.5" role="alert">{error}</p>
-        : <p className="text-xs text-muted mt-1.5">{bankOnly ? "A credit card can't be used to pay off a credit card. " : ""}You'll finish in Cashfree's secure window. Kredo never sees your card number, CVV, UPI PIN or OTP.</p>}
+        : <p className="text-xs text-muted mt-1.5">{bankOnly ? "A credit card can't be used to pay off a credit card. " : ""}You'll finish in the payment gateway's secure window. Kredo never sees your card number, CVV, UPI PIN or OTP.</p>}
     </div>
   );
 }
@@ -152,7 +153,7 @@ function PayWith({ value, onChange, error, bankOnly }) {
 /* ── the page ───────────────────────────────────────────────────────────── */
 
 /** /dashboard/bill-pay/:category — the category's own form → fetch bill / choose plan / amount →
- *  review → Cashfree → receipt. ?saved=<id> pays (or with &edit=1 edits) a saved biller. */
+ *  review → payment gateway → receipt. ?saved=<id> pays (or with &edit=1 edits) a saved biller. */
 export function BillCategoryPage() {
   const { category: slug } = useParams();
   const [params] = useSearchParams();
@@ -301,7 +302,7 @@ export function BillCategoryPage() {
     setBusy("");
     if (!r.ok) { serverErrors(r); return; }
     idem.current = newIdempotencyKey();
-    preloadCashfree();
+    if (r.data.gateway === "Razorpay") loadRazorpay(); else preloadCashfree();        // warm it up during the review
     setReview({ ...r.data, body });
   };
   /** Coupon / points changed on the review step: the server prices it again. Resolves to an error message or "". */
@@ -318,7 +319,7 @@ export function BillCategoryPage() {
   const pay = (mpin) => checkout.start({
     ...review.body, mpin, idempotency_key: idem.current,
     ...(saved ? { saved_biller_id: saved.id } : save ? { save: true, nickname: nickname.trim() || undefined } : {}),
-  }, { onSession: () => setAskMpin(false) });
+  }, { onSession: () => setAskMpin(false), onCancelled: () => { idem.current = newIdempotencyKey(); } });
   const saveBiller = async () => {
     if (!checkForm()) return;
     setBusy("save"); setBanner("");
@@ -391,7 +392,7 @@ export function BillCategoryPage() {
                 {review.due_date && <Row k="Due date" v={fmtDate(review.due_date)} />}
                 <FeeLines q={review} />
                 <Row k="Pay with" v={review.pay_label} />
-                <Row k="Via" v={`Cashfree secure checkout${review.mode === "test" ? " (sandbox)" : ""}`} />
+                <Row k="Via" v={`${review.gateway} secure checkout${review.mode === "test" ? " (sandbox)" : ""}`} />
               </div>
               <SavingsBox rewards={review.rewards} onChange={reprice} busy={busy === "reprice" || checkout.busy} />
               {!saved && (
@@ -405,12 +406,12 @@ export function BillCategoryPage() {
               {checkout.notice && <Banner tone="error">{checkout.notice}</Banner>}
               {!review.live && <Banner tone="warn">{review.reason}</Banner>}
               <p className="text-xs text-muted leading-relaxed">
-                Cashfree's secure window opens next. Your payment details are entered there, never in Kredo.
+                {review.gateway}'s secure window opens next. Your payment details are entered there, never in Kredo.
                 {review.card ? ` Pay with your ${review.card.label} there; if another card or method is used, ${isTransfer ? "the money isn't sent" : "the bill isn't paid"} and the full amount is refunded. `
                   : cat.code === "CREDIT_CARD" ? " Pay by UPI, net banking or debit card; a payment made on credit is refunded in full. " : " "}
                 {isTransfer
-                  ? "The transfer is marked done only after Cashfree confirms the payment and the payout partner confirms the money reached this account."
-                  : "Your bill is marked paid only after Cashfree confirms the payment and the biller accepts it."}
+                  ? `The transfer is marked done only after ${review.gateway} confirms the payment and the payout partner confirms the money reached this account.`
+                  : `Your bill is marked paid only after ${review.gateway} confirms the payment and the biller accepts it.`}
               </p>
               <SlideToPay label={`Slide to ${isTransfer ? "transfer" : "pay"} ${fmtINR(review.total)}`} onConfirm={() => setAskMpin(true)}
                 loading={checkout.busy} disabled={!review.live || busy === "reprice"} />

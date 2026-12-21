@@ -26,19 +26,17 @@ from urllib.parse import quote
 
 import requests
 
+from portal.helpers.gateway_base import (  # noqa: F401  payment_status values documented for PaymentEntity
+    CANCELLED, FAILED, NO_MONEY_TAKEN, NOT_ATTEMPTED, PENDING, SUCCESS, USER_DROPPED, VOID, GatewayError,
+)
 from portal.settings import config
 
 logger = logging.getLogger('lendease.cashfree')
 TIMEOUT = 20
 BASE_URLS = {'sandbox': 'https://sandbox.cashfree.com/pg', 'production': 'https://api.cashfree.com/pg'}
 
-# payment_status values documented for PaymentEntity.
-SUCCESS, PENDING, FAILED = 'SUCCESS', 'PENDING', 'FAILED'
-NOT_ATTEMPTED, USER_DROPPED, CANCELLED, VOID = 'NOT_ATTEMPTED', 'USER_DROPPED', 'CANCELLED', 'VOID'
-NO_MONEY_TAKEN = (NOT_ATTEMPTED, USER_DROPPED, CANCELLED, VOID)
 
-
-class CashfreeError(Exception):
+class CashfreeError(GatewayError):
     """Gateway unreachable or request refused. The message is safe to show to the user."""
 
 

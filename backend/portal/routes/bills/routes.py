@@ -14,15 +14,15 @@ Saved billers
   DELETE /saved/{id}
   POST   /saved/{id}/paid-elsewhere  move the reminder to the next cycle (no payment recorded)
   GET    /overview                   upcoming / pending bills and recent payments
-Payments (Cashfree collects; the bill-payment provider pays the biller)
+Payments (the gateway, Razorpay or Cashfree, collects; the bill-payment provider pays the biller)
   POST   /payments/review            validate and price a payment (nothing is created)
-  POST   /payments/session           create the Cashfree order → payment_session_id
-  POST   /payments/verify            after checkout: confirm with Cashfree, then pay the biller
+  POST   /payments/session           create the gateway's order → what its checkout opens with
+  POST   /payments/verify            after checkout: confirm with the gateway, then pay the biller
   GET    /payments                   history (status = PAID | PROCESSING | FAILED | CANCELLED, category, q)
   GET    /payments/{id}              receipt (open payments are reconciled on read)
   POST   /payments/{id}/cancel       checkout closed without paying
 
-A payment is PAID only after Cashfree confirmed the collection server-to-server (verify,
+A payment is PAID only after the gateway confirmed the collection server-to-server (verify,
 webhook or reconcile) AND the provider confirmed the biller was paid. A failed biller
 payment is refunded. Without a bill-payment provider no session can be created, so no money
 is ever collected for a bill that cannot be paid.
@@ -43,8 +43,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 
 from portal import db
-from portal.helpers import cashfree as cf
-from portal.helpers import fees, payment_pin, rewards, settlement
+from portal.helpers import fees, gateway_base as gb, gateways, payment_pin, rewards, settlement
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required, step_required
 from portal.helpers.bill_catalogue import CATEGORIES, CATEGORY_BY_CODE, GROUPS
@@ -54,6 +53,7 @@ from portal.helpers.bill_forms import (
 from portal.helpers.card_bills import apply_payment, open_bill, remaining
 from portal.helpers.dates import today_ist
 from portal.helpers.encryption import blind_index, decrypt, encrypt
+from portal.helpers.gateway_base import GatewayError
 from portal.helpers.onboarding import STEPS
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.validators import money, validate_idempotency_key
@@ -82,11 +82,13 @@ MONTHLY_BILLS = {'MOBILE_POSTPAID', 'BROADBAND', 'CABLE_TV', 'ELECTRICITY', 'CRE
 # ── configuration ───────────────────────────────────────────────────────────
 
 def gateway_config():
-    """Cashfree for bill collection (the biller is paid by the bill-payment provider)."""
-    configured = bool(config.get('CASHFREE_APP_ID') and config.get('CASHFREE_SECRET_KEY'))
-    env = cf.environment()
-    return {'configured': configured, 'environment': env if configured else None,
-            'mode': ('live' if env == 'production' else 'test') if configured else None}
+    """The gateway that collects new payments (the biller is paid by the bill-payment provider)."""
+    return gateways.status()
+
+
+def _provider_biller_id(biller, provider):
+    """The biller's id at the bill-payment partner. The test-mode partner needs no mapping."""
+    return biller.provider_biller_id or (biller.code if getattr(provider, 'sandbox', False) else None)
 
 
 def availability(category_code):
@@ -97,8 +99,9 @@ def availability(category_code):
                                              'credit bank accounts and UPI IDs. Nothing will be charged. You can save '
                                              'the details now and get due-date reminders.'}
         return {'live': False, 'reason': BillPayNotConfigured.user_message}
-    if not gateway_config()['configured']:
-        return {'live': False, 'reason': 'The payment gateway (Cashfree) is not configured yet.'}
+    gw = gateway_config()
+    if not gw['configured']:
+        return {'live': False, 'reason': f"The payment gateway ({gw['label']}) is not configured yet."}
     return {'live': True, 'reason': None}
 
 
@@ -332,9 +335,9 @@ def fetch_bill(payload: Optional[BillFetchIn] = None, auth: Auth = Depends(auth_
             return fail('This bill type does not need a bill fetch.', 400, code='NOT_SUPPORTED')
         try:
             provider = registry.require_provider(cat['code'])
-            if not biller.provider_biller_id:
+            if not _provider_biller_id(biller, provider):
                 raise BillPayNotConfigured()
-            bill = registry.valid_bill(provider.fetch_bill(category=cat['code'], biller_id=biller.provider_biller_id,
+            bill = registry.valid_bill(provider.fetch_bill(category=cat['code'], biller_id=_provider_biller_id(biller, provider),
                                                            details=details))
         except BillProviderError as e:
             return _provider_error(e)
@@ -368,9 +371,9 @@ def plans(payload: Optional[BillFetchIn] = None, auth: Auth = Depends(auth_requi
             return fail('This bill type has no plans.', 400, code='NOT_SUPPORTED')
         try:
             provider = registry.require_provider(cat['code'])
-            if not biller.provider_biller_id:
+            if not _provider_biller_id(biller, provider):
                 raise BillPayNotConfigured()
-            items = registry.valid_plans(provider.list_plans(category=cat['code'], biller_id=biller.provider_biller_id,
+            items = registry.valid_plans(provider.list_plans(category=cat['code'], biller_id=_provider_biller_id(biller, provider),
                                                              details=details))
         except BillProviderError as e:
             return _provider_error(e)
@@ -662,7 +665,7 @@ def _validate_payment(user, body, provider=None):
         if provider is not None:
             try:
                 plan = next((p for p in registry.valid_plans(provider.list_plans(
-                    category=cat['code'], biller_id=biller.provider_biller_id, details=details)) if p.plan_id == plan_id), None)
+                    category=cat['code'], biller_id=_provider_biller_id(biller, provider), details=details)) if p.plan_id == plan_id), None)
             except BillProviderError as e:
                 return None, _provider_error(e)
             if plan is None:
@@ -681,8 +684,7 @@ def _validate_payment(user, body, provider=None):
             'pay_from': pay_from}, None
 
 
-BANK_METHODS = 'upi,nb,dc'                                            # Cashfree checkout codes
-BANK_GROUPS = ('upi', 'net_banking', 'debit_card')                    # …and how they are reported back
+BANK_GROUPS = ('upi', 'net_banking', 'debit_card')                    # how the gateways report a bank payment
 BANK_LABEL = 'UPI, net banking or debit card'
 
 
@@ -734,7 +736,7 @@ def payment_review(payload: Optional[BillPaymentIn] = None, auth: Auth = Depends
                    'due_date': ctx['due'], 'currency': 'INR',
                    'pay_from': ctx['pay_from'], 'pay_label': _pay_label(ctx['pay_from'], ctx['card']),
                    'card': {'card_id': ctx['card'].public_id, 'label': _card_label(ctx['card'])} if ctx['card'] else None,
-                   **availability(ctx['cat']['code']), 'mode': gateway_config()['mode']})
+                   **availability(ctx['cat']['code']), 'mode': gateway_config()['mode'], 'gateway': gateway_config()['label']})
     except Exception:
         return server_error(logger, 'bills/review')
 
@@ -753,7 +755,7 @@ def apply_gateway_payment(txn, entity, via):
     if str(entity.get('order_id') or '') != txn.provider_order_id:
         raise ValueError('order mismatch')
     status = entity.get('payment_status')
-    if status in (cf.SUCCESS, cf.PENDING):
+    if status in (gb.SUCCESS, gb.PENDING):
         if _entity_amount(entity) != Decimal(txn.total).quantize(CENT) or (entity.get('payment_currency') or 'INR') != txn.currency:
             raise ValueError('amount mismatch')
     if txn.status == PaymentStatus.SUCCESS:
@@ -761,9 +763,9 @@ def apply_gateway_payment(txn, entity, via):
     pid = str(entity.get('cf_payment_id') or '')[:64] or None
     method = (entity.get('payment_group') or '')[:30] or None
     used = _charged_last4(entity)
-    if used and status in (cf.SUCCESS, cf.PENDING):
+    if used and status in (gb.SUCCESS, gb.PENDING):
         txn.card_last4_used = used
-    if status == cf.SUCCESS:
+    if status == gb.SUCCESS:
         if pid and BillPayments.query.filter(BillPayments.provider_payment_id == pid,
                                              BillPayments.bill_payment_id != txn.bill_payment_id).first():
             raise ValueError('payment id already used')
@@ -771,23 +773,25 @@ def apply_gateway_payment(txn, entity, via):
         txn.completed_at, txn.failure_reason = utcnow(), None
         if txn.card is not None and _paid_with_chosen_card(txn) and txn.card.confirmed_at is None:
             txn.card.confirmed_at = utcnow()                # the customer really has this card
-    elif status == cf.PENDING:
+    elif status == gb.PENDING:
         txn.status = PaymentStatus.PENDING
         txn.provider_payment_id = txn.provider_payment_id or pid
         txn.payment_method = method or txn.payment_method
-    elif status == cf.FAILED and txn.status in PaymentStatus.OPEN + [PaymentStatus.CANCELLED]:
+    elif status == gb.FAILED and txn.status in PaymentStatus.OPEN + [PaymentStatus.CANCELLED]:
         txn.status = PaymentStatus.FAILED
         txn.provider_payment_id = txn.provider_payment_id or pid
         txn.payment_method = method or txn.payment_method
         err = entity.get('error_details') or {}
         txn.failure_reason = (entity.get('payment_message') or err.get('error_description') or 'The payment was declined.')[:255]
+    elif status in gb.NO_MONEY_TAKEN and txn.status == PaymentStatus.PENDING and txn.provider != 'CASHFREE':
+        txn.status = PaymentStatus.CANCELLED                # it was under way, and the customer then stopped it
     txn.verified_via, txn.last_reconciled_at = via, utcnow()
     settlement.sync_bill(txn)
     return txn
 
 
 def _charged_last4(entity):
-    """Last 4 digits of the card Cashfree charged (payment_method.card.card_number is masked, e.g.
+    """Last 4 digits of the card the gateway charged (payment_method.card.card_number is masked, e.g.
     470613XXXXXX2123), or None when the payment was not made by card."""
     pm = entity.get('payment_method')
     card = pm.get('card') if isinstance(pm, dict) else None
@@ -807,8 +811,8 @@ def _paid_with_chosen_card(txn):
 
 
 def _pick(items):
-    real = [i for i in items if i.get('payment_status') != cf.NOT_ATTEMPTED]
-    for wanted in (cf.SUCCESS, cf.PENDING):
+    real = [i for i in items if i.get('payment_status') != gb.NOT_ATTEMPTED]
+    for wanted in (gb.SUCCESS, gb.PENDING):
         hit = next((i for i in real if i.get('payment_status') == wanted), None)
         if hit:
             return hit
@@ -817,12 +821,12 @@ def _pick(items):
 
 
 def reconcile_gateway(txn, source='RECONCILE'):
-    pick = _pick(cf.fetch_order_payments(txn.provider_order_id))
+    pick = _pick(gateways.for_payment(txn).payments(txn))
     if pick:
         apply_gateway_payment(txn, pick, source)
     else:
         txn.last_reconciled_at = utcnow()
-    return bool(pick) and pick.get('payment_status') in (cf.SUCCESS, cf.PENDING, cf.FAILED)
+    return bool(pick) and pick.get('payment_status') in (gb.SUCCESS, gb.PENDING, gb.FAILED)
 
 
 def _refund(txn, why='Bill payment failed at the biller'):
@@ -880,8 +884,19 @@ def _sync_card_bill(user_id, biller_code, last4, fetched):
     db.session.commit()
 
 
+def _paid_again(txn):
+    """Did the customer start and pay the same bill again after this payment was cancelled or failed?"""
+    same = BillPayments.amount == txn.amount
+    if txn.bill_ref:
+        same = or_(same, BillPayments.bill_ref == txn.bill_ref)
+    return BillPayments.query.filter(
+        BillPayments.user_id == txn.user_id, BillPayments.account_hash == txn.account_hash, same,
+        BillPayments.bill_payment_id > txn.bill_payment_id, BillPayments.status == PaymentStatus.SUCCESS,
+        BillPayments.fulfilment_status.in_([FulfilmentStatus.PENDING, FulfilmentStatus.SUCCESS])).first() is not None
+
+
 def fulfil(txn):
-    """Pay the biller once Cashfree confirmed the money. Claims the payment atomically so the biller is
+    """Pay the biller once the gateway confirmed the money. Claims the payment atomically so the biller is
     never paid twice, even if verify, the webhook and a reconcile race."""
     if txn.status != PaymentStatus.SUCCESS or txn.fulfilment_status != FulfilmentStatus.NOT_STARTED:
         return
@@ -904,9 +919,16 @@ def fulfil(txn):
                 else 'Paid with a card other than the one chosen')
         settlement.sync_bill(txn)
         return
+    if _paid_again(txn):
+        # A payment the customer had given up on went through after they paid the same bill again.
+        txn.fulfilment_status = FulfilmentStatus.FAILED
+        txn.fulfilment_message = 'This bill was already paid by a newer payment. The full amount is being refunded.'
+        _refund(txn, 'Duplicate payment of the same bill')
+        settlement.sync_bill(txn)
+        return
     provider = registry.get_provider(txn.category_code)
     biller = Billers.query.filter_by(code=txn.biller_code).first()
-    if provider is None or biller is None or not biller.provider_biller_id:
+    if provider is None or biller is None or not _provider_biller_id(biller, provider):
         # Nothing was sent to a biller: release the claim so the next check retries.
         txn.fulfilment_status = FulfilmentStatus.NOT_STARTED
         txn.fulfilment_message = 'Waiting for the bill-payment provider — this is retried automatically.'
@@ -915,7 +937,7 @@ def fulfil(txn):
     try:
         details = upgrade_details(txn.category_code, json.loads(decrypt(txn.details_encrypted) or '{}'))
         result = registry.valid_result(provider.pay(
-            txn_ref=txn.receipt_number, category=txn.category_code, biller_id=biller.provider_biller_id,
+            txn_ref=txn.receipt_number, category=txn.category_code, biller_id=_provider_biller_id(biller, provider),
             details=details, amount=Decimal(txn.amount), bill_ref=txn.bill_ref, plan_id=txn.plan_id))
     except BillProviderError as e:
         # Unknown outcome: stay PENDING and ask the provider by txn_ref later (pay() is idempotent).
@@ -937,13 +959,17 @@ def reconcile_fulfilment(txn):
         logger.warning(f'[bills/status] {txn.receipt_number}: {e.__class__.__name__}')
 
 
-def handle_gateway_webhook(order_id, payment, event):
-    """Called by /payments/webhook (already signature-verified) with every Cashfree order notification."""
-    txn = BillPayments.query.filter_by(provider_order_id=order_id).first()
+def handle_gateway_webhook(order_id, payment, event, provider='CASHFREE'):
+    """Called by the webhooks (already signature-verified) with every order notification of
+    either gateway. `payment` is the signed attempt, or None to ask the gateway for the latest instead."""
+    txn = BillPayments.query.filter_by(provider_order_id=order_id, provider=provider).first()
     if txn is None:
         return False
     try:
-        apply_gateway_payment(txn, {**payment, 'order_id': order_id}, 'WEBHOOK')
+        if payment is None:
+            reconcile_gateway(txn, 'WEBHOOK')
+        else:
+            apply_gateway_payment(txn, {**payment, 'order_id': order_id}, 'WEBHOOK')
         db.session.commit()
         fulfil(txn)
         db.session.commit()
@@ -968,7 +994,7 @@ def _blocking(user, acct_hash, bill_ref):
         if p.status in PaymentStatus.OPEN and (p.last_reconciled_at is None or now - p.last_reconciled_at > RECONCILE_INTERVAL):
             try:
                 reconcile_gateway(p)
-            except (cf.CashfreeError, ValueError):
+            except (GatewayError, ValueError):
                 return p, 'PAYMENT_IN_PROGRESS'          # cannot prove it is safe to start another
         if p.status == PaymentStatus.CREATED and now - p.created_at >= RESUME_WINDOW:
             p.status = PaymentStatus.CANCELLED              # abandoned checkout
@@ -983,15 +1009,16 @@ def _blocking(user, acct_hash, bill_ref):
     return None, None
 
 
-def _checkout(txn, cfg, session_id):
-    return {'payment': serialize_payment(txn),
-            'checkout': {'provider': 'CASHFREE', 'environment': cfg['environment'], 'order_id': txn.provider_order_id,
-                         'payment_session_id': session_id, 'amount': money(txn.total), 'currency': txn.currency},
-            'mode': cfg['mode']}
+def _checkout(txn, checkout):
+    return {'payment': serialize_payment(txn), 'checkout': checkout, 'mode': txn.provider_mode}
+
+
+def _note(category_name, biller_name, label, pay_from, card):
+    return f'{category_name} · {biller_name} {label} · pay with {_pay_label(pay_from, card)}'
 
 
 @router.post('/payments/session', summary='Start a bill payment', status_code=201,
-             description='Creates the Cashfree order for a bill payment. Body: category, biller, details, amount, '
+             description='Creates the order at the gateway for a bill payment. Body: category, biller, details, amount, '
                          'mpin, idempotency_key; pay_from (CARD with card_id, or BANK); bill_token (FETCH bills), plan_id (PLANS), saved_biller_id, save, nickname. '
                          'Refused (503) when the bill-payment provider or the gateway is not configured.',
              dependencies=[rate_limit('10 per minute')])
@@ -1007,14 +1034,14 @@ def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depend
             return fail(BillPayNotConfigured.user_message, 503, code='BILLPAY_NOT_CONFIGURED')
         cfg = gateway_config()
         if not cfg['configured']:
-            return fail('The payment gateway (Cashfree) is not configured yet.', 503, code='PAYMENT_NOT_CONFIGURED')
+            return fail(f"The payment gateway ({cfg['label']}) is not configured yet.", 503, code='PAYMENT_NOT_CONFIGURED')
         key, e = validate_idempotency_key(body.get('idempotency_key'))
         if e:
             return _invalid({'idempotency_key': e})
         ctx, err = _validate_payment(user, body, provider)
         if err:
             return err
-        if not ctx['biller'].provider_biller_id:
+        if not _provider_biller_id(ctx['biller'], provider):
             return fail(BillPayNotConfigured.user_message, 503, code='BILLPAY_NOT_CONFIGURED')
 
         # From here on one payment at a time per customer, so two requests cannot both find "nothing in progress".
@@ -1027,16 +1054,16 @@ def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depend
                     or (existing.pay_from or 'CARD') != ctx['pay_from'] \
                     or (existing.card_id is not None and (ctx['card'] is None or existing.card_id != ctx['card'].card_id)):
                 return fail('This request key was already used for a different payment.', 409, code='IDEMPOTENCY_CONFLICT')
-            session_id = None
+            gw = gateways.for_payment(existing)
+            checkout = gw.closed(existing)
             if existing.status == PaymentStatus.CREATED:
                 try:
-                    order = cf.fetch_order(existing.provider_order_id)
-                except cf.CashfreeError as ce:
+                    checkout = gw.resume(existing, user, _note(ctx['cat']['name'], ctx['biller'].name, ctx['label'],
+                                                               ctx['pay_from'], ctx['card']))
+                except GatewayError as ce:
                     return fail(str(ce), 502, code='PAYMENT_PROVIDER_ERROR')
-                if order.get('order_status') == 'ACTIVE':
-                    session_id = order.get('payment_session_id')
             db.session.commit()
-            return ok(_checkout(existing, cfg, session_id))
+            return ok(_checkout(existing, checkout))
 
         blocking, why = _blocking(user, ctx['hash'], ctx['bill_ref'])
         if why == 'ALREADY_PAID':
@@ -1076,35 +1103,24 @@ def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depend
             account_label=ctx['label'], details_encrypted=encrypt(json.dumps(ctx['details'], default=str)),
             account_hash=ctx['hash'], bill_ref=ctx['bill_ref'], plan_id=ctx['plan_id'], plan_description=ctx['plan_desc'],
             amount=ctx['amount'], fee=q.fee, tax=q.tax, provider_charge=q.provider_charge, discount=q.discount,
-            total=q.total, fee_snapshot=q.snapshot, currency='INR', provider='CASHFREE',
+            total=q.total, fee_snapshot=q.snapshot, currency='INR', provider=cfg['provider'],
             provider_mode=cfg['mode'], provider_order_id=order_id, idempotency_key=key, receipt_number=order_id,
             card_id=ctx['card'].card_id if ctx['card'] else None, pay_from=ctx['pay_from'])
         db.session.add(txn)
         db.session.flush()
         rewards.hold(user.user_id, order_id, applied)
         try:
-            order = cf.create_order(
-                order_id=order_id, amount=txn.total, customer_id=user.public_id,
-                phone=(user.mobile_number or '')[-10:], email=user.email, name=user.full_name,
-                note=f"{ctx['cat']['name']} · {ctx['biller'].name} {ctx['label']} · pay with {_pay_label(ctx['pay_from'], ctx['card'])}",
-                tags={'payment_ref': txn.public_id, 'purpose': 'BILL', 'category': ctx['cat']['code']},
-                idempotency_key=cf.idempotency_uuid(user.public_id, 'bill:' + key), return_path=RETURN_PATH,
-                payment_methods=BANK_METHODS if ctx['pay_from'] == 'BANK' else None)
-        except cf.CashfreeError as ce:
+            checkout = gateways.active().create(
+                txn, user, note=_note(ctx['cat']['name'], ctx['biller'].name, ctx['label'], ctx['pay_from'], ctx['card']),
+                tags={'payment_ref': txn.public_id, 'purpose': 'BILL', 'category': ctx['cat']['code']}, key=key,
+                return_path=RETURN_PATH)
+        except GatewayError as ce:
             db.session.rollback()
             return fail(str(ce), 502, code='PAYMENT_PROVIDER_ERROR')
-        try:
-            order_amount = Decimal(str(order.get('order_amount'))).quantize(CENT)
-        except (InvalidOperation, TypeError, ValueError):
-            order_amount = None
-        if order.get('order_id') != order_id or order_amount != txn.total or not order.get('payment_session_id'):
-            db.session.rollback()
-            logger.error('[bills/session] Cashfree returned an unexpected order')
-            return fail('Payment provider returned an unexpected order.', 502, code='PAYMENT_PROVIDER_ERROR')
         db.session.commit()
         audit('BILL_PAYMENT_SESSION', user.user_id, 'BILL_PAYMENT', txn.public_id,
               details={'category': ctx['cat']['code'], 'amount': str(ctx['amount'])})
-        return ok(_checkout(txn, cfg, order['payment_session_id']), 201)
+        return ok(_checkout(txn, checkout), 201)
     except IntegrityError:
         db.session.rollback()
         return fail('Duplicate payment request.', 409, code='IDEMPOTENCY_CONFLICT')
@@ -1114,19 +1130,27 @@ def payment_session(payload: Optional[BillPaymentIn] = None, auth: Auth = Depend
 
 
 @router.post('/payments/verify', summary='Verify a bill payment',
-             description='After checkout: confirms the collection with Cashfree (server-to-server), then pays the '
-                         'biller through the bill-payment provider. Body: order_id.',
+             description='After checkout: confirms the collection with the gateway (server-to-server), then pays the '
+                         'biller through the bill-payment provider. Body: order_id; with Razorpay also razorpay_payment_id and '
+                         'razorpay_signature, which must be valid.',
              dependencies=[rate_limit('20 per minute')])
 def payment_verify(payload: Optional[BillVerifyIn] = None, auth: Auth = Depends(auth_required)):
     try:
-        order_id = str(body_dict(payload).get('order_id') or '')[:64]
+        body = body_dict(payload)
+        order_id = str(body.get('order_id') or '')[:64]
         txn = BillPayments.query.filter_by(provider_order_id=order_id, user_id=auth.user.user_id).first() if order_id else None
         if txn is None:
             return fail('Payment not found.', 404, code='NOT_FOUND')
+        if txn.provider == 'RAZORPAY' and (body.get('razorpay_payment_id') or body.get('razorpay_signature')) \
+                and not gateways.rz.verify_payment_signature(txn.provider_order_id, body.get('razorpay_payment_id'),
+                                                             body.get('razorpay_signature')):
+            # What the browser handed us was not signed by Razorpay for this order. Nothing changes because of it.
+            audit('BILL_PAYMENT_BAD_SIGNATURE', auth.user.user_id, 'BILL_PAYMENT', txn.public_id, status='FAILED')
+            return fail('This payment could not be verified. Nothing was marked as paid.', 400, code='INVALID_SIGNATURE')
         if txn.status != PaymentStatus.SUCCESS:
             try:
                 reconcile_gateway(txn, 'API_FETCH')
-            except cf.CashfreeError:
+            except GatewayError:
                 db.session.rollback()
                 return ok({'payment': serialize_payment(txn), 'message': 'Confirmation is pending with the payment provider.'}, 202)
             except ValueError as ve:
@@ -1185,7 +1209,7 @@ def _own_payment(auth, pid):
 
 
 @router.get('/payments/{payment_id}', summary='Bill payment receipt',
-            description='One bill payment. Open payments are reconciled with Cashfree and the provider on read.',
+            description='One bill payment. Open payments are reconciled with the gateway and the provider on read.',
             dependencies=[rate_limit('60 per minute')])
 def payment_get(payment_id: str, auth: Auth = Depends(auth_required)):
     try:
@@ -1197,7 +1221,7 @@ def payment_get(payment_id: str, auth: Auth = Depends(auth_required)):
             try:
                 reconcile_gateway(txn)
                 db.session.commit()
-            except (cf.CashfreeError, ValueError) as e:
+            except (GatewayError, ValueError) as e:
                 db.session.rollback()
                 logger.warning(f'[bills/get] reconcile skipped: {e.__class__.__name__}')
         fulfil(txn)
@@ -1210,7 +1234,7 @@ def payment_get(payment_id: str, auth: Auth = Depends(auth_required)):
 
 
 @router.post('/payments/{payment_id}/cancel', summary='Cancel a bill payment',
-             description='Checkout was closed: cancelled only if Cashfree saw no real attempt.',
+             description='Checkout was closed: cancelled only if the gateway saw no real attempt.',
              dependencies=[rate_limit('20 per minute')])
 def payment_cancel(payment_id: str, auth: Auth = Depends(auth_required)):
     try:
@@ -1220,7 +1244,7 @@ def payment_cancel(payment_id: str, auth: Auth = Depends(auth_required)):
         if txn.status == PaymentStatus.CREATED:
             try:
                 had_attempt = reconcile_gateway(txn, 'CANCEL')
-            except (cf.CashfreeError, ValueError):
+            except (GatewayError, ValueError):
                 db.session.rollback()
                 return fail('Could not confirm the payment status with the provider. Please check again shortly.',
                             503, code='PAYMENT_PROVIDER_ERROR', payment=serialize_payment(txn))

@@ -65,7 +65,7 @@ function PaymentsOverview() {
       </div>
       {data.issues.refund_failed > 0 && (
         <Banner tone="error" title={`${data.issues.refund_failed} refund${data.issues.refund_failed === 1 ? "" : "s"} could not be created`}>
-          Refund these manually in the Cashfree dashboard — see Refunds below.
+          Refund these manually in the payment gateway's dashboard — see Refunds below.
         </Banner>
       )}
     </div>
