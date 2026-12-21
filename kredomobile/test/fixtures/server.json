@@ -1,0 +1,7344 @@
+{
+ "POST /bills/fetch": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "bill": {
+     "amount": "1450.00",
+     "customer_name": "ASHA RAO",
+     "due_date": "2026-12-26",
+     "bill_date": null,
+     "bill_number": null,
+     "partial_allowed": false,
+     "min_amount": null,
+     "extra": {},
+     "biller_name": "BESCOM",
+     "account_label": "••7890"
+    },
+    "bill_token": "eyJ1IjoiMWFjYmVhNzI0ZjBkMzAxNGU2Y2RhYjFmNjBjNzc5OTYiLCJjIjoiRUxFQ1RSSUNJVFkiLCJiIjoiRUxFQ1RSSUNJVFk6QkVTQ09NIiwiaCI6Ijk4YjYzNWQyMzgyOTRmNWQwMGI5OTc2Zjc0NTBhYzY4NWEyYWY4OTcxZTE5NjQ5YTcwZmI3ZTcwYWEzMzU2MWIiLCJhIjoiMTQ1MC4wMCIsInIiOiJCSUxMLTEyMzQ1Njc4OTAiLCJwIjpmYWxzZSwibSI6bnVsbCwiZCI6IjIwMjYtMTItMjYiLCJleHAiOjE3OTc4MzI3MTZ9.a7ae9b474a953a184869e6a52b1280bb7f696eb8"
+   }
+  }
+ },
+ "POST /bills/payments/review": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "category": "ELECTRICITY",
+    "category_name": "Electricity Bill",
+    "biller_name": "BESCOM",
+    "account_label": "••7890",
+    "amount": "1450.00",
+    "fee": "0.00",
+    "provider_charge": "0.00",
+    "tax": "0.00",
+    "tax_percent": "0",
+    "discount": "0.00",
+    "total": "1450.00",
+    "rewards": {
+     "offer_code": null,
+     "offer_title": null,
+     "offer_discount": "0.00",
+     "bonus_points": 0,
+     "points_used": 0,
+     "points_value": "0.00",
+     "points_available": 0,
+     "points_available_value": "0.00"
+    },
+    "due_date": "2026-12-26",
+    "currency": "INR",
+    "pay_from": "CARD",
+    "pay_label": "HDFC •••• 4321",
+    "card": {
+     "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+     "label": "HDFC •••• 4321"
+    },
+    "live": true,
+    "reason": null,
+    "mode": "test"
+   }
+  }
+ },
+ "POST /bills/plans": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "plans": [
+     {
+      "plan_id": "P299",
+      "amount": "299.00",
+      "validity": "28 days",
+      "description": "1.5 GB/day, unlimited calls",
+      "category": "Popular"
+     },
+     {
+      "plan_id": "P719",
+      "amount": "719.00",
+      "validity": "84 days",
+      "description": "2 GB/day",
+      "category": "Popular"
+     }
+    ]
+   }
+  }
+ },
+ "POST /card-transfers/review": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "amount": "2500.00",
+    "fee": "0.00",
+    "provider_charge": "0.00",
+    "tax": "0.00",
+    "tax_percent": "0",
+    "discount": "0.00",
+    "total": "2500.00",
+    "fee_percent": "0",
+    "for": null,
+    "currency": "INR",
+    "card": {
+     "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+     "masked_number": "•••• 4321"
+    },
+    "bank_account": {
+     "id": "9804aaf43b2c276953b0a34a6b596651",
+     "holder_name": "ASHA RAO",
+     "bank_name": "HDFC Bank",
+     "masked_number": "•••• 6789",
+     "last4": "6789",
+     "ifsc": "HDFC0001234",
+     "status": "VERIFIED",
+     "verified_at": "2026-12-21T05:28:38Z"
+    },
+    "available": true,
+    "reason": null,
+    "code": null
+   }
+  }
+ },
+ "GET /authentication/me": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "user_id": "1acbea724f0d3014e6cdab1f60c77996",
+    "full_name": "Asha Rao",
+    "email": "as•••@example.com",
+    "email_verified": true,
+    "mobile_number": "+91 ••••• 3210",
+    "mobile_verified": true,
+    "sms_available": true,
+    "has_mpin": true,
+    "biometric_enabled": false,
+    "notifications": {
+     "payment_alerts": true,
+     "login_alerts": true,
+     "reminders_enabled": true,
+     "remind_cards": true,
+     "remind_bills": true,
+     "remind_loans": true,
+     "email_available": true
+    },
+    "created_on": "2026-12-21T05:28:33Z",
+    "onboarding": {
+     "steps": {
+      "account": "DONE",
+      "card": "DONE",
+      "security": "DONE"
+     },
+     "next_step": "dashboard",
+     "complete": true,
+     "email_verified": true,
+     "card_optional": true,
+     "card_skipped": false,
+     "sms_available": true,
+     "biometric_enabled": false,
+     "onboarded_at": "2026-12-21T05:28:34Z"
+    }
+   }
+  }
+ },
+ "GET /authentication/session": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "has_session": false
+   }
+  }
+ },
+ "GET /dashboard": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "cards": {
+     "count": 3,
+     "outstanding": "33650.50",
+     "without_bill": 1,
+     "without_limit": 1,
+     "credit_limit": "210000.00",
+     "available_credit": "176349.50",
+     "utilization": 16.0
+    },
+    "dues": [
+     {
+      "type": "CARD_BILL",
+      "title": "ICICI Bank card •••• 8765",
+      "kind": "Credit card bill",
+      "due_date": "2026-12-19",
+      "days_left": -2,
+      "amount": "8250.50",
+      "path": "/dashboard/cards"
+     },
+     {
+      "type": "BILLER",
+      "title": "Home power",
+      "kind": "Electricity Bill",
+      "due_date": "2026-12-24",
+      "days_left": 3,
+      "amount": null,
+      "path": "/dashboard/bill-pay/electricity?saved=4ef7cbf4497bfb3f0746a614a3d75f6e"
+     },
+     {
+      "type": "CARD_BILL",
+      "title": "HDFC Bank card •••• 4321",
+      "kind": "Credit card bill",
+      "due_date": "2026-12-25",
+      "days_left": 4,
+      "amount": "25400.00",
+      "path": "/dashboard/cards"
+     },
+     {
+      "type": "BILLER",
+      "title": "Flat rent",
+      "kind": "House Rent",
+      "due_date": "2026-12-28",
+      "days_left": 7,
+      "amount": "18000.00",
+      "path": "/dashboard/bill-pay/rent?saved=3eaacbbcee006df56979e5166bf11f3c"
+     },
+     {
+      "type": "TRACKED_LOAN",
+      "title": "Mobile Phone EMI",
+      "kind": "Loan EMI",
+      "due_date": "2027-01-02",
+      "days_left": 12,
+      "amount": "5000.00",
+      "path": "/dashboard/tracked/c554f801ae3187258c31e22744ec10f6"
+     },
+     {
+      "type": "TRACKED_LOAN",
+      "title": "Home renovation",
+      "kind": "Loan EMI",
+      "due_date": "2027-01-07",
+      "days_left": 17,
+      "amount": "16252.00",
+      "path": "/dashboard/tracked/b63ff0fb16f0fc5e152dfee78e4bbdb8"
+     }
+    ],
+    "dues_total": 6,
+    "overdue": 1,
+    "next_due": {
+     "type": "CARD_BILL",
+     "title": "ICICI Bank card •••• 8765",
+     "kind": "Credit card bill",
+     "due_date": "2026-12-19",
+     "days_left": -2,
+     "amount": "8250.50",
+     "path": "/dashboard/cards"
+    },
+    "loans": {
+     "count": 2,
+     "outstanding": "504056.32",
+     "monthly_emi": "21252.00",
+     "overdue": 0
+    },
+    "spend": {
+     "month": "1450.00",
+     "previous": "0.00"
+    },
+    "rewards": {
+     "points": 14,
+     "worth": "1.40",
+     "enabled": true,
+     "offers": 0
+    },
+    "credit_score": {
+     "id": "05a8f052fd1661c538d06a4e05af957a",
+     "score": 768,
+     "bureau": "CIBIL",
+     "checked_on": "2026-12-11",
+     "source": "MANUAL",
+     "verified": false
+    },
+    "unread": 2
+   }
+  }
+ },
+ "GET /cards": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "cards": [
+     {
+      "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+      "provider": {
+       "code": "HDFC",
+       "name": "HDFC Bank",
+       "short_name": "HDFC",
+       "logo_url": "/banks/hdfc.png",
+       "brand_color": "#0F3D7A",
+       "card_product_name": null
+      },
+      "last4": "4321",
+      "masked_number": "•••• 4321",
+      "verification_method": "MOBILE_OTP",
+      "verification_label": "Confirmed by a payment you made with this card",
+      "confirmed": true,
+      "is_primary": true,
+      "status": "LINKED",
+      "verified_at": "2026-12-21T05:28:34Z",
+      "bill": {
+       "id": "264e6463de3bc76280353714dc7fed67",
+       "statement_date": null,
+       "due_date": "2026-12-25",
+       "days_left": 4,
+       "total_due": "25400.00",
+       "minimum_due": "1270.00",
+       "paid_amount": "0.00",
+       "remaining": "25400.00",
+       "minimum_remaining": "1270.00",
+       "status": "OPEN",
+       "due_state": "DUE_SOON",
+       "source": "MANUAL",
+       "paid_at": null,
+       "updated_at": "2026-12-21T05:28:36Z"
+      },
+      "outstanding": "25400.00",
+      "nickname": "Travel",
+      "network": "VISA",
+      "holder_name": null,
+      "expiry_month": 8,
+      "expiry_year": 2030,
+      "credit_limit": "200000.00",
+      "statement_day": null,
+      "due_day": null,
+      "available_credit": "174600.00",
+      "utilization": 12.7
+     },
+     {
+      "card_id": "c8991f7bd94ce7d3c20b0cd36380c7b3",
+      "provider": {
+       "code": "ICICI",
+       "name": "ICICI Bank",
+       "short_name": "ICICI",
+       "logo_url": "/banks/icici.png",
+       "brand_color": "#A3361F",
+       "card_product_name": null
+      },
+      "last4": "8765",
+      "masked_number": "•••• 8765",
+      "verification_method": "MOBILE_OTP",
+      "verification_label": "Added by you · not confirmed by the bank yet",
+      "confirmed": false,
+      "is_primary": false,
+      "status": "LINKED",
+      "verified_at": "2026-12-21T05:28:35Z",
+      "bill": {
+       "id": "f61899751b7ce10272f58ddb5a06da58",
+       "statement_date": null,
+       "due_date": "2026-12-19",
+       "days_left": -2,
+       "total_due": "8250.50",
+       "minimum_due": "500.00",
+       "paid_amount": "0.00",
+       "remaining": "8250.50",
+       "minimum_remaining": "500.00",
+       "status": "OPEN",
+       "due_state": "OVERDUE",
+       "source": "MANUAL",
+       "paid_at": null,
+       "updated_at": "2026-12-21T05:28:36Z"
+      },
+      "outstanding": "8250.50",
+      "nickname": null,
+      "network": null,
+      "holder_name": null,
+      "expiry_month": null,
+      "expiry_year": null,
+      "credit_limit": "10000.00",
+      "statement_day": null,
+      "due_day": null,
+      "available_credit": "1749.50",
+      "utilization": 82.5
+     },
+     {
+      "card_id": "97070afb249a2bab67f36464325f8a35",
+      "provider": {
+       "code": "SBI",
+       "name": "SBI Card",
+       "short_name": "SBI Card",
+       "logo_url": "/banks/sbi.png",
+       "brand_color": "#1A4F9C",
+       "card_product_name": null
+      },
+      "last4": "1122",
+      "masked_number": "•••• 1122",
+      "verification_method": "MOBILE_OTP",
+      "verification_label": "Added by you · not confirmed by the bank yet",
+      "confirmed": false,
+      "is_primary": false,
+      "status": "LINKED",
+      "verified_at": "2026-12-21T05:28:36Z",
+      "bill": null,
+      "outstanding": null,
+      "nickname": null,
+      "network": null,
+      "holder_name": null,
+      "expiry_month": null,
+      "expiry_year": null,
+      "credit_limit": null,
+      "statement_day": null,
+      "due_day": null,
+      "available_credit": null,
+      "utilization": null
+     }
+    ],
+    "summary": {
+     "total_outstanding": "33650.50",
+     "cards": 3,
+     "cards_with_dues": 2,
+     "cards_without_bill": 1
+    }
+   }
+  }
+ },
+ "GET /activity": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "items": [
+     {
+      "id": "xfer:e0ae5a86a391331eae7b0f526de89048",
+      "kind": "TRANSFER",
+      "at": "2026-12-21T05:28:38Z",
+      "emoji": "🏦",
+      "title": "To HDFC Bank •••• 6789",
+      "subtitle": "Card •••• 4321 → your bank · CT26122105283854C68704",
+      "amount": "2500.00",
+      "status": "CREATED",
+      "status_label": "Awaiting authorisation",
+      "tone": "neutral",
+      "href": "/dashboard/bill-pay/transfers/e0ae5a86a391331eae7b0f526de89048",
+      "ref": "CT26122105283854C68704"
+     },
+     {
+      "id": "upi:c30f73cfcb6e8601a8668b89bcb696a2",
+      "kind": "UPI",
+      "at": "2026-12-21T05:28:37Z",
+      "title": "very.long.merchant.name.store@okhdfcbank",
+      "subtitle": "Scan & pay · very.long.merchant.name.store@okhdfcbank",
+      "amount": null,
+      "status": "HANDED_OFF",
+      "status_label": "Opened in UPI app",
+      "tone": "neutral",
+      "href": "/dashboard/history?tab=scan",
+      "ref": null
+     },
+     {
+      "id": "upi:1e1498a663ee36b22e6c21b1254e298c",
+      "kind": "UPI",
+      "at": "2026-12-21T05:28:37Z",
+      "title": "Corner Shop",
+      "subtitle": "Scan & pay · shop@okaxis",
+      "amount": "120.50",
+      "status": "HANDED_OFF",
+      "status_label": "Opened in UPI app",
+      "tone": "neutral",
+      "href": "/dashboard/history?tab=scan",
+      "ref": null
+     },
+     {
+      "id": "bill:8b5d550d7a89deaf26847fba7985c5cc",
+      "kind": "BILL",
+      "at": "2026-12-21T05:28:37Z",
+      "emoji": "📱",
+      "title": "Jio",
+      "subtitle": "Mobile Prepaid · ••3210",
+      "amount": "299.00",
+      "status": "FAILED",
+      "status_label": "Failed",
+      "tone": "danger",
+      "href": "/dashboard/bill-pay/payments/8b5d550d7a89deaf26847fba7985c5cc",
+      "ref": "BP261221052837A6D6B0E0"
+     },
+     {
+      "id": "bill:292fb050419dcab4527409c751ddc1f0",
+      "kind": "BILL",
+      "at": "2026-12-21T05:28:37Z",
+      "emoji": "⚡",
+      "title": "BESCOM",
+      "subtitle": "Electricity Bill · ••7890",
+      "amount": "1450.00",
+      "status": "PAID",
+      "status_label": "Paid",
+      "tone": "success",
+      "href": "/dashboard/bill-pay/payments/292fb050419dcab4527409c751ddc1f0",
+      "ref": "BP261221052837EEB49707"
+     }
+    ],
+    "page": 1,
+    "per_page": 20,
+    "total": 5,
+    "pages": 1
+   }
+  }
+ },
+ "GET /card-transfers/config": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "available": true,
+    "reason": null,
+    "code": null,
+    "mode": "test",
+    "fee_percent": "0",
+    "limits": {
+     "min": "100.00",
+     "max": "100000.00",
+     "daily": "100000.00",
+     "monthly": "200000.00",
+     "daily_count": 5
+    },
+    "used": {
+     "today": "2500.00",
+     "today_count": 1,
+     "month": "2500.00"
+    },
+    "requirements": {
+     "mobile_verified": true,
+     "email_verified": true
+    }
+   }
+  }
+ },
+ "GET /card-transfers": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "transfers": [
+     {
+      "transfer_id": "e0ae5a86a391331eae7b0f526de89048",
+      "transaction_id": "CT26122105283854C68704",
+      "status": "CREATED",
+      "amount": "2500.00",
+      "fee": "0.00",
+      "tax": "0.00",
+      "provider_charge": "0.00",
+      "total": "2500.00",
+      "currency": "INR",
+      "bill": {
+       "saved_biller_id": null,
+       "name": null,
+       "category": null
+      },
+      "card": {
+       "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+       "masked_number": "•••• 4321",
+       "provider_name": "HDFC"
+      },
+      "bank_account": {
+       "id": "9804aaf43b2c276953b0a34a6b596651",
+       "masked_number": "•••• 6789",
+       "ifsc": "HDFC0001234",
+       "bank_name": "HDFC Bank"
+      },
+      "provider": "faketransfer",
+      "provider_mode": "test",
+      "provider_ref": "P-CT26122105283854C68704",
+      "bank_ref": null,
+      "failure_reason": null,
+      "verified_via": null,
+      "created_at": "2026-12-21T05:28:38Z",
+      "completed_at": null
+     }
+    ]
+   }
+  }
+ },
+ "GET /card-transfers/bank-accounts": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "bank_accounts": [
+     {
+      "id": "9804aaf43b2c276953b0a34a6b596651",
+      "holder_name": "ASHA RAO",
+      "bank_name": "HDFC Bank",
+      "masked_number": "•••• 6789",
+      "last4": "6789",
+      "ifsc": "HDFC0001234",
+      "status": "VERIFIED",
+      "verified_at": "2026-12-21T05:28:38Z",
+      "transfers": 0,
+      "last_used_at": null
+     }
+    ],
+    "max": 5
+   }
+  }
+ },
+ "GET /bills/overview": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "pending": [],
+    "upcoming": [
+     {
+      "id": "4ef7cbf4497bfb3f0746a614a3d75f6e",
+      "category": "ELECTRICITY",
+      "category_name": "Electricity Bill",
+      "emoji": "⚡",
+      "group": "UTILITIES",
+      "payee": false,
+      "biller": "ELECTRICITY:BESCOM",
+      "biller_name": "BESCOM",
+      "nickname": "Home power",
+      "account_label": "••7890",
+      "is_favourite": false,
+      "amount": null,
+      "frequency": "MONTHLY",
+      "next_due_date": "2026-12-24",
+      "due_state": "DUE_SOON",
+      "last_paid_at": null,
+      "created_at": "2026-12-21T05:28:36Z"
+     },
+     {
+      "id": "3eaacbbcee006df56979e5166bf11f3c",
+      "category": "RENT",
+      "category_name": "House Rent",
+      "emoji": "🏠",
+      "group": "HOUSING",
+      "payee": true,
+      "biller": "RENT:RENT",
+      "biller_name": "House rent (to your landlord)",
+      "nickname": "Flat rent",
+      "account_label": "R Kumar · UPI rk•••@okhdfc",
+      "is_favourite": false,
+      "amount": "18000.00",
+      "frequency": "MONTHLY",
+      "next_due_date": "2026-12-28",
+      "due_state": "DUE_SOON",
+      "last_paid_at": null,
+      "created_at": "2026-12-21T05:28:36Z"
+     }
+    ],
+    "processing": [],
+    "recent_paid": [
+     {
+      "payment_id": "292fb050419dcab4527409c751ddc1f0",
+      "transaction_id": "BP261221052837EEB49707",
+      "receipt_number": "BP261221052837EEB49707",
+      "category": "ELECTRICITY",
+      "category_name": "Electricity Bill",
+      "emoji": "⚡",
+      "biller_name": "BESCOM",
+      "account_label": "••7890",
+      "saved_biller_id": null,
+      "plan_description": null,
+      "bill_ref": "BILL-1234567890",
+      "amount": "1450.00",
+      "fee": "0.00",
+      "tax": "0.00",
+      "provider_charge": "0.00",
+      "discount": "0.00",
+      "total": "1450.00",
+      "currency": "INR",
+      "state": "PAID",
+      "status": "SUCCESS",
+      "fulfilment_status": "SUCCESS",
+      "fulfilment_ref": "BBPS000001",
+      "fulfilment_message": null,
+      "refund_status": "NONE",
+      "refund_ref": null,
+      "provider": "CASHFREE",
+      "provider_mode": "test",
+      "provider_order_id": "BP261221052837EEB49707",
+      "provider_payment_id": "7000001",
+      "payment_method": "credit_card",
+      "card": {
+       "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+       "label": "HDFC •••• 4321"
+      },
+      "pay_from": "CARD",
+      "pay_label": "HDFC •••• 4321",
+      "card_used": "•••• 4321",
+      "recipient": {
+       "type": "BILLER",
+       "name": "BESCOM",
+       "account": "••7890"
+      },
+      "failure_reason": null,
+      "created_at": "2026-12-21T05:28:37Z",
+      "completed_at": "2026-12-21T05:28:37Z",
+      "fulfilled_at": "2026-12-21T05:28:37Z"
+     }
+    ],
+    "recent_failed": [
+     {
+      "payment_id": "8b5d550d7a89deaf26847fba7985c5cc",
+      "transaction_id": "BP261221052837A6D6B0E0",
+      "receipt_number": "BP261221052837A6D6B0E0",
+      "category": "MOBILE_PREPAID",
+      "category_name": "Mobile Prepaid",
+      "emoji": "📱",
+      "biller_name": "Jio",
+      "account_label": "••3210",
+      "saved_biller_id": null,
+      "plan_description": "28 days · 1.5 GB/day, unlimited calls",
+      "bill_ref": null,
+      "amount": "299.00",
+      "fee": "0.00",
+      "tax": "0.00",
+      "provider_charge": "0.00",
+      "discount": "0.00",
+      "total": "299.00",
+      "currency": "INR",
+      "state": "FAILED",
+      "status": "FAILED",
+      "fulfilment_status": "NOT_STARTED",
+      "fulfilment_ref": null,
+      "fulfilment_message": null,
+      "refund_status": "NONE",
+      "refund_ref": null,
+      "provider": "CASHFREE",
+      "provider_mode": "test",
+      "provider_order_id": "BP261221052837A6D6B0E0",
+      "provider_payment_id": "7000002",
+      "payment_method": "credit_card",
+      "card": {
+       "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+       "label": "HDFC •••• 4321"
+      },
+      "pay_from": "CARD",
+      "pay_label": "HDFC •••• 4321",
+      "card_used": null,
+      "recipient": {
+       "type": "BILLER",
+       "name": "Jio",
+       "account": "••3210"
+      },
+      "failure_reason": "Declined by bank",
+      "created_at": "2026-12-21T05:28:37Z",
+      "completed_at": null,
+      "fulfilled_at": null
+     }
+    ],
+    "counts": {
+     "saved": 2,
+     "favourites": 0,
+     "pending": 0,
+     "upcoming": 2,
+     "processing": 0,
+     "paid": 1,
+     "failed": 1
+    },
+    "by_category": {
+     "RENT": 1,
+     "ELECTRICITY": 1
+    }
+   }
+  }
+ },
+ "GET /bills/saved": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "billers": [
+     {
+      "id": "4ef7cbf4497bfb3f0746a614a3d75f6e",
+      "category": "ELECTRICITY",
+      "category_name": "Electricity Bill",
+      "emoji": "⚡",
+      "group": "UTILITIES",
+      "payee": false,
+      "biller": "ELECTRICITY:BESCOM",
+      "biller_name": "BESCOM",
+      "nickname": "Home power",
+      "account_label": "••7890",
+      "is_favourite": false,
+      "amount": null,
+      "frequency": "MONTHLY",
+      "next_due_date": "2026-12-24",
+      "due_state": "DUE_SOON",
+      "last_paid_at": null,
+      "created_at": "2026-12-21T05:28:36Z"
+     },
+     {
+      "id": "3eaacbbcee006df56979e5166bf11f3c",
+      "category": "RENT",
+      "category_name": "House Rent",
+      "emoji": "🏠",
+      "group": "HOUSING",
+      "payee": true,
+      "biller": "RENT:RENT",
+      "biller_name": "House rent (to your landlord)",
+      "nickname": "Flat rent",
+      "account_label": "R Kumar · UPI rk•••@okhdfc",
+      "is_favourite": false,
+      "amount": "18000.00",
+      "frequency": "MONTHLY",
+      "next_due_date": "2026-12-28",
+      "due_state": "DUE_SOON",
+      "last_paid_at": null,
+      "created_at": "2026-12-21T05:28:36Z"
+     }
+    ]
+   }
+  }
+ },
+ "GET /bills/catalogue": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "groups": [
+     {
+      "code": "UTILITIES",
+      "name": "Utilities",
+      "emoji": "💡",
+      "categories": [
+       {
+        "code": "ELECTRICITY",
+        "group": "UTILITIES",
+        "name": "Electricity Bill",
+        "emoji": "⚡",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "state",
+          "label": "State",
+          "type": "state",
+          "required": true
+         },
+         {
+          "key": "biller",
+          "label": "Electricity board",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 1,
+        "max_amount": 500000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 1,
+        "short_name": "Electricity",
+        "live": true,
+        "reason": null
+       },
+       {
+        "code": "WATER",
+        "group": "UTILITIES",
+        "name": "Water Bill",
+        "emoji": "🚰",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Water board",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 1,
+        "max_amount": 200000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 3,
+        "short_name": "Water",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       },
+       {
+        "code": "LPG",
+        "group": "UTILITIES",
+        "name": "LPG Gas Cylinder",
+        "emoji": "🛢️",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Gas provider",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 100,
+        "max_amount": 10000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 4,
+        "short_name": "Gas Cylinder",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       },
+       {
+        "code": "PIPED_GAS",
+        "group": "UTILITIES",
+        "name": "Piped Gas",
+        "emoji": "🔥",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Gas provider",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 1,
+        "max_amount": 200000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 9,
+        "short_name": "Piped Gas",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       }
+      ]
+     },
+     {
+      "code": "EDUCATION",
+      "name": "Education",
+      "emoji": "🎓",
+      "categories": [
+       {
+        "code": "SCHOOL_FEES",
+        "group": "EDUCATION",
+        "name": "School Fees",
+        "emoji": "🏫",
+        "flow": "AMOUNT",
+        "fields": [
+         {
+          "key": "institution_name",
+          "label": "School name",
+          "type": "text",
+          "required": true,
+          "max_len": 120
+         },
+         {
+          "key": "institution_city",
+          "label": "City",
+          "type": "name",
+          "required": true
+         },
+         {
+          "key": "student_name",
+          "label": "Student's name",
+          "type": "name",
+          "required": true
+         },
+         {
+          "key": "student_class",
+          "label": "Class / grade and section",
+          "type": "text",
+          "required": true,
+          "max_len": 30,
+          "placeholder": "e.g. Class 7 B"
+         },
+         {
+          "key": "student_id",
+          "label": "Admission / student ID",
+          "type": "ref",
+          "required": true
+         },
+         {
+          "key": "fee_type",
+          "label": "Fee type",
+          "type": "select",
+          "required": true,
+          "options": [
+           [
+            "TUITION",
+            "Tuition fee"
+           ],
+           [
+            "ADMISSION",
+            "Admission fee"
+           ],
+           [
+            "EXAM",
+            "Exam fee"
+           ],
+           [
+            "TRANSPORT",
+            "Transport / bus fee"
+           ],
+           [
+            "ACTIVITY",
+            "Activity / annual fee"
+           ],
+           [
+            "OTHER",
+            "Other fee"
+           ]
+          ]
+         },
+         {
+          "key": "academic_term",
+          "label": "Term / quarter",
+          "type": "text",
+          "max_len": 40,
+          "placeholder": "e.g. 2026–27, Term 2"
+         },
+         {
+          "key": "payee_type",
+          "label": "Pay to",
+          "type": "select",
+          "required": true,
+          "options": [
+           [
+            "BANK",
+            "Bank account"
+           ],
+           [
+            "UPI",
+            "UPI ID"
+           ]
+          ]
+         },
+         {
+          "key": "payee_upi",
+          "label": "UPI ID",
+          "type": "upi",
+          "required_if": [
+           "payee_type",
+           "UPI"
+          ],
+          "placeholder": "name@bank"
+         },
+         {
+          "key": "payee_name",
+          "label": "Account holder name",
+          "type": "name",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "hint": "As printed on the passbook or cheque."
+         },
+         {
+          "key": "payee_bank",
+          "label": "Bank name",
+          "type": "text",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "max_len": 80,
+          "placeholder": "e.g. HDFC Bank"
+         },
+         {
+          "key": "payee_account",
+          "label": "Bank account number",
+          "type": "bank_account",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ]
+         },
+         {
+          "key": "payee_ifsc",
+          "label": "IFSC",
+          "type": "ifsc",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "placeholder": "HDFC0001234"
+         }
+        ],
+        "account_key": "student_id",
+        "min_amount": 100,
+        "max_amount": 1000000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": true,
+        "tile": 11,
+        "short_name": "School Fees",
+        "live": true,
+        "reason": null
+       },
+       {
+        "code": "COLLEGE_FEES",
+        "group": "EDUCATION",
+        "name": "College Fees",
+        "emoji": "🎓",
+        "flow": "AMOUNT",
+        "fields": [
+         {
+          "key": "institution_name",
+          "label": "College / university",
+          "type": "text",
+          "required": true,
+          "max_len": 120
+         },
+         {
+          "key": "institution_city",
+          "label": "City",
+          "type": "name",
+          "required": true
+         },
+         {
+          "key": "student_name",
+          "label": "Student's name",
+          "type": "name",
+          "required": true
+         },
+         {
+          "key": "course",
+          "label": "Course",
+          "type": "text",
+          "required": true,
+          "max_len": 60,
+          "placeholder": "e.g. B.Tech Computer Science"
+         },
+         {
+          "key": "student_id",
+          "label": "Roll / enrolment number",
+          "type": "ref",
+          "required": true
+         },
+         {
+          "key": "fee_type",
+          "label": "Fee type",
+          "type": "select",
+          "required": true,
+          "options": [
+           [
+            "TUITION",
+            "Tuition fee"
+           ],
+           [
+            "SEMESTER",
+            "Semester fee"
+           ],
+           [
+            "EXAM",
+            "Exam fee"
+           ],
+           [
+            "HOSTEL",
+            "Hostel / mess fee"
+           ],
+           [
+            "ADMISSION",
+            "Admission fee"
+           ],
+           [
+            "OTHER",
+            "Other fee"
+           ]
+          ]
+         },
+         {
+          "key": "academic_term",
+          "label": "Year / semester",
+          "type": "text",
+          "max_len": 40,
+          "placeholder": "e.g. 2026–27, Semester 3"
+         },
+         {
+          "key": "payee_type",
+          "label": "Pay to",
+          "type": "select",
+          "required": true,
+          "options": [
+           [
+            "BANK",
+            "Bank account"
+           ],
+           [
+            "UPI",
+            "UPI ID"
+           ]
+          ]
+         },
+         {
+          "key": "payee_upi",
+          "label": "UPI ID",
+          "type": "upi",
+          "required_if": [
+           "payee_type",
+           "UPI"
+          ],
+          "placeholder": "name@bank"
+         },
+         {
+          "key": "payee_name",
+          "label": "Account holder name",
+          "type": "name",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "hint": "As printed on the passbook or cheque."
+         },
+         {
+          "key": "payee_bank",
+          "label": "Bank name",
+          "type": "text",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "max_len": 80,
+          "placeholder": "e.g. HDFC Bank"
+         },
+         {
+          "key": "payee_account",
+          "label": "Bank account number",
+          "type": "bank_account",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ]
+         },
+         {
+          "key": "payee_ifsc",
+          "label": "IFSC",
+          "type": "ifsc",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "placeholder": "HDFC0001234"
+         }
+        ],
+        "account_key": "student_id",
+        "min_amount": 100,
+        "max_amount": 2000000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": true,
+        "tile": 12,
+        "short_name": "College Fees",
+        "live": false,
+        "reason": "Live transfers are not available yet: no payout partner is integrated to credit bank accounts and UPI IDs. Nothing will be charged. You can save the details now and get due-date reminders."
+       },
+       {
+        "code": "EDUCATION",
+        "group": "EDUCATION",
+        "name": "Tuition & Coaching Fees",
+        "emoji": "📚",
+        "flow": "AMOUNT",
+        "fields": [
+         {
+          "key": "institution_name",
+          "label": "Tuition / coaching centre",
+          "type": "text",
+          "required": true,
+          "max_len": 120
+         },
+         {
+          "key": "institution_city",
+          "label": "City",
+          "type": "name",
+          "required": true
+         },
+         {
+          "key": "student_name",
+          "label": "Student's name",
+          "type": "name",
+          "required": true
+         },
+         {
+          "key": "student_id",
+          "label": "Student ID / admission number",
+          "type": "ref",
+          "required": true
+         },
+         {
+          "key": "fee_type",
+          "label": "Fee type",
+          "type": "select",
+          "required": true,
+          "options": [
+           [
+            "TUITION",
+            "Tuition fee"
+           ],
+           [
+            "ADMISSION",
+            "Admission fee"
+           ],
+           [
+            "EXAM",
+            "Exam fee"
+           ],
+           [
+            "HOSTEL",
+            "Hostel fee"
+           ],
+           [
+            "TRANSPORT",
+            "Transport fee"
+           ],
+           [
+            "OTHER",
+            "Other fee"
+           ]
+          ]
+         },
+         {
+          "key": "academic_term",
+          "label": "Term / semester",
+          "type": "text",
+          "max_len": 40,
+          "placeholder": "e.g. 2026–27, Semester 3"
+         },
+         {
+          "key": "payee_type",
+          "label": "Pay to",
+          "type": "select",
+          "required": true,
+          "options": [
+           [
+            "BANK",
+            "Bank account"
+           ],
+           [
+            "UPI",
+            "UPI ID"
+           ]
+          ]
+         },
+         {
+          "key": "payee_upi",
+          "label": "UPI ID",
+          "type": "upi",
+          "required_if": [
+           "payee_type",
+           "UPI"
+          ],
+          "placeholder": "name@bank"
+         },
+         {
+          "key": "payee_name",
+          "label": "Account holder name",
+          "type": "name",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "hint": "As printed on the passbook or cheque."
+         },
+         {
+          "key": "payee_bank",
+          "label": "Bank name",
+          "type": "text",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "max_len": 80,
+          "placeholder": "e.g. HDFC Bank"
+         },
+         {
+          "key": "payee_account",
+          "label": "Bank account number",
+          "type": "bank_account",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ]
+         },
+         {
+          "key": "payee_ifsc",
+          "label": "IFSC",
+          "type": "ifsc",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "placeholder": "HDFC0001234"
+         }
+        ],
+        "account_key": "student_id",
+        "min_amount": 100,
+        "max_amount": 2000000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": true,
+        "tile": 22,
+        "short_name": "Tuition Fees",
+        "live": false,
+        "reason": "Live transfers are not available yet: no payout partner is integrated to credit bank accounts and UPI IDs. Nothing will be charged. You can save the details now and get due-date reminders."
+       },
+       {
+        "code": "EXAM_FEES",
+        "group": "EDUCATION",
+        "name": "Exam Fees",
+        "emoji": "📝",
+        "flow": "AMOUNT",
+        "fields": [
+         {
+          "key": "institution_name",
+          "label": "Exam board / university / institute",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "placeholder": "e.g. State Board of Secondary Education"
+         },
+         {
+          "key": "exam_name",
+          "label": "Exam",
+          "type": "text",
+          "required": true,
+          "max_len": 80,
+          "placeholder": "e.g. Class 10 board exam, March 2027"
+         },
+         {
+          "key": "student_name",
+          "label": "Candidate's name",
+          "type": "name",
+          "required": true
+         },
+         {
+          "key": "student_id",
+          "label": "Roll / registration / application number",
+          "type": "ref",
+          "required": true
+         },
+         {
+          "key": "payee_type",
+          "label": "Pay to",
+          "type": "select",
+          "required": true,
+          "options": [
+           [
+            "BANK",
+            "Bank account"
+           ],
+           [
+            "UPI",
+            "UPI ID"
+           ]
+          ]
+         },
+         {
+          "key": "payee_upi",
+          "label": "UPI ID",
+          "type": "upi",
+          "required_if": [
+           "payee_type",
+           "UPI"
+          ],
+          "placeholder": "name@bank"
+         },
+         {
+          "key": "payee_name",
+          "label": "Account holder name",
+          "type": "name",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "hint": "As printed on the passbook or cheque."
+         },
+         {
+          "key": "payee_bank",
+          "label": "Bank name",
+          "type": "text",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "max_len": 80,
+          "placeholder": "e.g. HDFC Bank"
+         },
+         {
+          "key": "payee_account",
+          "label": "Bank account number",
+          "type": "bank_account",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ]
+         },
+         {
+          "key": "payee_ifsc",
+          "label": "IFSC",
+          "type": "ifsc",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "placeholder": "HDFC0001234"
+         }
+        ],
+        "account_key": "student_id",
+        "min_amount": 50,
+        "max_amount": 500000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": true,
+        "tile": 24,
+        "short_name": "Exam Fees",
+        "live": false,
+        "reason": "Live transfers are not available yet: no payout partner is integrated to credit bank accounts and UPI IDs. Nothing will be charged. You can save the details now and get due-date reminders."
+       }
+      ]
+     },
+     {
+      "code": "TELECOM",
+      "name": "Telecom",
+      "emoji": "📶",
+      "categories": [
+       {
+        "code": "MOBILE_PREPAID",
+        "group": "TELECOM",
+        "name": "Mobile Prepaid",
+        "emoji": "📱",
+        "flow": "PLANS",
+        "fields": [
+         {
+          "key": "mobile",
+          "label": "Mobile number",
+          "type": "mobile",
+          "required": true,
+          "placeholder": "98765 43210"
+         },
+         {
+          "key": "biller",
+          "label": "Operator",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "circle",
+          "label": "Circle",
+          "type": "select",
+          "required": true,
+          "options": [
+           [
+            "Andhra Pradesh",
+            "Andhra Pradesh"
+           ],
+           [
+            "Assam",
+            "Assam"
+           ],
+           [
+            "Bihar & Jharkhand",
+            "Bihar & Jharkhand"
+           ],
+           [
+            "Chennai",
+            "Chennai"
+           ],
+           [
+            "Delhi NCR",
+            "Delhi NCR"
+           ],
+           [
+            "Gujarat",
+            "Gujarat"
+           ],
+           [
+            "Haryana",
+            "Haryana"
+           ],
+           [
+            "Himachal Pradesh",
+            "Himachal Pradesh"
+           ],
+           [
+            "Jammu & Kashmir",
+            "Jammu & Kashmir"
+           ],
+           [
+            "Karnataka",
+            "Karnataka"
+           ],
+           [
+            "Kerala",
+            "Kerala"
+           ],
+           [
+            "Kolkata",
+            "Kolkata"
+           ],
+           [
+            "Madhya Pradesh & Chhattisgarh",
+            "Madhya Pradesh & Chhattisgarh"
+           ],
+           [
+            "Maharashtra & Goa",
+            "Maharashtra & Goa"
+           ],
+           [
+            "Mumbai",
+            "Mumbai"
+           ],
+           [
+            "North East",
+            "North East"
+           ],
+           [
+            "Odisha",
+            "Odisha"
+           ],
+           [
+            "Punjab",
+            "Punjab"
+           ],
+           [
+            "Rajasthan",
+            "Rajasthan"
+           ],
+           [
+            "Tamil Nadu",
+            "Tamil Nadu"
+           ],
+           [
+            "Uttar Pradesh (East)",
+            "Uttar Pradesh (East)"
+           ],
+           [
+            "Uttar Pradesh (West)",
+            "Uttar Pradesh (West)"
+           ],
+           [
+            "West Bengal",
+            "West Bengal"
+           ]
+          ]
+         }
+        ],
+        "account_key": "mobile",
+        "min_amount": 10,
+        "max_amount": 5000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 2,
+        "short_name": "Mobile Recharge",
+        "live": true,
+        "reason": null
+       },
+       {
+        "code": "MOBILE_POSTPAID",
+        "group": "TELECOM",
+        "name": "Mobile Postpaid",
+        "emoji": "📞",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "mobile",
+          "label": "Mobile number",
+          "type": "mobile",
+          "required": true,
+          "placeholder": "98765 43210"
+         },
+         {
+          "key": "biller",
+          "label": "Operator",
+          "type": "biller",
+          "required": true
+         }
+        ],
+        "account_key": "mobile",
+        "min_amount": 1,
+        "max_amount": 100000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 10,
+        "short_name": "Postpaid",
+        "live": true,
+        "reason": null
+       },
+       {
+        "code": "BROADBAND",
+        "group": "TELECOM",
+        "name": "Wi-Fi / Broadband",
+        "emoji": "🛜",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Broadband provider",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 1,
+        "max_amount": 100000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 5,
+        "short_name": "Broadband",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       },
+       {
+        "code": "LANDLINE",
+        "group": "TELECOM",
+        "name": "Landline",
+        "emoji": "☎️",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Operator",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 1,
+        "max_amount": 100000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 17,
+        "short_name": "Landline",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       }
+      ]
+     },
+     {
+      "code": "ENTERTAINMENT",
+      "name": "Entertainment",
+      "emoji": "🎬",
+      "categories": [
+       {
+        "code": "DTH",
+        "group": "ENTERTAINMENT",
+        "name": "DTH",
+        "emoji": "📡",
+        "flow": "PLANS",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "DTH operator",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 50,
+        "max_amount": 25000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 6,
+        "short_name": "DTH",
+        "live": true,
+        "reason": null
+       },
+       {
+        "code": "SUBSCRIPTION",
+        "group": "ENTERTAINMENT",
+        "name": "OTT & Subscriptions",
+        "emoji": "🍿",
+        "flow": "AMOUNT",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Service",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         },
+         {
+          "key": "frequency",
+          "label": "Billing frequency",
+          "type": "select",
+          "required": true,
+          "options": [
+           [
+            "MONTHLY",
+            "Monthly"
+           ],
+           [
+            "QUARTERLY",
+            "Every 3 months"
+           ],
+           [
+            "HALF_YEARLY",
+            "Every 6 months"
+           ],
+           [
+            "YEARLY",
+            "Yearly"
+           ]
+          ]
+         },
+         {
+          "key": "next_renewal",
+          "label": "Next renewal date",
+          "type": "date",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 10,
+        "max_amount": 100000,
+        "amount_entered": false,
+        "recurring": true,
+        "presets": null,
+        "payee": false,
+        "tile": 14,
+        "short_name": "OTT",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       },
+       {
+        "code": "CABLE_TV",
+        "group": "ENTERTAINMENT",
+        "name": "Cable TV",
+        "emoji": "📺",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Cable operator",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 50,
+        "max_amount": 25000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 16,
+        "short_name": "Cable TV",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       },
+       {
+        "code": "APPLE_STORE",
+        "group": "ENTERTAINMENT",
+        "name": "Apple Store",
+        "emoji": "🍎",
+        "flow": "AMOUNT",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Service",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "apple_id",
+          "label": "Apple Account email",
+          "type": "email",
+          "required": true,
+          "hint": "The balance is added to this Apple Account for App Store, iCloud+ and Apple Music."
+         }
+        ],
+        "account_key": "apple_id",
+        "min_amount": 100,
+        "max_amount": 10000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": [
+         100,
+         250,
+         500,
+         1000,
+         2000,
+         5000
+        ],
+        "payee": false,
+        "tile": 23,
+        "short_name": "Apple Store",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       }
+      ]
+     },
+     {
+      "code": "HOUSING",
+      "name": "Housing",
+      "emoji": "🏘️",
+      "categories": [
+       {
+        "code": "RENT",
+        "group": "HOUSING",
+        "name": "House Rent",
+        "emoji": "🏠",
+        "flow": "AMOUNT",
+        "fields": [
+         {
+          "key": "landlord_name",
+          "label": "Landlord's name",
+          "type": "name",
+          "required": true
+         },
+         {
+          "key": "payee_type",
+          "label": "Pay to",
+          "type": "select",
+          "required": true,
+          "options": [
+           [
+            "BANK",
+            "Bank account"
+           ],
+           [
+            "UPI",
+            "UPI ID"
+           ]
+          ]
+         },
+         {
+          "key": "payee_upi",
+          "label": "UPI ID",
+          "type": "upi",
+          "required_if": [
+           "payee_type",
+           "UPI"
+          ],
+          "placeholder": "name@bank"
+         },
+         {
+          "key": "payee_name",
+          "label": "Account holder name",
+          "type": "name",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "hint": "As printed on the passbook or cheque."
+         },
+         {
+          "key": "payee_bank",
+          "label": "Bank name",
+          "type": "text",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "max_len": 80,
+          "placeholder": "e.g. HDFC Bank"
+         },
+         {
+          "key": "payee_account",
+          "label": "Bank account number",
+          "type": "bank_account",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ]
+         },
+         {
+          "key": "payee_ifsc",
+          "label": "IFSC",
+          "type": "ifsc",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "placeholder": "HDFC0001234"
+         },
+         {
+          "key": "property_address",
+          "label": "Property address",
+          "type": "text",
+          "required": true,
+          "max_len": 200,
+          "placeholder": "Flat, building, street, city"
+         },
+         {
+          "key": "landlord_pan",
+          "label": "Landlord's PAN",
+          "type": "pan",
+          "required_over": 50000,
+          "hint": "Required when the rent is above ₹50,000 a month (income-tax rules)."
+         },
+         {
+          "key": "due_day",
+          "label": "Rent due on (day of month)",
+          "type": "day",
+          "required": true
+         }
+        ],
+        "account_key": "payee",
+        "min_amount": 500,
+        "max_amount": 1000000,
+        "amount_entered": false,
+        "recurring": true,
+        "presets": null,
+        "payee": true,
+        "tile": 7,
+        "short_name": "House Rent",
+        "live": true,
+        "reason": null
+       },
+       {
+        "code": "MAINTENANCE",
+        "group": "HOUSING",
+        "name": "Maintenance Charges",
+        "emoji": "🏢",
+        "flow": "AMOUNT",
+        "fields": [
+         {
+          "key": "society_name",
+          "label": "Society / association name",
+          "type": "text",
+          "required": true,
+          "max_len": 120,
+          "placeholder": "e.g. Green Meadows CHS"
+         },
+         {
+          "key": "flat_number",
+          "label": "Flat / unit number",
+          "type": "ref",
+          "required": true,
+          "placeholder": "e.g. B-1204"
+         },
+         {
+          "key": "payee_type",
+          "label": "Pay to",
+          "type": "select",
+          "required": true,
+          "options": [
+           [
+            "BANK",
+            "Bank account"
+           ],
+           [
+            "UPI",
+            "UPI ID"
+           ]
+          ]
+         },
+         {
+          "key": "payee_upi",
+          "label": "UPI ID",
+          "type": "upi",
+          "required_if": [
+           "payee_type",
+           "UPI"
+          ],
+          "placeholder": "name@bank"
+         },
+         {
+          "key": "payee_name",
+          "label": "Account holder name",
+          "type": "name",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "hint": "As printed on the passbook or cheque."
+         },
+         {
+          "key": "payee_bank",
+          "label": "Bank name",
+          "type": "text",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "max_len": 80,
+          "placeholder": "e.g. HDFC Bank"
+         },
+         {
+          "key": "payee_account",
+          "label": "Bank account number",
+          "type": "bank_account",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ]
+         },
+         {
+          "key": "payee_ifsc",
+          "label": "IFSC",
+          "type": "ifsc",
+          "required_if": [
+           "payee_type",
+           "BANK"
+          ],
+          "placeholder": "HDFC0001234"
+         }
+        ],
+        "account_key": "payee",
+        "min_amount": 100,
+        "max_amount": 500000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": true,
+        "tile": 15,
+        "short_name": "Maintenance",
+        "live": false,
+        "reason": "Live transfers are not available yet: no payout partner is integrated to credit bank accounts and UPI IDs. Nothing will be charged. You can save the details now and get due-date reminders."
+       }
+      ]
+     },
+     {
+      "code": "INSURANCE",
+      "name": "Insurance",
+      "emoji": "🛡️",
+      "categories": [
+       {
+        "code": "HEALTH_INSURANCE",
+        "group": "INSURANCE",
+        "name": "Health Insurance",
+        "emoji": "🩺",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Health insurer",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         },
+         {
+          "key": "registered_mobile",
+          "label": "Mobile number registered with the policy",
+          "type": "mobile",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 1,
+        "max_amount": 2000000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 25,
+        "short_name": "Health Insurance",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       },
+       {
+        "code": "INSURANCE",
+        "group": "INSURANCE",
+        "name": "Life Insurance",
+        "emoji": "🛡️",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Life insurer",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         },
+         {
+          "key": "registered_mobile",
+          "label": "Mobile number registered with the policy",
+          "type": "mobile",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 1,
+        "max_amount": 2000000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 13,
+        "short_name": "Life Insurance",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       },
+       {
+        "code": "VEHICLE_INSURANCE",
+        "group": "INSURANCE",
+        "name": "Vehicle Insurance",
+        "emoji": "🚗",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Insurer",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         },
+         {
+          "key": "vehicle_number",
+          "label": "Vehicle registration number",
+          "type": "vehicle",
+          "max_len": 13,
+          "placeholder": "MH12AB1234",
+          "hint": "Optional — helps the insurer find the policy."
+         },
+         {
+          "key": "registered_mobile",
+          "label": "Mobile number registered with the policy",
+          "type": "mobile",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 1,
+        "max_amount": 500000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 26,
+        "short_name": "Vehicle Insurance",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       }
+      ]
+     },
+     {
+      "code": "FINANCIAL",
+      "name": "Financial",
+      "emoji": "🏦",
+      "categories": [
+       {
+        "code": "CREDIT_CARD",
+        "group": "FINANCIAL",
+        "name": "Credit Card Bill",
+        "emoji": "💳",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Card issuer",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "card_last4",
+          "label": "Last 4 digits of the card",
+          "type": "digits4",
+          "required": true,
+          "hint": "Never enter your full card number or CVV."
+         },
+         {
+          "key": "registered_mobile",
+          "label": "Mobile number registered with the card",
+          "type": "mobile",
+          "required": true
+         }
+        ],
+        "account_key": "card_last4",
+        "min_amount": 1,
+        "max_amount": 1000000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 8,
+        "short_name": "Credit Card Bill",
+        "live": true,
+        "reason": null
+       },
+       {
+        "code": "LOAN_REPAYMENT",
+        "group": "FINANCIAL",
+        "name": "Loan Repayment",
+        "emoji": "🏦",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Lender",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 1,
+        "max_amount": 5000000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 18,
+        "short_name": "Loan EMI",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       }
+      ]
+     },
+     {
+      "code": "OTHER",
+      "name": "Other Payments",
+      "emoji": "🧾",
+      "categories": [
+       {
+        "code": "PROPERTY_TAX",
+        "group": "OTHER",
+        "name": "Municipal / Property Tax",
+        "emoji": "🏛️",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Municipal corporation",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "account",
+          "label": "Account number",
+          "type": "account",
+          "required": true
+         }
+        ],
+        "account_key": "account",
+        "min_amount": 1,
+        "max_amount": 5000000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 21,
+        "short_name": "Municipal Tax",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       },
+       {
+        "code": "FASTAG",
+        "group": "OTHER",
+        "name": "FASTag Recharge",
+        "emoji": "🛣️",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "vehicle_number",
+          "label": "Vehicle registration number",
+          "type": "vehicle",
+          "required": true,
+          "placeholder": "MH12AB1234"
+         },
+         {
+          "key": "biller",
+          "label": "FASTag issuer",
+          "type": "biller",
+          "required": true
+         }
+        ],
+        "account_key": "vehicle_number",
+        "min_amount": 100,
+        "max_amount": 100000,
+        "amount_entered": true,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 19,
+        "short_name": "FASTag",
+        "live": true,
+        "reason": null
+       },
+       {
+        "code": "ECHALLAN",
+        "group": "OTHER",
+        "name": "E-Challan",
+        "emoji": "🚨",
+        "flow": "FETCH",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Traffic authority",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "vehicle_number",
+          "label": "Vehicle registration number",
+          "type": "vehicle",
+          "required": true,
+          "placeholder": "MH12AB1234",
+          "max_len": 13,
+          "hint": "Bike or car number, as on the RC."
+         },
+         {
+          "key": "challan_number",
+          "label": "Challan number",
+          "type": "ref",
+          "hint": "To pay one specific challan. Leave empty to fetch all pending challans."
+         }
+        ],
+        "account_key": "vehicle_number",
+        "min_amount": 1,
+        "max_amount": 100000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": null,
+        "payee": false,
+        "tile": 20,
+        "short_name": "Vehicle Challan",
+        "live": true,
+        "reason": null
+       },
+       {
+        "code": "DONATION",
+        "group": "OTHER",
+        "name": "Donations",
+        "emoji": "💝",
+        "flow": "AMOUNT",
+        "fields": [
+         {
+          "key": "biller",
+          "label": "Organisation",
+          "type": "biller",
+          "required": true
+         },
+         {
+          "key": "donor_name",
+          "label": "Donor's name",
+          "type": "name",
+          "required": true,
+          "hint": "As it should appear on the receipt."
+         },
+         {
+          "key": "mobile",
+          "label": "Mobile number",
+          "type": "mobile",
+          "required": true,
+          "placeholder": "98765 43210"
+         },
+         {
+          "key": "donor_pan",
+          "label": "Donor's PAN",
+          "type": "pan",
+          "hint": "Optional — needed for an 80G tax-exemption receipt where the organisation offers one."
+         }
+        ],
+        "account_key": "mobile",
+        "min_amount": 10,
+        "max_amount": 1000000,
+        "amount_entered": false,
+        "recurring": false,
+        "presets": [
+         101,
+         251,
+         501,
+         1001,
+         2100,
+         5100
+        ],
+        "payee": false,
+        "tile": 27,
+        "short_name": "Donations",
+        "live": false,
+        "reason": "Live bill payment is not available yet: no bill-payment provider (BBPS) is integrated for this bill type. Your details can be saved and you will get due-date reminders."
+       }
+      ]
+     }
+    ],
+    "gateway": {
+     "configured": true,
+     "environment": "sandbox",
+     "mode": "test"
+    },
+    "fee": "0.00"
+   }
+  }
+ },
+ "GET /bills/payments": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "payments": [
+     {
+      "payment_id": "8b5d550d7a89deaf26847fba7985c5cc",
+      "transaction_id": "BP261221052837A6D6B0E0",
+      "receipt_number": "BP261221052837A6D6B0E0",
+      "category": "MOBILE_PREPAID",
+      "category_name": "Mobile Prepaid",
+      "emoji": "📱",
+      "biller_name": "Jio",
+      "account_label": "••3210",
+      "saved_biller_id": null,
+      "plan_description": "28 days · 1.5 GB/day, unlimited calls",
+      "bill_ref": null,
+      "amount": "299.00",
+      "fee": "0.00",
+      "tax": "0.00",
+      "provider_charge": "0.00",
+      "discount": "0.00",
+      "total": "299.00",
+      "currency": "INR",
+      "state": "FAILED",
+      "status": "FAILED",
+      "fulfilment_status": "NOT_STARTED",
+      "fulfilment_ref": null,
+      "fulfilment_message": null,
+      "refund_status": "NONE",
+      "refund_ref": null,
+      "provider": "CASHFREE",
+      "provider_mode": "test",
+      "provider_order_id": "BP261221052837A6D6B0E0",
+      "provider_payment_id": "7000002",
+      "payment_method": "credit_card",
+      "card": {
+       "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+       "label": "HDFC •••• 4321"
+      },
+      "pay_from": "CARD",
+      "pay_label": "HDFC •••• 4321",
+      "card_used": null,
+      "recipient": {
+       "type": "BILLER",
+       "name": "Jio",
+       "account": "••3210"
+      },
+      "failure_reason": "Declined by bank",
+      "created_at": "2026-12-21T05:28:37Z",
+      "completed_at": null,
+      "fulfilled_at": null
+     },
+     {
+      "payment_id": "292fb050419dcab4527409c751ddc1f0",
+      "transaction_id": "BP261221052837EEB49707",
+      "receipt_number": "BP261221052837EEB49707",
+      "category": "ELECTRICITY",
+      "category_name": "Electricity Bill",
+      "emoji": "⚡",
+      "biller_name": "BESCOM",
+      "account_label": "••7890",
+      "saved_biller_id": null,
+      "plan_description": null,
+      "bill_ref": "BILL-1234567890",
+      "amount": "1450.00",
+      "fee": "0.00",
+      "tax": "0.00",
+      "provider_charge": "0.00",
+      "discount": "0.00",
+      "total": "1450.00",
+      "currency": "INR",
+      "state": "PAID",
+      "status": "SUCCESS",
+      "fulfilment_status": "SUCCESS",
+      "fulfilment_ref": "BBPS000001",
+      "fulfilment_message": null,
+      "refund_status": "NONE",
+      "refund_ref": null,
+      "provider": "CASHFREE",
+      "provider_mode": "test",
+      "provider_order_id": "BP261221052837EEB49707",
+      "provider_payment_id": "7000001",
+      "payment_method": "credit_card",
+      "card": {
+       "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+       "label": "HDFC •••• 4321"
+      },
+      "pay_from": "CARD",
+      "pay_label": "HDFC •••• 4321",
+      "card_used": "•••• 4321",
+      "recipient": {
+       "type": "BILLER",
+       "name": "BESCOM",
+       "account": "••7890"
+      },
+      "failure_reason": null,
+      "created_at": "2026-12-21T05:28:37Z",
+      "completed_at": "2026-12-21T05:28:37Z",
+      "fulfilled_at": "2026-12-21T05:28:37Z"
+     }
+    ],
+    "page": 1,
+    "pages": 1,
+    "total": 2
+   }
+  }
+ },
+ "GET /transactions": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "transactions": [
+     {
+      "fee": null,
+      "tax": null,
+      "provider_charge": null,
+      "discount": null,
+      "card_last4": null,
+      "provider": null,
+      "provider_ref": null,
+      "biller_ref": null,
+      "failure_reason": null,
+      "refund_status": null,
+      "refund_ref": null,
+      "receipt": false,
+      "id": "loan-94c847f85f495f51b3d9645d7d903a25",
+      "kind": "LOAN",
+      "transaction_id": null,
+      "category": "LOAN",
+      "category_name": "Loan prepayment",
+      "emoji": "🏦",
+      "title": "Home renovation",
+      "subtitle": "HDFC Bank",
+      "amount": "20000.00",
+      "total": "20000.00",
+      "method": "paid_to_lender",
+      "status": "RECORDED",
+      "href": "/dashboard/tracked/b63ff0fb16f0fc5e152dfee78e4bbdb8",
+      "status_label": "Recorded",
+      "tone": "neutral",
+      "kind_label": "Loan payment recorded",
+      "created_at": "2026-12-21T06:30:00Z",
+      "completed_at": null
+     },
+     {
+      "id": "transfer-e0ae5a86a391331eae7b0f526de89048",
+      "kind": "TRANSFER",
+      "transaction_id": "CT26122105283854C68704",
+      "category": "CARD_TRANSFER",
+      "category_name": "Card to bank transfer",
+      "emoji": "🏦",
+      "title": "To HDFC Bank •••• 6789",
+      "subtitle": "Card •••• 4321",
+      "amount": "2500.00",
+      "fee": "0.00",
+      "tax": "0.00",
+      "provider_charge": "0.00",
+      "discount": "0.00",
+      "total": "2500.00",
+      "method": "credit_card",
+      "card_last4": "4321",
+      "provider": "faketransfer",
+      "provider_ref": "P-CT26122105283854C68704",
+      "biller_ref": null,
+      "status": "CREATED",
+      "failure_reason": null,
+      "refund_status": null,
+      "refund_ref": null,
+      "href": "/dashboard/bill-pay/transfers/e0ae5a86a391331eae7b0f526de89048",
+      "receipt": true,
+      "status_label": "Created",
+      "tone": "neutral",
+      "kind_label": "Card to bank transfer",
+      "created_at": "2026-12-21T05:28:38Z",
+      "completed_at": null
+     },
+     {
+      "fee": null,
+      "tax": null,
+      "provider_charge": null,
+      "discount": null,
+      "card_last4": null,
+      "provider": null,
+      "provider_ref": null,
+      "biller_ref": null,
+      "failure_reason": null,
+      "refund_status": null,
+      "refund_ref": null,
+      "receipt": false,
+      "id": "upi-c30f73cfcb6e8601a8668b89bcb696a2",
+      "kind": "UPI",
+      "transaction_id": null,
+      "category": "UPI",
+      "category_name": "UPI",
+      "emoji": "📷",
+      "title": "very.long.merchant.name.store@okhdfcbank",
+      "subtitle": "very.long.merchant.name.store@okhdfcbank",
+      "amount": null,
+      "total": null,
+      "method": "upi_app",
+      "status": "HANDED_OFF",
+      "href": "/dashboard/history?tab=scan",
+      "status_label": "Opened in UPI app",
+      "tone": "neutral",
+      "kind_label": "UPI hand-off",
+      "created_at": "2026-12-21T05:28:37Z",
+      "completed_at": null
+     },
+     {
+      "fee": null,
+      "tax": null,
+      "provider_charge": null,
+      "discount": null,
+      "card_last4": null,
+      "provider": null,
+      "provider_ref": null,
+      "biller_ref": null,
+      "failure_reason": null,
+      "refund_status": null,
+      "refund_ref": null,
+      "receipt": false,
+      "id": "upi-1e1498a663ee36b22e6c21b1254e298c",
+      "kind": "UPI",
+      "transaction_id": null,
+      "category": "UPI",
+      "category_name": "UPI",
+      "emoji": "📷",
+      "title": "Corner Shop",
+      "subtitle": "shop@okaxis",
+      "amount": "120.50",
+      "total": "120.50",
+      "method": "upi_app",
+      "status": "HANDED_OFF",
+      "href": "/dashboard/history?tab=scan",
+      "status_label": "Opened in UPI app",
+      "tone": "neutral",
+      "kind_label": "UPI hand-off",
+      "created_at": "2026-12-21T05:28:37Z",
+      "completed_at": null
+     },
+     {
+      "id": "bill-8b5d550d7a89deaf26847fba7985c5cc",
+      "kind": "BILL",
+      "transaction_id": "BP261221052837A6D6B0E0",
+      "category": "MOBILE_PREPAID",
+      "category_name": "Mobile Prepaid",
+      "emoji": "📱",
+      "title": "Jio",
+      "subtitle": "Mobile Prepaid · ••3210",
+      "amount": "299.00",
+      "fee": "0.00",
+      "tax": "0.00",
+      "provider_charge": "0.00",
+      "discount": "0.00",
+      "total": "299.00",
+      "method": "credit_card",
+      "card_last4": "4321",
+      "provider": "CASHFREE",
+      "provider_ref": "7000002",
+      "biller_ref": null,
+      "status": "FAILED",
+      "failure_reason": "Declined by bank",
+      "refund_status": "NONE",
+      "refund_ref": null,
+      "href": "/dashboard/bill-pay/payments/8b5d550d7a89deaf26847fba7985c5cc",
+      "receipt": true,
+      "status_label": "Failed",
+      "tone": "danger",
+      "kind_label": "Bill payment",
+      "created_at": "2026-12-21T05:28:37Z",
+      "completed_at": null
+     },
+     {
+      "id": "bill-292fb050419dcab4527409c751ddc1f0",
+      "kind": "BILL",
+      "transaction_id": "BP261221052837EEB49707",
+      "category": "ELECTRICITY",
+      "category_name": "Electricity Bill",
+      "emoji": "⚡",
+      "title": "BESCOM",
+      "subtitle": "Electricity Bill · ••7890",
+      "amount": "1450.00",
+      "fee": "0.00",
+      "tax": "0.00",
+      "provider_charge": "0.00",
+      "discount": "0.00",
+      "total": "1450.00",
+      "method": "credit_card",
+      "card_last4": "4321",
+      "provider": "CASHFREE",
+      "provider_ref": "7000001",
+      "biller_ref": "BBPS000001",
+      "status": "SUCCESSFUL",
+      "failure_reason": null,
+      "refund_status": "NONE",
+      "refund_ref": null,
+      "href": "/dashboard/bill-pay/payments/292fb050419dcab4527409c751ddc1f0",
+      "receipt": true,
+      "status_label": "Successful",
+      "tone": "success",
+      "kind_label": "Bill payment",
+      "created_at": "2026-12-21T05:28:37Z",
+      "completed_at": "2026-12-21T05:28:37Z"
+     },
+     {
+      "fee": null,
+      "tax": null,
+      "provider_charge": null,
+      "discount": null,
+      "card_last4": null,
+      "provider": null,
+      "provider_ref": null,
+      "biller_ref": null,
+      "failure_reason": null,
+      "refund_status": null,
+      "refund_ref": null,
+      "receipt": false,
+      "id": "loan-a6122edc327b96f7d7c56872cb35a0dd",
+      "kind": "LOAN",
+      "transaction_id": null,
+      "category": "LOAN",
+      "category_name": "Loan EMI",
+      "emoji": "🏦",
+      "title": "Home renovation",
+      "subtitle": "HDFC Bank",
+      "amount": "16252.00",
+      "total": "16252.00",
+      "method": "paid_to_lender",
+      "status": "RECORDED",
+      "href": "/dashboard/tracked/b63ff0fb16f0fc5e152dfee78e4bbdb8",
+      "status_label": "Recorded",
+      "tone": "neutral",
+      "kind_label": "Loan payment recorded",
+      "created_at": "2026-12-07T06:30:00Z",
+      "completed_at": null
+     },
+     {
+      "fee": null,
+      "tax": null,
+      "provider_charge": null,
+      "discount": null,
+      "card_last4": null,
+      "provider": null,
+      "provider_ref": null,
+      "biller_ref": null,
+      "failure_reason": null,
+      "refund_status": null,
+      "refund_ref": null,
+      "receipt": false,
+      "id": "loan-632d36195906538623afab897e2e181c",
+      "kind": "LOAN",
+      "transaction_id": null,
+      "category": "LOAN",
+      "category_name": "Loan EMI",
+      "emoji": "🏦",
+      "title": "Home renovation",
+      "subtitle": "HDFC Bank",
+      "amount": "16252.00",
+      "total": "16252.00",
+      "method": "paid_to_lender",
+      "status": "RECORDED",
+      "href": "/dashboard/tracked/b63ff0fb16f0fc5e152dfee78e4bbdb8",
+      "status_label": "Recorded",
+      "tone": "neutral",
+      "kind_label": "Loan payment recorded",
+      "created_at": "2026-11-07T06:30:00Z",
+      "completed_at": null
+     },
+     {
+      "fee": null,
+      "tax": null,
+      "provider_charge": null,
+      "discount": null,
+      "card_last4": null,
+      "provider": null,
+      "provider_ref": null,
+      "biller_ref": null,
+      "failure_reason": null,
+      "refund_status": null,
+      "refund_ref": null,
+      "receipt": false,
+      "id": "loan-7c3562118619c5902f0966dc90d7cf8e",
+      "kind": "LOAN",
+      "transaction_id": null,
+      "category": "LOAN",
+      "category_name": "Loan EMI",
+      "emoji": "🏦",
+      "title": "Home renovation",
+      "subtitle": "HDFC Bank",
+      "amount": "16252.00",
+      "total": "16252.00",
+      "method": "paid_to_lender",
+      "status": "RECORDED",
+      "href": "/dashboard/tracked/b63ff0fb16f0fc5e152dfee78e4bbdb8",
+      "status_label": "Recorded",
+      "tone": "neutral",
+      "kind_label": "Loan payment recorded",
+      "created_at": "2026-10-07T06:30:00Z",
+      "completed_at": null
+     }
+    ],
+    "total": 9,
+    "page": 1,
+    "pages": 1,
+    "successful_total": "1450.00",
+    "categories": [
+     {
+      "code": "CARD_TRANSFER",
+      "name": "Card to bank transfer"
+     },
+     {
+      "code": "ELECTRICITY",
+      "name": "Electricity Bill"
+     },
+     {
+      "code": "MOBILE_PREPAID",
+      "name": "Mobile Prepaid"
+     },
+     {
+      "code": "UPI",
+      "name": "UPI"
+     },
+     {
+      "code": "LOAN",
+      "name": "Loans"
+     }
+    ],
+    "statuses": [
+     {
+      "code": "CREATED",
+      "label": "Created"
+     },
+     {
+      "code": "PENDING",
+      "label": "Pending"
+     },
+     {
+      "code": "PROCESSING",
+      "label": "Processing"
+     },
+     {
+      "code": "SUCCESSFUL",
+      "label": "Successful"
+     },
+     {
+      "code": "FAILED",
+      "label": "Failed"
+     },
+     {
+      "code": "CANCELLED",
+      "label": "Cancelled"
+     },
+     {
+      "code": "REFUND_INITIATED",
+      "label": "Refund initiated"
+     },
+     {
+      "code": "PARTIALLY_REFUNDED",
+      "label": "Partially refunded"
+     },
+     {
+      "code": "REFUNDED",
+      "label": "Refunded"
+     },
+     {
+      "code": "HANDED_OFF",
+      "label": "Opened in UPI app"
+     },
+     {
+      "code": "RECORDED",
+      "label": "Recorded"
+     }
+    ]
+   }
+  }
+ },
+ "GET /scan/payments": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "payments": [
+     {
+      "id": "c30f73cfcb6e8601a8668b89bcb696a2",
+      "payee_vpa": "very.long.merchant.name.store@okhdfcbank",
+      "payee_name": null,
+      "is_merchant": false,
+      "amount": null,
+      "note": null,
+      "status": "HANDED_OFF",
+      "created_at": "2026-12-21T05:28:37Z"
+     },
+     {
+      "id": "1e1498a663ee36b22e6c21b1254e298c",
+      "payee_vpa": "shop@okaxis",
+      "payee_name": "Corner Shop",
+      "is_merchant": false,
+      "amount": "120.50",
+      "note": null,
+      "status": "HANDED_OFF",
+      "created_at": "2026-12-21T05:28:37Z"
+     }
+    ]
+   }
+  }
+ },
+ "GET /tracked-loans": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "loans": [
+     {
+      "id": "c554f801ae3187258c31e22744ec10f6",
+      "category": "EMI",
+      "product_key": "mobile",
+      "product_name": "Mobile Phone EMI",
+      "lender_name": "Bajaj Finserv",
+      "nickname": null,
+      "account_last4": null,
+      "principal": "60000.00",
+      "annual_rate": "0.00",
+      "tenure_months": 12,
+      "first_emi_date": "2027-01-02",
+      "emi_amount": "5000.00",
+      "emi_is_custom": false,
+      "rule": "gadget",
+      "details": {
+       "price": "70000.00",
+       "down_payment": "10000.00",
+       "financed": "60000.00"
+      },
+      "details_view": [
+       [
+        "Product price",
+        "₹70,000"
+       ],
+       [
+        "Down payment",
+        "₹10,000"
+       ],
+       [
+        "Amount financed",
+        "₹60,000"
+       ]
+      ],
+      "status": "ACTIVE",
+      "closed_on": null,
+      "instalments_total": 12,
+      "instalments_paid": 0,
+      "instalments_left": 12,
+      "principal_paid": "0.00",
+      "interest_paid": "0.00",
+      "prepaid_total": "0.00",
+      "outstanding_principal": "60000.00",
+      "total_interest": "0.00",
+      "total_payable": "60000.00",
+      "interest_saved": "0.00",
+      "months_saved": 0,
+      "next_due_date": "2027-01-02",
+      "next_due_amount": "5000.00",
+      "overdue_count": 0,
+      "overdue_amount": "0.00",
+      "foreclosure_amount": "60000.00",
+      "ends_on": "2027-12-02",
+      "created_at": "2026-12-21T05:28:37Z"
+     },
+     {
+      "id": "b63ff0fb16f0fc5e152dfee78e4bbdb8",
+      "category": "LOAN",
+      "product_key": "personal",
+      "product_name": "Personal Loan",
+      "lender_name": "HDFC Bank",
+      "nickname": "Home renovation",
+      "account_last4": null,
+      "principal": "500000.00",
+      "annual_rate": "10.50",
+      "tenure_months": 36,
+      "first_emi_date": "2026-10-07",
+      "emi_amount": "16252.00",
+      "emi_is_custom": false,
+      "rule": "personal",
+      "details": {},
+      "details_view": [],
+      "status": "ACTIVE",
+      "closed_on": null,
+      "instalments_total": 35,
+      "instalments_paid": 3,
+      "instalments_left": 32,
+      "principal_paid": "55943.68",
+      "interest_paid": "12812.32",
+      "prepaid_total": "20000.00",
+      "outstanding_principal": "444056.32",
+      "total_interest": "78468.15",
+      "total_payable": "578468.15",
+      "interest_saved": "6571.08",
+      "months_saved": 1,
+      "next_due_date": "2027-01-07",
+      "next_due_amount": "16252.00",
+      "overdue_count": 0,
+      "overdue_amount": "0.00",
+      "foreclosure_amount": "444056.32",
+      "ends_on": "2029-08-07",
+      "created_at": "2026-12-21T05:28:37Z"
+     }
+    ]
+   }
+  }
+ },
+ "GET /tracked-loans/products": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "products": {
+     "LOAN": {
+      "personal": {
+       "name": "Personal Loan",
+       "funding": "income",
+       "amount": [
+        5000,
+        5000000
+       ],
+       "tenure": [
+        3,
+        96
+       ],
+       "rate": [
+        9.99,
+        24
+       ],
+       "default_rate": 11.5,
+       "default_tenure": 36,
+       "amount_placeholder": "3,00,000",
+       "fee": "Processing fee up to 3% of the loan + GST",
+       "fields": [
+        {
+         "key": "monthly_income",
+         "label": "Net monthly income",
+         "type": "money",
+         "required": false,
+         "placeholder": "60,000",
+         "store": false,
+         "hint": "Optional — checks how much you can borrow"
+        },
+        {
+         "key": "existing_emis",
+         "label": "Other EMIs you pay",
+         "type": "money",
+         "required": false,
+         "placeholder": "0",
+         "store": false,
+         "hint": "Optional — per month"
+        }
+       ],
+       "eligibility": [
+        "Age 21–60 years",
+        "Salaried or self-employed with a steady income (₹15,000–25,000+ a month)",
+        "Credit score 700+ for the best rates",
+        "Total EMIs within about 50% of net income (FOIR)"
+       ],
+       "notes": [
+        "Unsecured: no collateral, so rates are higher than secured loans",
+        "Prepayment charges are usually 2–5% on fixed-rate loans"
+       ],
+       "foir": 0.5,
+       "rule": "personal"
+      },
+      "home": {
+       "name": "Home Loan",
+       "funding": "property",
+       "amount": [
+        100000,
+        100000000
+       ],
+       "tenure": [
+        12,
+        360
+       ],
+       "rate": [
+        7.5,
+        12
+       ],
+       "default_rate": 8.5,
+       "default_tenure": 240,
+       "tenure_unit": "years",
+       "amount_placeholder": "40,00,000",
+       "fee": "Processing fee 0.25–1% (often capped) + GST",
+       "fields": [
+        {
+         "key": "property_value",
+         "label": "Property value",
+         "type": "money",
+         "required": true,
+         "placeholder": "50,00,000",
+         "hint": "Agreement / market value of the home"
+        }
+       ],
+       "eligibility": [
+        "Age 21–65 at loan maturity (70 for some lenders)",
+        "Stable income; EMIs within 50–60% of income",
+        "Clear property title and approved plans",
+        "Credit score 750+ for the best rates"
+       ],
+       "notes": [
+        "RBI loan-to-value cap: 90% up to ₹30 lakh, 80% up to ₹75 lakh, 75% above",
+        "Tax: principal under Sec 80C (up to ₹1.5 lakh) and interest under Sec 24(b) (up to ₹2 lakh, self-occupied) in the old regime",
+        "No prepayment charges on floating-rate home loans (RBI)"
+       ],
+       "ltv": [
+        [
+         3000000,
+         0.9
+        ],
+        [
+         7500000,
+         0.8
+        ],
+        [
+         null,
+         0.75
+        ]
+       ],
+       "rule": "home"
+      },
+      "business": {
+       "name": "Business Loan",
+       "funding": "business",
+       "amount": [
+        50000,
+        50000000
+       ],
+       "tenure": [
+        6,
+        84
+       ],
+       "rate": [
+        12,
+        30
+       ],
+       "default_rate": 16,
+       "default_tenure": 36,
+       "amount_placeholder": "10,00,000",
+       "fee": "Processing fee 1–3% + GST",
+       "fields": [
+        {
+         "key": "annual_turnover",
+         "label": "Annual turnover",
+         "type": "money",
+         "required": false,
+         "placeholder": "40,00,000",
+         "hint": "Optional — last financial year"
+        },
+        {
+         "key": "vintage_years",
+         "label": "Years in business",
+         "type": "number",
+         "required": false,
+         "placeholder": "3",
+         "hint": "Optional"
+        }
+       ],
+       "eligibility": [
+        "Business running for at least 2–3 years",
+        "Annual turnover of ₹10 lakh or more",
+        "ITR / GST returns and bank statements for 1–2 years",
+        "Credit score 700+"
+       ],
+       "notes": [
+        "Collateral-free up to about ₹50 lakh; larger amounts may need security",
+        "MSME loans may get a CGTMSE guarantee"
+       ],
+       "min_turnover": 1000000,
+       "min_vintage": 2,
+       "rule": "business"
+      },
+      "gold": {
+       "name": "Gold Loan",
+       "funding": "gold",
+       "amount": [
+        1000,
+        20000000
+       ],
+       "tenure": [
+        3,
+        48
+       ],
+       "rate": [
+        8.5,
+        26
+       ],
+       "default_rate": 10,
+       "default_tenure": 12,
+       "amount_placeholder": "1,00,000",
+       "fee": "Processing fee 0–1% + valuation charges",
+       "fields": [
+        {
+         "key": "gold_grams",
+         "label": "Gold weight (grams)",
+         "type": "decimal",
+         "required": true,
+         "placeholder": "25",
+         "hint": "Net weight of the jewellery, without stones"
+        },
+        {
+         "key": "purity",
+         "label": "Purity",
+         "type": "select",
+         "required": true,
+         "options": [
+          [
+           "22",
+           "22 carat"
+          ],
+          [
+           "24",
+           "24 carat"
+          ],
+          [
+           "18",
+           "18 carat"
+          ]
+         ]
+        },
+        {
+         "key": "gold_rate",
+         "label": "Gold rate today (24K, per gram)",
+         "type": "money",
+         "required": true,
+         "placeholder": "7,500",
+         "hint": "From the lender or today's market rate"
+        }
+       ],
+       "eligibility": [
+        "Age 18+ with KYC",
+        "Gold jewellery or bank-issued coins of 18–24 carat",
+        "No income proof or credit score needed for small loans"
+       ],
+       "notes": [
+        "RBI loan-to-value cap on the gold value: 85% up to ₹2.5 lakh, 80% up to ₹5 lakh, 75% above",
+        "Bullet repayment (interest + principal at the end) is also common; this tracks EMI repayment"
+       ],
+       "ltv": [
+        [
+         250000,
+         0.85
+        ],
+        [
+         500000,
+         0.8
+        ],
+        [
+         null,
+         0.75
+        ]
+       ],
+       "rule": "gold"
+      },
+      "durable": {
+       "name": "Consumer Durable Loan",
+       "funding": "down",
+       "amount": [
+        1000,
+        1000000
+       ],
+       "tenure": [
+        3,
+        36
+       ],
+       "rate": [
+        0,
+        30
+       ],
+       "default_rate": 0,
+       "default_tenure": 9,
+       "fee": "No-cost EMI: interest is paid as a discount; a processing fee may apply",
+       "fields": [
+        {
+         "key": "price",
+         "label": "Product price",
+         "type": "money",
+         "required": true,
+         "placeholder": "60,000"
+        },
+        {
+         "key": "down_payment",
+         "label": "Down payment",
+         "type": "money",
+         "required": false,
+         "placeholder": "0",
+         "hint": "What you paid upfront"
+        }
+       ],
+       "eligibility": [
+        "Age 18+ with KYC",
+        "Credit card or EMI card / pre-approved offer at the store"
+       ],
+       "notes": [
+        "No-cost EMI = 0% interest; the interest is given as a discount or paid by the brand"
+       ],
+       "rule": "durable"
+      },
+      "two_wheeler": {
+       "name": "Two-Wheeler Loan",
+       "funding": "down",
+       "amount": [
+        10000,
+        2500000
+       ],
+       "tenure": [
+        6,
+        60
+       ],
+       "rate": [
+        9,
+        28
+       ],
+       "default_rate": 12,
+       "default_tenure": 36,
+       "fee": "Processing fee up to 3% + GST; some dealers offer low / zero-down schemes",
+       "fields": [
+        {
+         "key": "price",
+         "label": "On-road price",
+         "type": "money",
+         "required": true,
+         "placeholder": "1,20,000",
+         "hint": "Ex-showroom + registration + insurance"
+        },
+        {
+         "key": "down_payment",
+         "label": "Down payment",
+         "type": "money",
+         "required": false,
+         "placeholder": "20,000",
+         "hint": "What you paid upfront"
+        }
+       ],
+       "eligibility": [
+        "Age 18–65",
+        "Minimum income about ₹8,000–10,000 a month",
+        "KYC and address proof",
+        "Credit score helps; first-time borrowers are often accepted"
+       ],
+       "notes": [
+        "Lenders fund up to about 95% of the on-road price",
+        "The bike / scooter is hypothecated to the lender until the loan is closed"
+       ],
+       "ltv": [
+        [
+         null,
+         0.95
+        ]
+       ],
+       "rule": "two_wheeler"
+      },
+      "car": {
+       "name": "Car Loan",
+       "funding": "down",
+       "amount": [
+        50000,
+        20000000
+       ],
+       "tenure": [
+        12,
+        96
+       ],
+       "rate": [
+        8.5,
+        16
+       ],
+       "default_rate": 9.25,
+       "default_tenure": 60,
+       "fee": "Processing fee 0.5–1% (often capped) + GST",
+       "fields": [
+        {
+         "key": "price",
+         "label": "On-road price",
+         "type": "money",
+         "required": true,
+         "placeholder": "8,50,000",
+         "hint": "Ex-showroom + registration + insurance"
+        },
+        {
+         "key": "down_payment",
+         "label": "Down payment",
+         "type": "money",
+         "required": false,
+         "placeholder": "1,50,000",
+         "hint": "What you paid upfront"
+        },
+        {
+         "key": "vehicle_condition",
+         "label": "Car",
+         "type": "select",
+         "required": false,
+         "options": [
+          [
+           "new",
+           "New"
+          ],
+          [
+           "used",
+           "Used / pre-owned"
+          ]
+         ]
+        }
+       ],
+       "eligibility": [
+        "Age 21–65",
+        "Minimum income about ₹2.5–3 lakh a year",
+        "Credit score 700+",
+        "Used cars: usually up to 7–10 years old at loan end"
+       ],
+       "notes": [
+        "Lenders fund up to about 90% of the on-road price (up to 100% of ex-showroom for some)",
+        "The car is hypothecated to the lender until the loan is closed"
+       ],
+       "ltv": [
+        [
+         null,
+         0.9
+        ]
+       ],
+       "rule": "car"
+      },
+      "lap": {
+       "name": "Loan Against Property",
+       "funding": "property",
+       "amount": [
+        200000,
+        100000000
+       ],
+       "tenure": [
+        12,
+        240
+       ],
+       "rate": [
+        9,
+        15
+       ],
+       "default_rate": 10,
+       "default_tenure": 120,
+       "tenure_unit": "years",
+       "amount_placeholder": "25,00,000",
+       "fee": "Processing fee 0.5–2% + GST",
+       "fields": [
+        {
+         "key": "property_value",
+         "label": "Property value",
+         "type": "money",
+         "required": true,
+         "placeholder": "60,00,000",
+         "hint": "Market value of the property you pledge"
+        }
+       ],
+       "eligibility": [
+        "Own a residential or commercial property with a clear title",
+        "Age 25–70 at maturity",
+        "Proof of income (salaried or business)",
+        "Credit score 700+"
+       ],
+       "notes": [
+        "Lenders fund about 50–70% of the property value",
+        "The property is mortgaged until the loan is repaid"
+       ],
+       "ltv": [
+        [
+         null,
+         0.7
+        ]
+       ],
+       "rule": "lap"
+      },
+      "education": {
+       "name": "Education Loan",
+       "funding": "moratorium",
+       "amount": [
+        50000,
+        20000000
+       ],
+       "tenure": [
+        12,
+        180
+       ],
+       "rate": [
+        8,
+        16
+       ],
+       "default_rate": 10,
+       "default_tenure": 120,
+       "tenure_unit": "years",
+       "amount_label": "Loan amount (disbursed)",
+       "amount_placeholder": "10,00,000",
+       "fee": "Processing fee 0–1%; often nil for public-sector banks",
+       "fields": [
+        {
+         "key": "course_months",
+         "label": "Course length (months)",
+         "type": "number",
+         "required": true,
+         "placeholder": "24"
+        },
+        {
+         "key": "grace_months",
+         "label": "Grace period after the course",
+         "type": "select",
+         "required": true,
+         "options": [
+          [
+           "6",
+           "6 months"
+          ],
+          [
+           "12",
+           "12 months"
+          ],
+          [
+           "0",
+           "None"
+          ]
+         ]
+        },
+        {
+         "key": "moratorium_interest",
+         "label": "Interest during the course",
+         "type": "select",
+         "required": true,
+         "options": [
+          [
+           "capitalised",
+           "Added to the loan (not paid)"
+          ],
+          [
+           "paid",
+           "Paid every month (simple interest)"
+          ]
+         ]
+        }
+       ],
+       "eligibility": [
+        "Indian citizen with admission to a recognised course (India or abroad)",
+        "Co-applicant (parent / guardian) with income",
+        "Collateral usually above ₹7.5 lakh",
+        "Repayment starts after the course + grace period (moratorium)"
+       ],
+       "notes": [
+        "Tax: the whole interest is deductible under Sec 80E for up to 8 years",
+        "Interest during the moratorium is simple interest; if unpaid it is added to the loan"
+       ],
+       "rule": "education"
+      },
+      "las": {
+       "name": "Loan Against Securities",
+       "funding": "securities",
+       "amount": [
+        25000,
+        100000000
+       ],
+       "tenure": [
+        3,
+        36
+       ],
+       "rate": [
+        9,
+        15
+       ],
+       "default_rate": 10.5,
+       "default_tenure": 12,
+       "amount_placeholder": "5,00,000",
+       "fee": "Processing fee about 0.5–1% + pledge charges",
+       "fields": [
+        {
+         "key": "portfolio_value",
+         "label": "Value of securities pledged",
+         "type": "money",
+         "required": true,
+         "placeholder": "10,00,000"
+        },
+        {
+         "key": "security_type",
+         "label": "Security type",
+         "type": "select",
+         "required": true,
+         "options": [
+          [
+           "equity",
+           "Shares / equity mutual funds"
+          ],
+          [
+           "debt",
+           "Debt mutual funds / bonds"
+          ]
+         ]
+        }
+       ],
+       "eligibility": [
+        "Shares, mutual funds or bonds in your demat / folio, from the lender's approved list",
+        "Age 18+ with KYC"
+       ],
+       "notes": [
+        "RBI caps lending at 50% of the value of shares; debt funds / bonds get up to about 75–80%",
+        "If prices fall, the lender can ask for more security (margin call)"
+       ],
+       "ltv_by_type": {
+        "equity": 0.5,
+        "debt": 0.75
+       },
+       "rule": "las"
+      },
+      "other": {
+       "name": "Loan",
+       "funding": "plain",
+       "amount": [
+        500,
+        100000000
+       ],
+       "tenure": [
+        1,
+        360
+       ],
+       "rate": [
+        0,
+        60
+       ],
+       "default_rate": 10.5,
+       "default_tenure": 60,
+       "fields": [],
+       "eligibility": [],
+       "notes": [],
+       "rule": "other"
+      }
+     },
+     "EMI": {
+      "mobile": {
+       "name": "Mobile Phone EMI",
+       "funding": "down",
+       "amount": [
+        1000,
+        1000000
+       ],
+       "tenure": [
+        3,
+        24
+       ],
+       "rate": [
+        0,
+        30
+       ],
+       "default_rate": 0,
+       "default_tenure": 6,
+       "fee": "No-cost EMI: interest is paid as a discount; banks may charge a processing fee",
+       "fields": [
+        {
+         "key": "price",
+         "label": "Product price",
+         "type": "money",
+         "required": true,
+         "placeholder": "60,000"
+        },
+        {
+         "key": "down_payment",
+         "label": "Down payment",
+         "type": "money",
+         "required": false,
+         "placeholder": "0",
+         "hint": "What you paid upfront"
+        }
+       ],
+       "eligibility": [
+        "Credit card or debit card with EMI enabled, or a Cardless / EMI card limit",
+        "The amount fits your available card limit"
+       ],
+       "notes": [
+        "No-cost EMI = 0% interest; standard card EMIs are usually 13–16% a year"
+       ],
+       "rule": "gadget"
+      },
+      "electronics": {
+       "name": "Consumer Electronics EMI",
+       "funding": "down",
+       "amount": [
+        1000,
+        1000000
+       ],
+       "tenure": [
+        3,
+        24
+       ],
+       "rate": [
+        0,
+        30
+       ],
+       "default_rate": 0,
+       "default_tenure": 6,
+       "fee": "No-cost EMI: interest is paid as a discount; banks may charge a processing fee",
+       "fields": [
+        {
+         "key": "price",
+         "label": "Product price",
+         "type": "money",
+         "required": true,
+         "placeholder": "60,000"
+        },
+        {
+         "key": "down_payment",
+         "label": "Down payment",
+         "type": "money",
+         "required": false,
+         "placeholder": "0",
+         "hint": "What you paid upfront"
+        }
+       ],
+       "eligibility": [
+        "Credit card or debit card with EMI enabled, or a Cardless / EMI card limit",
+        "The amount fits your available card limit"
+       ],
+       "notes": [
+        "No-cost EMI = 0% interest; standard card EMIs are usually 13–16% a year"
+       ],
+       "rule": "gadget"
+      },
+      "appliances": {
+       "name": "Home Appliances EMI",
+       "funding": "down",
+       "amount": [
+        1000,
+        1000000
+       ],
+       "tenure": [
+        3,
+        24
+       ],
+       "rate": [
+        0,
+        30
+       ],
+       "default_rate": 0,
+       "default_tenure": 6,
+       "fee": "No-cost EMI: interest is paid as a discount; banks may charge a processing fee",
+       "fields": [
+        {
+         "key": "price",
+         "label": "Product price",
+         "type": "money",
+         "required": true,
+         "placeholder": "60,000"
+        },
+        {
+         "key": "down_payment",
+         "label": "Down payment",
+         "type": "money",
+         "required": false,
+         "placeholder": "0",
+         "hint": "What you paid upfront"
+        }
+       ],
+       "eligibility": [
+        "Credit card or debit card with EMI enabled, or a Cardless / EMI card limit",
+        "The amount fits your available card limit"
+       ],
+       "notes": [
+        "No-cost EMI = 0% interest; standard card EMIs are usually 13–16% a year"
+       ],
+       "rule": "gadget"
+      },
+      "laptop": {
+       "name": "Laptop & Computer EMI",
+       "funding": "down",
+       "amount": [
+        1000,
+        1000000
+       ],
+       "tenure": [
+        3,
+        24
+       ],
+       "rate": [
+        0,
+        30
+       ],
+       "default_rate": 0,
+       "default_tenure": 6,
+       "fee": "No-cost EMI: interest is paid as a discount; banks may charge a processing fee",
+       "fields": [
+        {
+         "key": "price",
+         "label": "Product price",
+         "type": "money",
+         "required": true,
+         "placeholder": "60,000"
+        },
+        {
+         "key": "down_payment",
+         "label": "Down payment",
+         "type": "money",
+         "required": false,
+         "placeholder": "0",
+         "hint": "What you paid upfront"
+        }
+       ],
+       "eligibility": [
+        "Credit card or debit card with EMI enabled, or a Cardless / EMI card limit",
+        "The amount fits your available card limit"
+       ],
+       "notes": [
+        "No-cost EMI = 0% interest; standard card EMIs are usually 13–16% a year"
+       ],
+       "rule": "gadget"
+      },
+      "personal": {
+       "name": "Personal Loan EMI",
+       "funding": "income",
+       "amount": [
+        5000,
+        5000000
+       ],
+       "tenure": [
+        3,
+        96
+       ],
+       "rate": [
+        9.99,
+        24
+       ],
+       "default_rate": 11.5,
+       "default_tenure": 36,
+       "amount_placeholder": "3,00,000",
+       "fee": "Processing fee up to 3% of the loan + GST",
+       "fields": [
+        {
+         "key": "monthly_income",
+         "label": "Net monthly income",
+         "type": "money",
+         "required": false,
+         "placeholder": "60,000",
+         "store": false,
+         "hint": "Optional — checks how much you can borrow"
+        },
+        {
+         "key": "existing_emis",
+         "label": "Other EMIs you pay",
+         "type": "money",
+         "required": false,
+         "placeholder": "0",
+         "store": false,
+         "hint": "Optional — per month"
+        }
+       ],
+       "eligibility": [
+        "Age 21–60 years",
+        "Salaried or self-employed with a steady income (₹15,000–25,000+ a month)",
+        "Credit score 700+ for the best rates",
+        "Total EMIs within about 50% of net income (FOIR)"
+       ],
+       "notes": [
+        "Unsecured: no collateral, so rates are higher than secured loans",
+        "Prepayment charges are usually 2–5% on fixed-rate loans"
+       ],
+       "foir": 0.5,
+       "rule": "personal"
+      },
+      "two_wheeler": {
+       "name": "Two-Wheeler Loan EMI",
+       "funding": "down",
+       "amount": [
+        10000,
+        2500000
+       ],
+       "tenure": [
+        6,
+        60
+       ],
+       "rate": [
+        9,
+        28
+       ],
+       "default_rate": 12,
+       "default_tenure": 36,
+       "fee": "Processing fee up to 3% + GST; some dealers offer low / zero-down schemes",
+       "fields": [
+        {
+         "key": "price",
+         "label": "On-road price",
+         "type": "money",
+         "required": true,
+         "placeholder": "1,20,000",
+         "hint": "Ex-showroom + registration + insurance"
+        },
+        {
+         "key": "down_payment",
+         "label": "Down payment",
+         "type": "money",
+         "required": false,
+         "placeholder": "20,000",
+         "hint": "What you paid upfront"
+        }
+       ],
+       "eligibility": [
+        "Age 18–65",
+        "Minimum income about ₹8,000–10,000 a month",
+        "KYC and address proof",
+        "Credit score helps; first-time borrowers are often accepted"
+       ],
+       "notes": [
+        "Lenders fund up to about 95% of the on-road price",
+        "The bike / scooter is hypothecated to the lender until the loan is closed"
+       ],
+       "ltv": [
+        [
+         null,
+         0.95
+        ]
+       ],
+       "rule": "two_wheeler"
+      },
+      "furniture": {
+       "name": "Furniture EMI",
+       "funding": "down",
+       "amount": [
+        1000,
+        1000000
+       ],
+       "tenure": [
+        3,
+        24
+       ],
+       "rate": [
+        0,
+        30
+       ],
+       "default_rate": 0,
+       "default_tenure": 6,
+       "fee": "No-cost EMI: interest is paid as a discount; banks may charge a processing fee",
+       "fields": [
+        {
+         "key": "price",
+         "label": "Product price",
+         "type": "money",
+         "required": true,
+         "placeholder": "60,000"
+        },
+        {
+         "key": "down_payment",
+         "label": "Down payment",
+         "type": "money",
+         "required": false,
+         "placeholder": "0",
+         "hint": "What you paid upfront"
+        }
+       ],
+       "eligibility": [
+        "Credit card or debit card with EMI enabled, or a Cardless / EMI card limit",
+        "The amount fits your available card limit"
+       ],
+       "notes": [
+        "No-cost EMI = 0% interest; standard card EMIs are usually 13–16% a year"
+       ],
+       "rule": "gadget"
+      },
+      "home": {
+       "name": "Home Loan EMI",
+       "funding": "property",
+       "amount": [
+        100000,
+        100000000
+       ],
+       "tenure": [
+        12,
+        360
+       ],
+       "rate": [
+        7.5,
+        12
+       ],
+       "default_rate": 8.5,
+       "default_tenure": 240,
+       "tenure_unit": "years",
+       "amount_placeholder": "40,00,000",
+       "fee": "Processing fee 0.25–1% (often capped) + GST",
+       "fields": [
+        {
+         "key": "property_value",
+         "label": "Property value",
+         "type": "money",
+         "required": true,
+         "placeholder": "50,00,000",
+         "hint": "Agreement / market value of the home"
+        }
+       ],
+       "eligibility": [
+        "Age 21–65 at loan maturity (70 for some lenders)",
+        "Stable income; EMIs within 50–60% of income",
+        "Clear property title and approved plans",
+        "Credit score 750+ for the best rates"
+       ],
+       "notes": [
+        "RBI loan-to-value cap: 90% up to ₹30 lakh, 80% up to ₹75 lakh, 75% above",
+        "Tax: principal under Sec 80C (up to ₹1.5 lakh) and interest under Sec 24(b) (up to ₹2 lakh, self-occupied) in the old regime",
+        "No prepayment charges on floating-rate home loans (RBI)"
+       ],
+       "ltv": [
+        [
+         3000000,
+         0.9
+        ],
+        [
+         7500000,
+         0.8
+        ],
+        [
+         null,
+         0.75
+        ]
+       ],
+       "rule": "home"
+      },
+      "car": {
+       "name": "Car Loan EMI",
+       "funding": "down",
+       "amount": [
+        50000,
+        20000000
+       ],
+       "tenure": [
+        12,
+        96
+       ],
+       "rate": [
+        8.5,
+        16
+       ],
+       "default_rate": 9.25,
+       "default_tenure": 60,
+       "fee": "Processing fee 0.5–1% (often capped) + GST",
+       "fields": [
+        {
+         "key": "price",
+         "label": "On-road price",
+         "type": "money",
+         "required": true,
+         "placeholder": "8,50,000",
+         "hint": "Ex-showroom + registration + insurance"
+        },
+        {
+         "key": "down_payment",
+         "label": "Down payment",
+         "type": "money",
+         "required": false,
+         "placeholder": "1,50,000",
+         "hint": "What you paid upfront"
+        },
+        {
+         "key": "vehicle_condition",
+         "label": "Car",
+         "type": "select",
+         "required": false,
+         "options": [
+          [
+           "new",
+           "New"
+          ],
+          [
+           "used",
+           "Used / pre-owned"
+          ]
+         ]
+        }
+       ],
+       "eligibility": [
+        "Age 21–65",
+        "Minimum income about ₹2.5–3 lakh a year",
+        "Credit score 700+",
+        "Used cars: usually up to 7–10 years old at loan end"
+       ],
+       "notes": [
+        "Lenders fund up to about 90% of the on-road price (up to 100% of ex-showroom for some)",
+        "The car is hypothecated to the lender until the loan is closed"
+       ],
+       "ltv": [
+        [
+         null,
+         0.9
+        ]
+       ],
+       "rule": "car"
+      },
+      "education": {
+       "name": "Education Loan EMI",
+       "funding": "moratorium",
+       "amount": [
+        50000,
+        20000000
+       ],
+       "tenure": [
+        12,
+        180
+       ],
+       "rate": [
+        8,
+        16
+       ],
+       "default_rate": 10,
+       "default_tenure": 120,
+       "tenure_unit": "years",
+       "amount_label": "Loan amount (disbursed)",
+       "amount_placeholder": "10,00,000",
+       "fee": "Processing fee 0–1%; often nil for public-sector banks",
+       "fields": [
+        {
+         "key": "course_months",
+         "label": "Course length (months)",
+         "type": "number",
+         "required": true,
+         "placeholder": "24"
+        },
+        {
+         "key": "grace_months",
+         "label": "Grace period after the course",
+         "type": "select",
+         "required": true,
+         "options": [
+          [
+           "6",
+           "6 months"
+          ],
+          [
+           "12",
+           "12 months"
+          ],
+          [
+           "0",
+           "None"
+          ]
+         ]
+        },
+        {
+         "key": "moratorium_interest",
+         "label": "Interest during the course",
+         "type": "select",
+         "required": true,
+         "options": [
+          [
+           "capitalised",
+           "Added to the loan (not paid)"
+          ],
+          [
+           "paid",
+           "Paid every month (simple interest)"
+          ]
+         ]
+        }
+       ],
+       "eligibility": [
+        "Indian citizen with admission to a recognised course (India or abroad)",
+        "Co-applicant (parent / guardian) with income",
+        "Collateral usually above ₹7.5 lakh",
+        "Repayment starts after the course + grace period (moratorium)"
+       ],
+       "notes": [
+        "Tax: the whole interest is deductible under Sec 80E for up to 8 years",
+        "Interest during the moratorium is simple interest; if unpaid it is added to the loan"
+       ],
+       "rule": "education"
+      },
+      "other": {
+       "name": "EMI purchase",
+       "funding": "plain",
+       "amount": [
+        500,
+        100000000
+       ],
+       "tenure": [
+        1,
+        360
+       ],
+       "rate": [
+        0,
+        60
+       ],
+       "default_rate": 10.5,
+       "default_tenure": 60,
+       "fields": [],
+       "eligibility": [],
+       "notes": [],
+       "rule": "other"
+      }
+     }
+    }
+   }
+  }
+ },
+ "GET /insights": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "months": [
+     {
+      "month": "2026-07",
+      "label": "Jul",
+      "total": "0.00"
+     },
+     {
+      "month": "2026-08",
+      "label": "Aug",
+      "total": "0.00"
+     },
+     {
+      "month": "2026-09",
+      "label": "Sep",
+      "total": "0.00"
+     },
+     {
+      "month": "2026-10",
+      "label": "Oct",
+      "total": "0.00"
+     },
+     {
+      "month": "2026-11",
+      "label": "Nov",
+      "total": "0.00"
+     },
+     {
+      "month": "2026-12",
+      "label": "Dec",
+      "total": "1450.00"
+     }
+    ],
+    "categories": [
+     {
+      "code": "ELECTRICITY",
+      "name": "Electricity Bill",
+      "emoji": "⚡",
+      "total": "1450.00",
+      "count": 1
+     }
+    ],
+    "total": "1450.00",
+    "payments": 1,
+    "charges_paid": "0.00",
+    "cards": {
+     "count": 3,
+     "outstanding": "33650.50",
+     "without_bill": 1,
+     "without_limit": 1,
+     "credit_limit": "210000.00",
+     "available_credit": "176349.50",
+     "utilization": 16.0,
+     "items": [
+      {
+       "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+       "name": "Travel",
+       "last4": "4321",
+       "outstanding": "25400.00",
+       "credit_limit": "200000.00",
+       "utilization": 12.7
+      },
+      {
+       "card_id": "c8991f7bd94ce7d3c20b0cd36380c7b3",
+       "name": "ICICI",
+       "last4": "8765",
+       "outstanding": "8250.50",
+       "credit_limit": "10000.00",
+       "utilization": 82.5
+      },
+      {
+       "card_id": "97070afb249a2bab67f36464325f8a35",
+       "name": "SBI Card",
+       "last4": "1122",
+       "outstanding": null,
+       "credit_limit": null,
+       "utilization": null
+      }
+     ]
+    },
+    "punctuality": {
+     "paid": 0,
+     "on_time": 0,
+     "percent": null
+    },
+    "obligations": {
+     "items": [
+      {
+       "type": "CARD_BILL",
+       "title": "ICICI Bank card •••• 8765",
+       "kind": "Credit card bill",
+       "due_date": "2026-12-19",
+       "days_left": -2,
+       "amount": "8250.50",
+       "path": "/dashboard/cards"
+      },
+      {
+       "type": "BILLER",
+       "title": "Home power",
+       "kind": "Electricity Bill",
+       "due_date": "2026-12-24",
+       "days_left": 3,
+       "amount": null,
+       "path": "/dashboard/bill-pay/electricity?saved=4ef7cbf4497bfb3f0746a614a3d75f6e"
+      },
+      {
+       "type": "CARD_BILL",
+       "title": "HDFC Bank card •••• 4321",
+       "kind": "Credit card bill",
+       "due_date": "2026-12-25",
+       "days_left": 4,
+       "amount": "25400.00",
+       "path": "/dashboard/cards"
+      },
+      {
+       "type": "BILLER",
+       "title": "Flat rent",
+       "kind": "House Rent",
+       "due_date": "2026-12-28",
+       "days_left": 7,
+       "amount": "18000.00",
+       "path": "/dashboard/bill-pay/rent?saved=3eaacbbcee006df56979e5166bf11f3c"
+      },
+      {
+       "type": "TRACKED_LOAN",
+       "title": "Mobile Phone EMI",
+       "kind": "Loan EMI",
+       "due_date": "2027-01-02",
+       "days_left": 12,
+       "amount": "5000.00",
+       "path": "/dashboard/tracked/c554f801ae3187258c31e22744ec10f6"
+      },
+      {
+       "type": "TRACKED_LOAN",
+       "title": "Home renovation",
+       "kind": "Loan EMI",
+       "due_date": "2027-01-07",
+       "days_left": 17,
+       "amount": "16252.00",
+       "path": "/dashboard/tracked/b63ff0fb16f0fc5e152dfee78e4bbdb8"
+      }
+     ],
+     "total": "72902.50",
+     "unknown": 1
+    },
+    "alerts": [
+     {
+      "kind": "OVERDUE",
+      "tone": "danger",
+      "title": "ICICI Bank card •••• 8765 is overdue",
+      "text": "It was due on 19 Dec.",
+      "path": "/dashboard/cards"
+     },
+     {
+      "kind": "UTILIZATION",
+      "tone": "warning",
+      "title": "ICICI •••• 8765 is 83% used",
+      "text": "Lenders usually prefer under 30%. Paying before the statement date lowers it.",
+      "path": "/dashboard/cards"
+     }
+    ],
+    "tips": [
+     {
+      "title": "Add your credit limits",
+      "text": "Kredo can then show your available credit and utilization.",
+      "path": "/dashboard/cards"
+     },
+     {
+      "title": "Add your card bills",
+      "text": "Enter the total and due date from your statement to get reminders.",
+      "path": "/dashboard/cards"
+     }
+    ],
+    "credit_score": {
+     "id": "05a8f052fd1661c538d06a4e05af957a",
+     "score": 768,
+     "bureau": "CIBIL",
+     "checked_on": "2026-12-11",
+     "source": "MANUAL",
+     "verified": false
+    }
+   }
+  }
+ },
+ "GET /credit-scores": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "scores": [
+     {
+      "id": "05a8f052fd1661c538d06a4e05af957a",
+      "score": 768,
+      "bureau": "CIBIL",
+      "checked_on": "2026-12-11",
+      "source": "MANUAL",
+      "verified": false
+     },
+     {
+      "id": "e2d15444d2c50c135225f0e089e764dd",
+      "score": 742,
+      "bureau": "CIBIL",
+      "checked_on": "2026-06-04",
+      "source": "MANUAL",
+      "verified": false
+     }
+    ]
+   }
+  }
+ },
+ "GET /rewards": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "enabled": true,
+    "balance": 14,
+    "worth": "1.40",
+    "earned_total": 14,
+    "rules": {
+     "points_per_100": 1,
+     "max_points_per_payment": 500,
+     "point_value_inr": "0.10",
+     "min_redeem_points": 100,
+     "expiry_days": 365
+    },
+    "expiring": {
+     "points": 0,
+     "on": null
+    },
+    "referral": {
+     "enabled": true,
+     "code": "FHZKZV8A",
+     "link": "http://localhost:3000/welcome?mode=register&ref=FHZKZV8A",
+     "you_get": 100,
+     "friend_gets": 50,
+     "min_amount": "100",
+     "used_code": false,
+     "can_apply": false,
+     "friends": []
+    }
+   }
+  }
+ },
+ "GET /offers": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "offers": [],
+    "used": []
+   }
+  }
+ },
+ "GET /rewards/history": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "items": [
+     {
+      "id": "3fc2a6b6aa079a4c0db618905e2df678",
+      "kind": "EARN",
+      "label": "Earned",
+      "points": 14,
+      "description": "Electricity Bill payment",
+      "transaction_id": "BP261221052837EEB49707",
+      "expires_at": "2027-12-21T05:28:37Z",
+      "created_at": "2026-12-21T05:28:37Z"
+     }
+    ],
+    "total": 1,
+    "page": 1,
+    "pages": 1
+   }
+  }
+ },
+ "GET /help/tickets": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "tickets": [
+     {
+      "id": "aaec9bfc86ee200798ef705000a199be",
+      "reference": "KR-B4NTUU",
+      "subject": "Electricity bill paid but still showing due",
+      "category": "PAYMENT",
+      "status": "OPEN",
+      "priority": "HIGH",
+      "payment_ref": "BP261221052837EEB49707",
+      "created_at": "2026-12-21T05:28:37Z",
+      "updated_at": "2026-12-21T05:28:37Z",
+      "last_message_at": "2026-12-21T05:28:37Z",
+      "closed_at": null,
+      "message_count": 1,
+      "last_author_role": "USER",
+      "awaiting_reply_from": "SUPPORT"
+     }
+    ],
+    "categories": [
+     "PAYMENT",
+     "REFUND",
+     "BILL",
+     "CARD",
+     "ACCOUNT",
+     "LOGIN",
+     "REWARDS",
+     "COMPLAINT",
+     "OTHER"
+    ]
+   }
+  }
+ },
+ "GET /security/settings": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "sessions": [
+     {
+      "session_id": "b7ba98adbf51a0e2ba3edca2f20d1f4a",
+      "current": true,
+      "user_agent": "testclient",
+      "created_on": "2026-12-21T05:28:33Z",
+      "last_active_at": "2026-12-21T05:28:33Z"
+     }
+    ],
+    "has_mpin": true,
+    "mpin_set_at": "2026-12-21T05:28:34Z",
+    "idle_lock_minutes": 15,
+    "biometrics": []
+   }
+  }
+ },
+ "GET /security/activity": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "items": [
+     {
+      "id": 26,
+      "label": "Bank account added",
+      "ok": true,
+      "user_agent": "testclient",
+      "ip_address": "testclient",
+      "at": "2026-12-21T05:28:38Z"
+     },
+     {
+      "id": 11,
+      "label": "Card linked",
+      "ok": true,
+      "user_agent": "testclient",
+      "ip_address": "testclient",
+      "at": "2026-12-21T05:28:36Z"
+     },
+     {
+      "id": 9,
+      "label": "Card linked",
+      "ok": true,
+      "user_agent": "testclient",
+      "ip_address": "testclient",
+      "at": "2026-12-21T05:28:35Z"
+     },
+     {
+      "id": 7,
+      "label": "MPIN created",
+      "ok": true,
+      "user_agent": "testclient",
+      "ip_address": "testclient",
+      "at": "2026-12-21T05:28:34Z"
+     },
+     {
+      "id": 6,
+      "label": "Card linked",
+      "ok": true,
+      "user_agent": "testclient",
+      "ip_address": "testclient",
+      "at": "2026-12-21T05:28:34Z"
+     },
+     {
+      "id": 4,
+      "label": "Signed in",
+      "ok": true,
+      "user_agent": "testclient",
+      "ip_address": "testclient",
+      "at": "2026-12-21T05:28:33Z"
+     },
+     {
+      "id": 3,
+      "label": "Email verified",
+      "ok": true,
+      "user_agent": "testclient",
+      "ip_address": "testclient",
+      "at": "2026-12-21T05:28:33Z"
+     },
+     {
+      "id": 1,
+      "label": "Account created",
+      "ok": true,
+      "user_agent": "testclient",
+      "ip_address": "testclient",
+      "at": "2026-12-21T05:28:33Z"
+     }
+    ],
+    "total": 8,
+    "page": 1,
+    "pages": 1
+   }
+  }
+ },
+ "GET /bills/billers?category=ELECTRICITY": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "billers": [
+     {
+      "code": "ELECTRICITY:APEPDCL",
+      "name": "APEPDCL (Eastern Power)",
+      "state": "Andhra Pradesh",
+      "account_label": "Service number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:APSPDCL",
+      "name": "APSPDCL (Southern Power)",
+      "state": "Andhra Pradesh",
+      "account_label": "Service number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:APCPDCL",
+      "name": "APCPDCL (Central Power)",
+      "state": "Andhra Pradesh",
+      "account_label": "Service number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:TGSPDCL",
+      "name": "TGSPDCL (Southern Power)",
+      "state": "Telangana",
+      "account_label": "Unique service number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:TGNPDCL",
+      "name": "TGNPDCL (Northern Power)",
+      "state": "Telangana",
+      "account_label": "Unique service number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:BESCOM",
+      "name": "BESCOM",
+      "state": "Karnataka",
+      "account_label": "Account ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:MESCOM",
+      "name": "MESCOM",
+      "state": "Karnataka",
+      "account_label": "Account ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:HESCOM",
+      "name": "HESCOM",
+      "state": "Karnataka",
+      "account_label": "Account ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:GESCOM",
+      "name": "GESCOM",
+      "state": "Karnataka",
+      "account_label": "Account ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:CESCMYS",
+      "name": "CESC Mysuru",
+      "state": "Karnataka",
+      "account_label": "Account ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:TNPDCL",
+      "name": "TNPDCL (Tamil Nadu Power Distribution)",
+      "state": "Tamil Nadu",
+      "account_label": "Service number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:KSEB",
+      "name": "KSEB",
+      "state": "Kerala",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:MSEDCL",
+      "name": "MSEDCL (Mahavitaran)",
+      "state": "Maharashtra",
+      "account_label": "Consumer number",
+      "account_pattern": "\\d{12}",
+      "account_hint": "12 digits"
+     },
+     {
+      "code": "ELECTRICITY:ADANIMUM",
+      "name": "Adani Electricity Mumbai",
+      "state": "Maharashtra",
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:BEST",
+      "name": "BEST Mumbai",
+      "state": "Maharashtra",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:TATAMUM",
+      "name": "Tata Power Mumbai",
+      "state": "Maharashtra",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:TORRENT",
+      "name": "Torrent Power",
+      "state": "Gujarat",
+      "account_label": "Service number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:UGVCL",
+      "name": "UGVCL",
+      "state": "Gujarat",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:MGVCL",
+      "name": "MGVCL",
+      "state": "Gujarat",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:DGVCL",
+      "name": "DGVCL",
+      "state": "Gujarat",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:PGVCL",
+      "name": "PGVCL",
+      "state": "Gujarat",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:BSESRAJ",
+      "name": "BSES Rajdhani",
+      "state": "Delhi",
+      "account_label": "CA number",
+      "account_pattern": "\\d{9}",
+      "account_hint": "9 digits"
+     },
+     {
+      "code": "ELECTRICITY:BSESYAM",
+      "name": "BSES Yamuna",
+      "state": "Delhi",
+      "account_label": "CA number",
+      "account_pattern": "\\d{9}",
+      "account_hint": "9 digits"
+     },
+     {
+      "code": "ELECTRICITY:TATADDL",
+      "name": "Tata Power-DDL",
+      "state": "Delhi",
+      "account_label": "CA number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:NDMC",
+      "name": "NDMC Electricity",
+      "state": "Delhi",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:PVVNL",
+      "name": "PVVNL (Paschimanchal)",
+      "state": "Uttar Pradesh",
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:MVVNL",
+      "name": "MVVNL (Madhyanchal)",
+      "state": "Uttar Pradesh",
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:DVVNL",
+      "name": "DVVNL (Dakshinanchal)",
+      "state": "Uttar Pradesh",
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:PUVVNL",
+      "name": "PuVVNL (Purvanchal)",
+      "state": "Uttar Pradesh",
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:NPCL",
+      "name": "Noida Power Company",
+      "state": "Uttar Pradesh",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:JVVNL",
+      "name": "Jaipur Vidyut Vitran Nigam",
+      "state": "Rajasthan",
+      "account_label": "K number",
+      "account_pattern": "\\d{12}",
+      "account_hint": "12 digits"
+     },
+     {
+      "code": "ELECTRICITY:AVVNL",
+      "name": "Ajmer Vidyut Vitran Nigam",
+      "state": "Rajasthan",
+      "account_label": "K number",
+      "account_pattern": "\\d{12}",
+      "account_hint": "12 digits"
+     },
+     {
+      "code": "ELECTRICITY:JDVVNL",
+      "name": "Jodhpur Vidyut Vitran Nigam",
+      "state": "Rajasthan",
+      "account_label": "K number",
+      "account_pattern": "\\d{12}",
+      "account_hint": "12 digits"
+     },
+     {
+      "code": "ELECTRICITY:MPPKVVCL",
+      "name": "MP Paschim Kshetra (Indore)",
+      "state": "Madhya Pradesh",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:MPMKVVCL",
+      "name": "MP Madhya Kshetra (Bhopal)",
+      "state": "Madhya Pradesh",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:MPPOKVVCL",
+      "name": "MP Poorv Kshetra (Jabalpur)",
+      "state": "Madhya Pradesh",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:WBSEDCL",
+      "name": "WBSEDCL",
+      "state": "West Bengal",
+      "account_label": "Consumer ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:CESC",
+      "name": "CESC Kolkata",
+      "state": "West Bengal",
+      "account_label": "Customer ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:NBPDCL",
+      "name": "NBPDCL (North Bihar)",
+      "state": "Bihar",
+      "account_label": "CA number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:SBPDCL",
+      "name": "SBPDCL (South Bihar)",
+      "state": "Bihar",
+      "account_label": "CA number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:PSPCL",
+      "name": "PSPCL",
+      "state": "Punjab",
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:UHBVN",
+      "name": "UHBVN",
+      "state": "Haryana",
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:DHBVN",
+      "name": "DHBVN",
+      "state": "Haryana",
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:TPCODL",
+      "name": "TP Central Odisha",
+      "state": "Odisha",
+      "account_label": "Consumer ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:TPSODL",
+      "name": "TP Southern Odisha",
+      "state": "Odisha",
+      "account_label": "Consumer ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:TPWODL",
+      "name": "TP Western Odisha",
+      "state": "Odisha",
+      "account_label": "Consumer ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:TPNODL",
+      "name": "TP Northern Odisha",
+      "state": "Odisha",
+      "account_label": "Consumer ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:APDCL",
+      "name": "APDCL",
+      "state": "Assam",
+      "account_label": "Consumer ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:JBVNL",
+      "name": "JBVNL",
+      "state": "Jharkhand",
+      "account_label": "Consumer number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:CSPDCL",
+      "name": "CSPDCL",
+      "state": "Chhattisgarh",
+      "account_label": "Business partner number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:UPCL",
+      "name": "UPCL",
+      "state": "Uttarakhand",
+      "account_label": "Service connection number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:HPSEB",
+      "name": "HPSEBL",
+      "state": "Himachal Pradesh",
+      "account_label": "Consumer ID",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "ELECTRICITY:GOAED",
+      "name": "Goa Electricity Department",
+      "state": "Goa",
+      "account_label": "Contract account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     }
+    ],
+    "states": [
+     "Andhra Pradesh",
+     "Assam",
+     "Bihar",
+     "Chhattisgarh",
+     "Delhi",
+     "Goa",
+     "Gujarat",
+     "Haryana",
+     "Himachal Pradesh",
+     "Jharkhand",
+     "Karnataka",
+     "Kerala",
+     "Madhya Pradesh",
+     "Maharashtra",
+     "Odisha",
+     "Punjab",
+     "Rajasthan",
+     "Tamil Nadu",
+     "Telangana",
+     "Uttar Pradesh",
+     "Uttarakhand",
+     "West Bengal"
+    ]
+   }
+  }
+ },
+ "GET /bills/billers?category=RENT": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "billers": [
+     {
+      "code": "RENT:RENT",
+      "name": "House rent (to your landlord)",
+      "state": null,
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     }
+    ]
+   }
+  }
+ },
+ "GET /bills/billers?category=MOBILE_PREPAID": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "billers": [
+     {
+      "code": "MOBILE_PREPAID:JIO",
+      "name": "Jio",
+      "state": null,
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "MOBILE_PREPAID:AIRTEL",
+      "name": "Airtel",
+      "state": null,
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "MOBILE_PREPAID:VI",
+      "name": "Vi (Vodafone Idea)",
+      "state": null,
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     },
+     {
+      "code": "MOBILE_PREPAID:BSNL",
+      "name": "BSNL",
+      "state": null,
+      "account_label": "Account number",
+      "account_pattern": "[A-Za-z0-9/-]{4,25}",
+      "account_hint": null
+     }
+    ]
+   }
+  }
+ },
+ "GET /bills/billers?category=CREDIT_CARD": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "billers": [
+     {
+      "code": "CREDIT_CARD:SBI",
+      "name": "SBI Card",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:HDFC",
+      "name": "HDFC Bank",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:ICICI",
+      "name": "ICICI Bank",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:AXIS",
+      "name": "Axis Bank",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:KOTAK",
+      "name": "Kotak Mahindra Bank",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:AMEX",
+      "name": "American Express",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:IDFC",
+      "name": "IDFC FIRST Bank",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:INDUSIND",
+      "name": "IndusInd Bank",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:YES",
+      "name": "YES Bank",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:AU",
+      "name": "AU Small Finance Bank",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:RBL",
+      "name": "RBL Bank",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:HSBC",
+      "name": "HSBC India",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:SC",
+      "name": "Standard Chartered",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:BOB",
+      "name": "BOBCARD",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     },
+     {
+      "code": "CREDIT_CARD:FEDERAL",
+      "name": "Federal Bank",
+      "state": null,
+      "account_label": "Last 4 digits",
+      "account_pattern": "\\d{4}",
+      "account_hint": null
+     }
+    ]
+   }
+  }
+ },
+ "GET /bills/billers?category=FASTAG": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "billers": [
+     {
+      "code": "FASTAG:ICICIFT",
+      "name": "ICICI Bank FASTag",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "FASTAG:HDFCFT",
+      "name": "HDFC Bank FASTag",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "FASTAG:SBIFT",
+      "name": "SBI FASTag",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "FASTAG:AXISFT",
+      "name": "Axis Bank FASTag",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "FASTAG:KOTAKFT",
+      "name": "Kotak Mahindra Bank FASTag",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "FASTAG:IDFCFT",
+      "name": "IDFC FIRST Bank FASTag",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "FASTAG:AIRTELFT",
+      "name": "Airtel Payments Bank FASTag",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "FASTAG:BOBFT",
+      "name": "Bank of Baroda FASTag",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "FASTAG:INDUSINDFT",
+      "name": "IndusInd Bank FASTag",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "FASTAG:EQUITASFT",
+      "name": "Equitas Small Finance Bank FASTag",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     }
+    ]
+   }
+  }
+ },
+ "GET /bills/billers?category=ECHALLAN": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "billers": [
+     {
+      "code": "ECHALLAN:PARIVAHAN",
+      "name": "e-Challan (Parivahan, MoRTH)",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "ECHALLAN:DELHITP",
+      "name": "Delhi Traffic Police",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "ECHALLAN:MAHATP",
+      "name": "Maharashtra Traffic Police",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "ECHALLAN:BLRTP",
+      "name": "Bengaluru Traffic Police",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     },
+     {
+      "code": "ECHALLAN:HYDTP",
+      "name": "Hyderabad Traffic Police",
+      "state": null,
+      "account_label": "Vehicle number",
+      "account_pattern": "([A-Z]{2}\\d{1,2}[A-Z]{0,3}\\d{4}|\\d{2}BH\\d{4}[A-Z]{1,2})",
+      "account_hint": null
+     }
+    ]
+   }
+  }
+ },
+ "GET /bills/saved/3eaacbbcee006df56979e5166bf11f3c": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "biller": {
+     "id": "3eaacbbcee006df56979e5166bf11f3c",
+     "category": "RENT",
+     "category_name": "House Rent",
+     "emoji": "🏠",
+     "group": "HOUSING",
+     "payee": true,
+     "biller": "RENT:RENT",
+     "biller_name": "House rent (to your landlord)",
+     "nickname": "Flat rent",
+     "account_label": "R Kumar · UPI rk•••@okhdfc",
+     "is_favourite": false,
+     "amount": "18000.00",
+     "frequency": "MONTHLY",
+     "next_due_date": "2026-12-28",
+     "due_state": "DUE_SOON",
+     "last_paid_at": null,
+     "created_at": "2026-12-21T05:28:36Z",
+     "details": {
+      "landlord_name": "R Kumar",
+      "payee_type": "UPI",
+      "payee_upi": "rk@okhdfc",
+      "property_address": "Flat 2, Pune",
+      "due_day": 28
+     }
+    }
+   }
+  }
+ },
+ "GET /bills/saved/4ef7cbf4497bfb3f0746a614a3d75f6e": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "biller": {
+     "id": "4ef7cbf4497bfb3f0746a614a3d75f6e",
+     "category": "ELECTRICITY",
+     "category_name": "Electricity Bill",
+     "emoji": "⚡",
+     "group": "UTILITIES",
+     "payee": false,
+     "biller": "ELECTRICITY:BESCOM",
+     "biller_name": "BESCOM",
+     "nickname": "Home power",
+     "account_label": "••7890",
+     "is_favourite": false,
+     "amount": null,
+     "frequency": "MONTHLY",
+     "next_due_date": "2026-12-24",
+     "due_state": "DUE_SOON",
+     "last_paid_at": null,
+     "created_at": "2026-12-21T05:28:36Z",
+     "details": {
+      "state": "Karnataka",
+      "account": "1234567890"
+     }
+    }
+   }
+  }
+ },
+ "GET /bills/payments/292fb050419dcab4527409c751ddc1f0": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "payment": {
+     "payment_id": "292fb050419dcab4527409c751ddc1f0",
+     "transaction_id": "BP261221052837EEB49707",
+     "receipt_number": "BP261221052837EEB49707",
+     "category": "ELECTRICITY",
+     "category_name": "Electricity Bill",
+     "emoji": "⚡",
+     "biller_name": "BESCOM",
+     "account_label": "••7890",
+     "saved_biller_id": null,
+     "plan_description": null,
+     "bill_ref": "BILL-1234567890",
+     "amount": "1450.00",
+     "fee": "0.00",
+     "tax": "0.00",
+     "provider_charge": "0.00",
+     "discount": "0.00",
+     "total": "1450.00",
+     "currency": "INR",
+     "state": "PAID",
+     "status": "SUCCESS",
+     "fulfilment_status": "SUCCESS",
+     "fulfilment_ref": "BBPS000001",
+     "fulfilment_message": null,
+     "refund_status": "NONE",
+     "refund_ref": null,
+     "provider": "CASHFREE",
+     "provider_mode": "test",
+     "provider_order_id": "BP261221052837EEB49707",
+     "provider_payment_id": "7000001",
+     "payment_method": "credit_card",
+     "card": {
+      "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+      "label": "HDFC •••• 4321"
+     },
+     "pay_from": "CARD",
+     "pay_label": "HDFC •••• 4321",
+     "card_used": "•••• 4321",
+     "recipient": {
+      "type": "BILLER",
+      "name": "BESCOM",
+      "account": "••7890"
+     },
+     "failure_reason": null,
+     "created_at": "2026-12-21T05:28:37Z",
+     "completed_at": "2026-12-21T05:28:37Z",
+     "fulfilled_at": "2026-12-21T05:28:37Z"
+    }
+   }
+  }
+ },
+ "GET /bills/payments/8b5d550d7a89deaf26847fba7985c5cc": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "payment": {
+     "payment_id": "8b5d550d7a89deaf26847fba7985c5cc",
+     "transaction_id": "BP261221052837A6D6B0E0",
+     "receipt_number": "BP261221052837A6D6B0E0",
+     "category": "MOBILE_PREPAID",
+     "category_name": "Mobile Prepaid",
+     "emoji": "📱",
+     "biller_name": "Jio",
+     "account_label": "••3210",
+     "saved_biller_id": null,
+     "plan_description": "28 days · 1.5 GB/day, unlimited calls",
+     "bill_ref": null,
+     "amount": "299.00",
+     "fee": "0.00",
+     "tax": "0.00",
+     "provider_charge": "0.00",
+     "discount": "0.00",
+     "total": "299.00",
+     "currency": "INR",
+     "state": "FAILED",
+     "status": "FAILED",
+     "fulfilment_status": "NOT_STARTED",
+     "fulfilment_ref": null,
+     "fulfilment_message": null,
+     "refund_status": "NONE",
+     "refund_ref": null,
+     "provider": "CASHFREE",
+     "provider_mode": "test",
+     "provider_order_id": "BP261221052837A6D6B0E0",
+     "provider_payment_id": "7000002",
+     "payment_method": "credit_card",
+     "card": {
+      "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+      "label": "HDFC •••• 4321"
+     },
+     "pay_from": "CARD",
+     "pay_label": "HDFC •••• 4321",
+     "card_used": null,
+     "recipient": {
+      "type": "BILLER",
+      "name": "Jio",
+      "account": "••3210"
+     },
+     "failure_reason": "Declined by bank",
+     "created_at": "2026-12-21T05:28:37Z",
+     "completed_at": null,
+     "fulfilled_at": null
+    }
+   }
+  }
+ },
+ "GET /tracked-loans/b63ff0fb16f0fc5e152dfee78e4bbdb8": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "loan": {
+     "id": "b63ff0fb16f0fc5e152dfee78e4bbdb8",
+     "category": "LOAN",
+     "product_key": "personal",
+     "product_name": "Personal Loan",
+     "lender_name": "HDFC Bank",
+     "nickname": "Home renovation",
+     "account_last4": null,
+     "principal": "500000.00",
+     "annual_rate": "10.50",
+     "tenure_months": 36,
+     "first_emi_date": "2026-10-07",
+     "emi_amount": "16252.00",
+     "emi_is_custom": false,
+     "rule": "personal",
+     "details": {},
+     "details_view": [],
+     "status": "ACTIVE",
+     "closed_on": null,
+     "instalments_total": 35,
+     "instalments_paid": 3,
+     "instalments_left": 32,
+     "principal_paid": "55943.68",
+     "interest_paid": "12812.32",
+     "prepaid_total": "20000.00",
+     "outstanding_principal": "444056.32",
+     "total_interest": "78468.15",
+     "total_payable": "578468.15",
+     "interest_saved": "6571.08",
+     "months_saved": 1,
+     "next_due_date": "2027-01-07",
+     "next_due_amount": "16252.00",
+     "overdue_count": 0,
+     "overdue_amount": "0.00",
+     "foreclosure_amount": "444056.32",
+     "ends_on": "2029-08-07",
+     "created_at": "2026-12-21T05:28:37Z",
+     "schedule": [
+      {
+       "opening": "500000.00",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "4375.00",
+       "principal": "11877.00",
+       "closing": "488123.00",
+       "n": 1,
+       "due_date": "2026-10-07",
+       "status": "PAID",
+       "paid_on": "2026-10-07"
+      },
+      {
+       "opening": "488123.00",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "4271.08",
+       "principal": "11980.92",
+       "closing": "476142.08",
+       "n": 2,
+       "due_date": "2026-11-07",
+       "status": "PAID",
+       "paid_on": "2026-11-07"
+      },
+      {
+       "opening": "476142.08",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "4166.24",
+       "principal": "12085.76",
+       "closing": "464056.32",
+       "n": 3,
+       "due_date": "2026-12-07",
+       "status": "PAID",
+       "paid_on": "2026-12-07"
+      },
+      {
+       "opening": "464056.32",
+       "prepayment": "20000.00",
+       "payment": "16252.00",
+       "interest": "3885.49",
+       "principal": "12366.51",
+       "closing": "431689.81",
+       "n": 4,
+       "due_date": "2027-01-07",
+       "status": "DUE",
+       "paid_on": null
+      },
+      {
+       "opening": "431689.81",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "3777.29",
+       "principal": "12474.71",
+       "closing": "419215.10",
+       "n": 5,
+       "due_date": "2027-02-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "419215.10",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "3668.13",
+       "principal": "12583.87",
+       "closing": "406631.23",
+       "n": 6,
+       "due_date": "2027-03-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "406631.23",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "3558.02",
+       "principal": "12693.98",
+       "closing": "393937.25",
+       "n": 7,
+       "due_date": "2027-04-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "393937.25",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "3446.95",
+       "principal": "12805.05",
+       "closing": "381132.20",
+       "n": 8,
+       "due_date": "2027-05-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "381132.20",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "3334.91",
+       "principal": "12917.09",
+       "closing": "368215.11",
+       "n": 9,
+       "due_date": "2027-06-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "368215.11",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "3221.88",
+       "principal": "13030.12",
+       "closing": "355184.99",
+       "n": 10,
+       "due_date": "2027-07-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "355184.99",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "3107.87",
+       "principal": "13144.13",
+       "closing": "342040.86",
+       "n": 11,
+       "due_date": "2027-08-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "342040.86",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "2992.86",
+       "principal": "13259.14",
+       "closing": "328781.72",
+       "n": 12,
+       "due_date": "2027-09-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "328781.72",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "2876.84",
+       "principal": "13375.16",
+       "closing": "315406.56",
+       "n": 13,
+       "due_date": "2027-10-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "315406.56",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "2759.81",
+       "principal": "13492.19",
+       "closing": "301914.37",
+       "n": 14,
+       "due_date": "2027-11-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "301914.37",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "2641.75",
+       "principal": "13610.25",
+       "closing": "288304.12",
+       "n": 15,
+       "due_date": "2027-12-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "288304.12",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "2522.66",
+       "principal": "13729.34",
+       "closing": "274574.78",
+       "n": 16,
+       "due_date": "2028-01-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "274574.78",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "2402.53",
+       "principal": "13849.47",
+       "closing": "260725.31",
+       "n": 17,
+       "due_date": "2028-02-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "260725.31",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "2281.35",
+       "principal": "13970.65",
+       "closing": "246754.66",
+       "n": 18,
+       "due_date": "2028-03-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "246754.66",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "2159.10",
+       "principal": "14092.90",
+       "closing": "232661.76",
+       "n": 19,
+       "due_date": "2028-04-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "232661.76",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "2035.79",
+       "principal": "14216.21",
+       "closing": "218445.55",
+       "n": 20,
+       "due_date": "2028-05-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "218445.55",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "1911.40",
+       "principal": "14340.60",
+       "closing": "204104.95",
+       "n": 21,
+       "due_date": "2028-06-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "204104.95",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "1785.92",
+       "principal": "14466.08",
+       "closing": "189638.87",
+       "n": 22,
+       "due_date": "2028-07-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "189638.87",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "1659.34",
+       "principal": "14592.66",
+       "closing": "175046.21",
+       "n": 23,
+       "due_date": "2028-08-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "175046.21",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "1531.65",
+       "principal": "14720.35",
+       "closing": "160325.86",
+       "n": 24,
+       "due_date": "2028-09-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "160325.86",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "1402.85",
+       "principal": "14849.15",
+       "closing": "145476.71",
+       "n": 25,
+       "due_date": "2028-10-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "145476.71",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "1272.92",
+       "principal": "14979.08",
+       "closing": "130497.63",
+       "n": 26,
+       "due_date": "2028-11-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "130497.63",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "1141.85",
+       "principal": "15110.15",
+       "closing": "115387.48",
+       "n": 27,
+       "due_date": "2028-12-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "115387.48",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "1009.64",
+       "principal": "15242.36",
+       "closing": "100145.12",
+       "n": 28,
+       "due_date": "2029-01-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "100145.12",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "876.27",
+       "principal": "15375.73",
+       "closing": "84769.39",
+       "n": 29,
+       "due_date": "2029-02-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "84769.39",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "741.73",
+       "principal": "15510.27",
+       "closing": "69259.12",
+       "n": 30,
+       "due_date": "2029-03-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "69259.12",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "606.02",
+       "principal": "15645.98",
+       "closing": "53613.14",
+       "n": 31,
+       "due_date": "2029-04-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "53613.14",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "469.11",
+       "principal": "15782.89",
+       "closing": "37830.25",
+       "n": 32,
+       "due_date": "2029-05-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "37830.25",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "331.01",
+       "principal": "15920.99",
+       "closing": "21909.26",
+       "n": 33,
+       "due_date": "2029-06-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "21909.26",
+       "prepayment": "0.00",
+       "payment": "16252.00",
+       "interest": "191.71",
+       "principal": "16060.29",
+       "closing": "5848.97",
+       "n": 34,
+       "due_date": "2029-07-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "5848.97",
+       "prepayment": "0.00",
+       "payment": "5900.15",
+       "interest": "51.18",
+       "principal": "5848.97",
+       "closing": "0.00",
+       "n": 35,
+       "due_date": "2029-08-07",
+       "status": "UPCOMING",
+       "paid_on": null
+      }
+     ],
+     "payments": [
+      {
+       "id": "94c847f85f495f51b3d9645d7d903a25",
+       "kind": "PREPAYMENT",
+       "amount": "20000.00",
+       "paid_on": "2026-12-21",
+       "note": "Bonus",
+       "created_at": "2026-12-21T05:28:37Z"
+      },
+      {
+       "id": "a6122edc327b96f7d7c56872cb35a0dd",
+       "kind": "EMI",
+       "amount": "16252.00",
+       "paid_on": "2026-12-07",
+       "note": "Paid before tracking",
+       "created_at": "2026-12-21T05:28:37Z"
+      },
+      {
+       "id": "632d36195906538623afab897e2e181c",
+       "kind": "EMI",
+       "amount": "16252.00",
+       "paid_on": "2026-11-07",
+       "note": "Paid before tracking",
+       "created_at": "2026-12-21T05:28:37Z"
+      },
+      {
+       "id": "7c3562118619c5902f0966dc90d7cf8e",
+       "kind": "EMI",
+       "amount": "16252.00",
+       "paid_on": "2026-10-07",
+       "note": "Paid before tracking",
+       "created_at": "2026-12-21T05:28:37Z"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "GET /tracked-loans/c554f801ae3187258c31e22744ec10f6": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "loan": {
+     "id": "c554f801ae3187258c31e22744ec10f6",
+     "category": "EMI",
+     "product_key": "mobile",
+     "product_name": "Mobile Phone EMI",
+     "lender_name": "Bajaj Finserv",
+     "nickname": null,
+     "account_last4": null,
+     "principal": "60000.00",
+     "annual_rate": "0.00",
+     "tenure_months": 12,
+     "first_emi_date": "2027-01-02",
+     "emi_amount": "5000.00",
+     "emi_is_custom": false,
+     "rule": "gadget",
+     "details": {
+      "price": "70000.00",
+      "down_payment": "10000.00",
+      "financed": "60000.00"
+     },
+     "details_view": [
+      [
+       "Product price",
+       "₹70,000"
+      ],
+      [
+       "Down payment",
+       "₹10,000"
+      ],
+      [
+       "Amount financed",
+       "₹60,000"
+      ]
+     ],
+     "status": "ACTIVE",
+     "closed_on": null,
+     "instalments_total": 12,
+     "instalments_paid": 0,
+     "instalments_left": 12,
+     "principal_paid": "0.00",
+     "interest_paid": "0.00",
+     "prepaid_total": "0.00",
+     "outstanding_principal": "60000.00",
+     "total_interest": "0.00",
+     "total_payable": "60000.00",
+     "interest_saved": "0.00",
+     "months_saved": 0,
+     "next_due_date": "2027-01-02",
+     "next_due_amount": "5000.00",
+     "overdue_count": 0,
+     "overdue_amount": "0.00",
+     "foreclosure_amount": "60000.00",
+     "ends_on": "2027-12-02",
+     "created_at": "2026-12-21T05:28:37Z",
+     "schedule": [
+      {
+       "opening": "60000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "55000.00",
+       "n": 1,
+       "due_date": "2027-01-02",
+       "status": "DUE",
+       "paid_on": null
+      },
+      {
+       "opening": "55000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "50000.00",
+       "n": 2,
+       "due_date": "2027-02-02",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "50000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "45000.00",
+       "n": 3,
+       "due_date": "2027-03-02",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "45000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "40000.00",
+       "n": 4,
+       "due_date": "2027-04-02",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "40000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "35000.00",
+       "n": 5,
+       "due_date": "2027-05-02",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "35000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "30000.00",
+       "n": 6,
+       "due_date": "2027-06-02",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "30000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "25000.00",
+       "n": 7,
+       "due_date": "2027-07-02",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "25000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "20000.00",
+       "n": 8,
+       "due_date": "2027-08-02",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "20000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "15000.00",
+       "n": 9,
+       "due_date": "2027-09-02",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "15000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "10000.00",
+       "n": 10,
+       "due_date": "2027-10-02",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "10000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "5000.00",
+       "n": 11,
+       "due_date": "2027-11-02",
+       "status": "UPCOMING",
+       "paid_on": null
+      },
+      {
+       "opening": "5000.00",
+       "prepayment": "0.00",
+       "payment": "5000.00",
+       "interest": "0.00",
+       "principal": "5000.00",
+       "closing": "0.00",
+       "n": 12,
+       "due_date": "2027-12-02",
+       "status": "UPCOMING",
+       "paid_on": null
+      }
+     ],
+     "payments": []
+    }
+   }
+  }
+ },
+ "GET /help/tickets/aaec9bfc86ee200798ef705000a199be": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "ticket": {
+     "id": "aaec9bfc86ee200798ef705000a199be",
+     "reference": "KR-B4NTUU",
+     "subject": "Electricity bill paid but still showing due",
+     "category": "PAYMENT",
+     "status": "OPEN",
+     "priority": "HIGH",
+     "payment_ref": "BP261221052837EEB49707",
+     "created_at": "2026-12-21T05:28:37Z",
+     "updated_at": "2026-12-21T05:28:37Z",
+     "last_message_at": "2026-12-21T05:28:37Z",
+     "closed_at": null,
+     "message_count": 1,
+     "last_author_role": "USER",
+     "awaiting_reply_from": "SUPPORT",
+     "messages": [
+      {
+       "id": "7bfb893d195c90a2632c4e4745fa2904",
+       "author_role": "USER",
+       "author_name": "You",
+       "body": "Please check this payment for me.",
+       "created_at": "2026-12-21T05:28:37Z",
+       "attachments": []
+      }
+     ]
+    }
+   }
+  }
+ },
+ "GET /card-transfers/e0ae5a86a391331eae7b0f526de89048": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "transfer": {
+     "transfer_id": "e0ae5a86a391331eae7b0f526de89048",
+     "transaction_id": "CT26122105283854C68704",
+     "status": "CREATED",
+     "amount": "2500.00",
+     "fee": "0.00",
+     "tax": "0.00",
+     "provider_charge": "0.00",
+     "total": "2500.00",
+     "currency": "INR",
+     "bill": {
+      "saved_biller_id": null,
+      "name": null,
+      "category": null
+     },
+     "card": {
+      "card_id": "2a5d4c8226272c79a5ba9b7107c926f9",
+      "masked_number": "•••• 4321",
+      "provider_name": "HDFC"
+     },
+     "bank_account": {
+      "id": "9804aaf43b2c276953b0a34a6b596651",
+      "masked_number": "•••• 6789",
+      "ifsc": "HDFC0001234",
+      "bank_name": "HDFC Bank"
+     },
+     "provider": "faketransfer",
+     "provider_mode": "test",
+     "provider_ref": "P-CT26122105283854C68704",
+     "bank_ref": null,
+     "failure_reason": null,
+     "verified_via": "STATUS_CHECK",
+     "created_at": "2026-12-21T05:28:38Z",
+     "completed_at": null
+    }
+   }
+  }
+ },
+ "GET /cards/2a5d4c8226272c79a5ba9b7107c926f9/bills": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "bills": [
+     {
+      "id": "264e6463de3bc76280353714dc7fed67",
+      "statement_date": null,
+      "due_date": "2026-12-25",
+      "days_left": 4,
+      "total_due": "25400.00",
+      "minimum_due": "1270.00",
+      "paid_amount": "0.00",
+      "remaining": "25400.00",
+      "minimum_remaining": "1270.00",
+      "status": "OPEN",
+      "due_state": "DUE_SOON",
+      "source": "MANUAL",
+      "paid_at": null,
+      "updated_at": "2026-12-21T05:28:36Z"
+     }
+    ]
+   }
+  }
+ },
+ "GET /notifications": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "notifications": [
+     {
+      "id": "d6218cfef754ac99f7fae4fae5ac670b",
+      "kind": "PAYMENT",
+      "title": "Jio: payment failed",
+      "body": "₹299.00 was not collected. Declined by bank",
+      "path": "/dashboard/bill-pay/payments/8b5d550d7a89deaf26847fba7985c5cc",
+      "read": false,
+      "created_at": "2026-12-21T05:28:37Z"
+     },
+     {
+      "id": "49ac0e6191d5c0dbd4082e54b82d7315",
+      "kind": "PAYMENT",
+      "title": "BESCOM: paid",
+      "body": "₹1,450.00 paid. You earned 14 points.",
+      "path": "/dashboard/bill-pay/payments/292fb050419dcab4527409c751ddc1f0",
+      "read": false,
+      "created_at": "2026-12-21T05:28:37Z"
+     }
+    ],
+    "unread": 2,
+    "dues": [
+     {
+      "title": "ICICI Bank card •••• 8765",
+      "kind": "Credit card bill",
+      "due_date": "2026-12-19",
+      "days_left": -2,
+      "amount": "8250.50",
+      "path": "/dashboard/cards"
+     },
+     {
+      "title": "Home power",
+      "kind": "Electricity Bill",
+      "due_date": "2026-12-24",
+      "days_left": 3,
+      "amount": null,
+      "path": "/dashboard/bill-pay/electricity?saved=4ef7cbf4497bfb3f0746a614a3d75f6e"
+     },
+     {
+      "title": "HDFC Bank card •••• 4321",
+      "kind": "Credit card bill",
+      "due_date": "2026-12-25",
+      "days_left": 4,
+      "amount": "25400.00",
+      "path": "/dashboard/cards"
+     }
+    ]
+   }
+  }
+ },
+ "GET /cards/providers": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "providers": [
+     {
+      "code": "SBI",
+      "name": "SBI Card",
+      "short_name": "SBI Card",
+      "provider_type": "BANK",
+      "logo_url": "/banks/sbi.png",
+      "brand_color": "#1A4F9C",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": true,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "HDFC",
+      "name": "HDFC Bank",
+      "short_name": "HDFC",
+      "provider_type": "BANK",
+      "logo_url": "/banks/hdfc.png",
+      "brand_color": "#0F3D7A",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": true,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "ICICI",
+      "name": "ICICI Bank",
+      "short_name": "ICICI",
+      "provider_type": "BANK",
+      "logo_url": "/banks/icici.png",
+      "brand_color": "#A3361F",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": true,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "AXIS",
+      "name": "Axis Bank",
+      "short_name": "Axis",
+      "provider_type": "BANK",
+      "logo_url": "/banks/axis.png",
+      "brand_color": "#97144D",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": true,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "KOTAK",
+      "name": "Kotak Mahindra Bank",
+      "short_name": "Kotak",
+      "provider_type": "BANK",
+      "logo_url": "/banks/kotak.png",
+      "brand_color": "#C8102E",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": true,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "AMEX",
+      "name": "American Express",
+      "short_name": "Amex",
+      "provider_type": "BANK",
+      "logo_url": "/banks/amex.png",
+      "brand_color": "#2E77BB",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": true,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "IDFC",
+      "name": "IDFC FIRST Bank",
+      "short_name": "IDFC FIRST",
+      "provider_type": "BANK",
+      "logo_url": "/banks/idfc.png",
+      "brand_color": "#9C1D26",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": true,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "INDUSIND",
+      "name": "IndusInd Bank",
+      "short_name": "IndusInd",
+      "provider_type": "BANK",
+      "logo_url": "/banks/indusind.png",
+      "brand_color": "#7A2E2E",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": true,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "YES",
+      "name": "YES Bank",
+      "short_name": "YES Bank",
+      "provider_type": "BANK",
+      "logo_url": "/banks/yes.png",
+      "brand_color": "#00518F",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "AU",
+      "name": "AU Small Finance Bank",
+      "short_name": "AU Bank",
+      "provider_type": "BANK",
+      "logo_url": "/banks/au.png",
+      "brand_color": "#6B2C91",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "RBL",
+      "name": "RBL Bank",
+      "short_name": "RBL",
+      "provider_type": "BANK",
+      "logo_url": "/banks/rbl.png",
+      "brand_color": "#21409A",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "HSBC",
+      "name": "HSBC India",
+      "short_name": "HSBC",
+      "provider_type": "BANK",
+      "logo_url": "/banks/hsbc.png",
+      "brand_color": "#B5121B",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "SC",
+      "name": "Standard Chartered",
+      "short_name": "StanChart",
+      "provider_type": "BANK",
+      "logo_url": "/banks/sc.png",
+      "brand_color": "#0072AA",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "BOB",
+      "name": "BOBCARD (Bank of Baroda)",
+      "short_name": "BOBCARD",
+      "provider_type": "BANK",
+      "logo_url": "/banks/bob.png",
+      "brand_color": "#E35205",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "FEDERAL",
+      "name": "Federal Bank",
+      "short_name": "Federal",
+      "provider_type": "BANK",
+      "logo_url": null,
+      "brand_color": "#1C3F94",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "BANDHAN",
+      "name": "Bandhan Bank",
+      "short_name": "Bandhan",
+      "provider_type": "BANK",
+      "logo_url": "/banks/bandhan.png",
+      "brand_color": "#E1251B",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "BOI",
+      "name": "Bank of India",
+      "short_name": "Bank of India",
+      "provider_type": "BANK",
+      "logo_url": null,
+      "brand_color": "#F47920",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "BOM",
+      "name": "Bank of Maharashtra",
+      "short_name": "Bank of Maharashtra",
+      "provider_type": "BANK",
+      "logo_url": "/banks/bom.png",
+      "brand_color": "#0B5AA6",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "CSB",
+      "name": "CSB Bank",
+      "short_name": "CSB",
+      "provider_type": "BANK",
+      "logo_url": "/banks/csb.png",
+      "brand_color": "#0B3B8C",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "CANARA",
+      "name": "Canara Bank",
+      "short_name": "Canara",
+      "provider_type": "BANK",
+      "logo_url": null,
+      "brand_color": "#00A0E3",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "CENTRAL",
+      "name": "Central Bank of India",
+      "short_name": "Central Bank",
+      "provider_type": "BANK",
+      "logo_url": null,
+      "brand_color": "#C8102E",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "CUB",
+      "name": "City Union Bank",
+      "short_name": "City Union",
+      "provider_type": "BANK",
+      "logo_url": null,
+      "brand_color": "#B5121B",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "DCB",
+      "name": "DCB Bank",
+      "short_name": "DCB",
+      "provider_type": "BANK",
+      "logo_url": null,
+      "brand_color": "#00A0E3",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "IDBI",
+      "name": "IDBI Bank",
+      "short_name": "IDBI",
+      "provider_type": "BANK",
+      "logo_url": "/banks/idbi.png",
+      "brand_color": "#00836C",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "INDIAN",
+      "name": "Indian Bank",
+      "short_name": "Indian Bank",
+      "provider_type": "BANK",
+      "logo_url": null,
+      "brand_color": "#0B3B8C",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "IOB",
+      "name": "Indian Overseas Bank",
+      "short_name": "IOB",
+      "provider_type": "BANK",
+      "logo_url": "/banks/iob.png",
+      "brand_color": "#0B3B8C",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "KTK",
+      "name": "Karnataka Bank",
+      "short_name": "Karnataka Bank",
+      "provider_type": "BANK",
+      "logo_url": "/banks/ktk.png",
+      "brand_color": "#6B2C91",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "KVB",
+      "name": "Karur Vysya Bank",
+      "short_name": "KVB",
+      "provider_type": "BANK",
+      "logo_url": "/banks/kvb.png",
+      "brand_color": "#0E7A3C",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "PNB",
+      "name": "Punjab National Bank",
+      "short_name": "PNB",
+      "provider_type": "BANK",
+      "logo_url": "/banks/pnb.png",
+      "brand_color": "#A2123B",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "SBM",
+      "name": "SBM Bank India",
+      "short_name": "SBM",
+      "provider_type": "BANK",
+      "logo_url": "/banks/sbm.png",
+      "brand_color": "#0B3B8C",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "SIB",
+      "name": "South Indian Bank",
+      "short_name": "South Indian",
+      "provider_type": "BANK",
+      "logo_url": null,
+      "brand_color": "#B5121B",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     },
+     {
+      "code": "UNION",
+      "name": "Union Bank of India",
+      "short_name": "Union Bank",
+      "provider_type": "BANK",
+      "logo_url": "/banks/union.png",
+      "brand_color": "#D71920",
+      "offers_credit_card": true,
+      "card_product_name": null,
+      "status": "ACTIVE",
+      "is_popular": false,
+      "verification_method": "MOBILE_OTP",
+      "required_identifiers": [
+       {
+        "key": "last4",
+        "label": "Last 4 digits of your card",
+        "pattern": "\\d{4}",
+        "hint": "Printed on the front of your card. Never share your full card number or CVV."
+       }
+      ]
+     }
+    ],
+    "otp_available": true
+   }
+  }
+ },
+ "ids": {
+  "loan": "b63ff0fb16f0fc5e152dfee78e4bbdb8",
+  "phone": "c554f801ae3187258c31e22744ec10f6",
+  "paid": "292fb050419dcab4527409c751ddc1f0",
+  "failed": "8b5d550d7a89deaf26847fba7985c5cc",
+  "rent": "3eaacbbcee006df56979e5166bf11f3c",
+  "power": "4ef7cbf4497bfb3f0746a614a3d75f6e",
+  "ticket": "aaec9bfc86ee200798ef705000a199be",
+  "transfer": "e0ae5a86a391331eae7b0f526de89048",
+  "card": "2a5d4c8226272c79a5ba9b7107c926f9"
+ }
+}

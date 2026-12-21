@@ -26,6 +26,11 @@ def _rp():
     return c['WEBAUTHN_RP_ID'], c['WEBAUTHN_RP_NAME'], c['WEBAUTHN_ORIGIN']
 
 
+def _origins():
+    """The website, and the Android app when it is set."""
+    return [o for o in (config['WEBAUTHN_ORIGIN'], config.get('WEBAUTHN_APP_ORIGIN')) if o]
+
+
 def _store_challenge(session, challenge):
     session.webauthn_challenge = bytes_to_base64url(challenge)
     session.webauthn_challenge_expires = utcnow() + CHALLENGE_TTL
@@ -59,13 +64,13 @@ def registration_options(user, session, existing_credentials):
 
 
 def verify_registration(session, credential):
-    rp_id, _, origin = _rp()
+    rp_id, _, _ = _rp()
     challenge = _pop_challenge(session)
     if challenge is None:
         raise ValueError('Biometric setup timed out. Please try again.')
     v = verify_registration_response(
         credential=credential, expected_challenge=challenge, expected_rp_id=rp_id,
-        expected_origin=origin, require_user_verification=True,
+        expected_origin=_origins(), require_user_verification=True,
     )
     return bytes_to_base64url(v.credential_id), bytes_to_base64url(v.credential_public_key), v.sign_count
 
@@ -83,13 +88,13 @@ def authentication_options(session, credentials):
 
 
 def verify_authentication(session, credential, stored):
-    rp_id, _, origin = _rp()
+    rp_id, _, _ = _rp()
     challenge = _pop_challenge(session)
     if challenge is None:
         raise ValueError('Biometric check timed out. Please try again.')
     v = verify_authentication_response(
         credential=credential, expected_challenge=challenge, expected_rp_id=rp_id,
-        expected_origin=origin, credential_public_key=base64url_to_bytes(stored.public_key),
+        expected_origin=_origins(), credential_public_key=base64url_to_bytes(stored.public_key),
         credential_current_sign_count=stored.sign_count, require_user_verification=True,
     )
     return v.new_sign_count

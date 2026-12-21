@@ -1,0 +1,40 @@
+name: kredo
+description: Kredo for Android - cards, bills and loans in one place.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  crypto: ^3.0.8
+  file_picker: ^13.6.3
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  go_router: ^18.2.1
+  image_picker: ^1.2.4
+  lucide_icons_flutter: ^4.0.5
+  material_ui: ^1.14.0
+  mobile_scanner: ^7.5.1
+  share_plus: ^13.3.1
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+  webview_flutter: ^4.14.1
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/kredo_test_ca.pem # test builds only; remove before publishing
+  fonts:
+    - family: SchibstedGrotesk
+      fonts:
+        - asset: assets/fonts/SchibstedGrotesk.ttf
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono.ttf

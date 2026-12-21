@@ -114,6 +114,7 @@ class BaseConfig:
     WEBAUTHN_RP_ID = os.getenv('WEBAUTHN_RP_ID', 'localhost')
     WEBAUTHN_RP_NAME = os.getenv('WEBAUTHN_RP_NAME', 'Kredo')
     WEBAUTHN_ORIGIN = os.getenv('WEBAUTHN_ORIGIN', 'http://localhost:3000')
+    WEBAUTHN_APP_ORIGIN = os.getenv('WEBAUTHN_APP_ORIGIN', 'android:com.kredo.app')  # the Android app signs with this name
 
     # ── Field encryption (provider references / tokens) ───────────────────
     DATA_ENCRYPTION_KEY = os.getenv('DATA_ENCRYPTION_KEY', '')
