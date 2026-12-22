@@ -57,6 +57,11 @@ def _call(what, fn):
     try:
         res = fn(_client())
     except BadRequestError as e:
+        if 'authentication failed' in str(e).lower():
+            logger.error(f'Razorpay {what}: the API key was refused. Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in backend/.env, '
+                         'then restart the backend.')
+            raise RazorpayError('Payments are not available: Razorpay did not accept the test key set up for Kredo. No money was taken.'
+                                if mode() == 'test' else 'Payments are not available right now. No money was taken.') from e
         logger.error(f'Razorpay {what} refused: {str(e)[:160]}')
         raise RazorpayError('Payment provider rejected the request.') from e
     except (RzpGatewayError, ServerError) as e:

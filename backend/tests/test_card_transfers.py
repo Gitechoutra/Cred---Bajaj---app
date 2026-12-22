@@ -269,7 +269,7 @@ def test_provider_error_creates_nothing(app, sent_otps, provider):
     c, token, card, bill, bank = _setup(app, sent_otps)
     provider.fail_create = True
     r = _create(c, token, card, bank, bill)
-    assert r.status_code == 502 and CardTransfers.query.count() == 0
+    assert r.status_code == 503 and CardTransfers.query.count() == 0
 
 
 def test_account_deletion_erases_bank_details(app, sent_otps, provider):

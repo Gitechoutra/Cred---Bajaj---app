@@ -59,6 +59,8 @@ def _headers(idempotency_key=None):
 
 
 def _request(method, path, idempotency_key=None, **kwargs):
+    if not (config.get('CASHFREE_APP_ID') and config.get('CASHFREE_SECRET_KEY')):
+        raise CashfreeError('Cashfree is not set up.')           # switched off: nothing is ever sent to it
     url = BASE_URLS[environment()] + path
     try:
         resp = requests.request(method, url, headers=_headers(idempotency_key), timeout=TIMEOUT, **kwargs)

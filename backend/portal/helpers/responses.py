@@ -24,6 +24,10 @@ def ok(data=None, status=200):
 
 
 def fail(message, status=400, code=None, **extra):
+    """An error the client shows as it is. 502 / 504 ("an outside service failed") are sent as 503: Cloudflare and
+    other proxies replace the body of a 502 / 504 with their own page, and the customer would lose the message."""
+    if status in (502, 504):
+        status = 503
     body = {'message': message}
     if code:
         body['code'] = code

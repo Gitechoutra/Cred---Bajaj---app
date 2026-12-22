@@ -26,6 +26,9 @@ LIMIT = 100                              # per kind, per run
 MAX_AGE = timedelta(days=30)
 SETTLE_AFTER = timedelta(minutes=5)      # younger payments are still being handled by the app itself
 EXPIRE_AFTER = timedelta(hours=24)
+# A checkout the customer closed can still be paid afterwards (e.g. a UPI request approved on the phone a minute
+# later). Webhooks report that; until they are set up, recently cancelled payments are asked about again.
+RECHECK_CANCELLED = timedelta(hours=3)
 
 
 def run(staff_id=None):
@@ -60,7 +63,7 @@ def run(staff_id=None):
     B, S, F = BillPayments, PaymentStatus, FulfilmentStatus
 
     def bill(p):
-        if gateways.for_payment(p).configured() and p.status in S.OPEN:
+        if gateways.for_payment(p).configured() and (p.status in S.OPEN or p.status == S.CANCELLED):
             reconcile_gateway(p)
             if p.status == S.CREATED and now - p.created_at > EXPIRE_AFTER:
                 p.status, p.failure_reason = S.CANCELLED, 'The payment window expired.'
@@ -72,7 +75,8 @@ def run(staff_id=None):
 
     ids = [x for (x,) in db.session.query(B.bill_payment_id).filter(
         B.created_at < now - SETTLE_AFTER, B.created_at > now - MAX_AGE,
-        or_(B.status.in_(S.OPEN), and_(B.status == S.SUCCESS, B.fulfilment_status.in_([F.NOT_STARTED, F.PENDING]))))
+        or_(B.status.in_(S.OPEN), and_(B.status == S.SUCCESS, B.fulfilment_status.in_([F.NOT_STARTED, F.PENDING])),
+            and_(B.status == S.CANCELLED, B.created_at > now - RECHECK_CANCELLED)))
         .order_by(B.created_at).limit(LIMIT)]
     each(B, 'bill_payment_id', ids, lambda p: p.receipt_number, bill, lambda p: (p.status, p.fulfilment_status, p.refund_status))
 

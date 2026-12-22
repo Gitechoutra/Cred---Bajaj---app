@@ -356,7 +356,7 @@ def test_smtp_failure_is_reported_and_can_be_retried(app, sent_otps):
     sent_otps['smtp_down'] = True
     r = sign_up(c)
     body = r.json()['response']
-    assert r.status_code == 502 and body['code'] == 'EMAIL_SEND_FAILED' and body['resend_after'] == 0
+    assert r.status_code == 503 and body['code'] == 'EMAIL_SEND_FAILED' and body['resend_after'] == 0
     assert 'access_token' not in body
     assert Users.query.filter_by(email=EMAIL).one().email_verified_at is None
     cid = body['challenge_id']

@@ -23,6 +23,7 @@ class FakeRazorpay:
     def __init__(self):
         self.orders, self.payments, self.refunds, self.calls, self.n = {}, {}, {}, [], 0
         self.down, self.refund_status, self.lose_refund_answer = False, 'processed', False
+        self.refuse_key = False
 
     # ── the customer in checkout ──
     def pay(self, order_id, status='captured', method='upi', last4='4321', kind='credit', amount=None, age=0, **extra):
@@ -53,6 +54,8 @@ class FakeRazorpay:
     def answer(self, method, path, body):
         def bad(m):
             return 400, {'error': {'code': 'BAD_REQUEST_ERROR', 'description': m}}
+        if self.refuse_key:
+            return 401, bad('Authentication failed')[1]
         parts = path.strip('/').split('/')[1:]
         if parts == ['orders'] and method == 'POST':
             oid = f'order_{len(self.orders) + 1:014d}'
@@ -301,7 +304,7 @@ def test_network_interruption(app, sent_otps, rzp, provider):  # noqa: F811
     c, token = onboarded(app, sent_otps)
     rzp.down = True
     r = _elec_session(c, token, pay_from='BANK')
-    assert r.status_code == 502 and _ok(c.get('/v1/bills/payments', headers=auth(token)))['total'] == 0    # nothing half-made
+    assert r.status_code == 503 and _ok(c.get('/v1/bills/payments', headers=auth(token)))['total'] == 0    # nothing half-made
     rzp.down = False
     p, co = start(c, token)
     pid = rzp.pay(co['order_id'])
@@ -311,6 +314,26 @@ def test_network_interruption(app, sent_otps, rzp, provider):  # noqa: F811
     assert cancel(c, token, p).status_code == 503 and row(p).status == 'CREATED'       # never "cancelled" on a guess
     rzp.down = False
     assert get(c, token, p)['state'] == 'PAID' and len(provider.paid) == 1
+
+
+def test_refused_key_says_so_and_charges_nothing(app, sent_otps, rzp, provider):  # noqa: F811
+    c, token = onboarded(app, sent_otps)
+    rzp.refuse_key = True
+    r = _elec_session(c, token, pay_from='BANK')
+    # Never 502 / 504: Cloudflare replaces those with its own page and the message is lost.
+    assert r.status_code == 503 and r.json()['status'] == 503
+    assert 'did not accept the test key' in r.json()['response']['message'] and SECRET not in r.text and KEY not in r.text
+    assert _ok(c.get('/v1/bills/payments', headers=auth(token)))['total'] == 0
+
+
+def test_cashfree_is_never_contacted_while_it_has_no_keys(app, monkeypatch):
+    from portal.helpers import cashfree as cf
+    monkeypatch.setitem(app.config, 'CASHFREE_APP_ID', '')
+    monkeypatch.setattr(cf.requests, 'request', lambda *a, **k: pytest.fail('Cashfree was contacted'))
+    for call in (lambda: cf.fetch_order('x'), lambda: cf.fetch_order_payments('x'),
+                 lambda: cf.create_refund('x', refund_id='r', amount=1, note='n')):
+        with pytest.raises(cf.CashfreeError):
+            call()
 
 
 # ── duplicates ──────────────────────────────────────────────────────────────
@@ -476,6 +499,26 @@ def test_reconciliation_finds_a_payment_nobody_reported(app, sent_otps, rzp, pro
     row(p).created_at -= timedelta(minutes=6)
     db.session.commit()
     assert run().errors == 0 and row(p).status == 'SUCCESS' and len(provider.paid) == 1
+
+
+def test_reconciliation_finds_a_payment_made_after_the_window_was_closed(app, sent_otps, rzp, provider):  # noqa: F811
+    from portal import db
+    from portal.helpers.reconcile import run
+    c, token = onboarded(app, sent_otps)
+    p, co = start(c, token)
+    cancel(c, token, p)
+    assert row(p).status == 'CANCELLED'
+    rzp.pay(co['order_id'])                                            # approved on the phone after closing, no webhook
+    row(p).created_at -= timedelta(minutes=6)
+    db.session.commit()
+    assert run().errors == 0 and row(p).status == 'SUCCESS' and len(provider.paid) == 1
+    old = start_other(c, token)[0]                                     # cancelled long ago: no longer asked about
+    cancel(c, token, old)
+    row(old).created_at -= timedelta(hours=4)
+    db.session.commit()
+    before = len(rzp.calls)
+    run()
+    assert not any(row(old).provider_order_id in x[1] for x in rzp.calls[before:])
 
 
 def test_each_payment_stays_with_its_own_gateway(app, sent_otps, rzp, cashfree, provider):  # noqa: F811

@@ -286,7 +286,7 @@ def test_a_failed_refund_is_retried_with_the_same_id(app, sent_otps, admin, cash
     def down(*a, **k):
         raise cf.CashfreeError('Payment provider unreachable. Please try again.')
     monkeypatch.setattr('portal.helpers.cashfree.create_refund', down)
-    assert admin.post(f"/payments/{p['payment_id']}/refund", {'reason': 'x'}).status_code == 502
+    assert admin.post(f"/payments/{p['payment_id']}/refund", {'reason': 'x'}).status_code == 503
     r = Refunds.query.one()
     rid = r.refund_id
     assert r.status == 'FAILED' and _ok(admin.get('/refunds?status=FAILED'))['total'] == 1
