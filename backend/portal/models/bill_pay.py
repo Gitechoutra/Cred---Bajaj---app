@@ -131,8 +131,12 @@ class BillPayments(CrudMixin, Base):
 
     provider = sa.Column(sa.String(30), nullable=False, default='CASHFREE')    # CASHFREE | RAZORPAY
     provider_mode = sa.Column(sa.String(10), nullable=False, default='test')
-    provider_order_id = sa.Column(sa.String(64), unique=True, nullable=False)
-    provider_payment_id = sa.Column(sa.String(64), unique=True, nullable=True)
+    # Unique per payment, except that the bills of one basket share their gateway order and payment.
+    provider_order_id = sa.Column(sa.String(64), nullable=False, index=True)
+    provider_payment_id = sa.Column(sa.String(64), nullable=True, index=True)
+    # Several bills paid in one payment: the basket's reference and what the gateway charged for all of them.
+    basket_ref = sa.Column(sa.String(40), nullable=True, index=True)
+    charged_total = sa.Column(sa.Numeric(14, 2), nullable=True)
     payment_method = sa.Column(sa.String(30), nullable=True)
     # The linked credit card the customer chose to pay with, and the last 4 digits of the card the gateway
     # reports was actually charged. The biller is paid only when they match; otherwise the money is refunded.

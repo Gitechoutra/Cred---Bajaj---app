@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { CalendarClock, CheckCircle2, CreditCard, History, Info, Pencil, Plus, ShieldCheck, Star, Trash2 } from "lucide-react";
+import { CalendarClock, CheckCircle2, CreditCard, History, Info, Layers, Pencil, Plus, ShieldCheck, Star, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { BankLogo } from "../../components/BankLogo";
 import { CardLinker } from "../../components/CardLinker";
@@ -238,6 +238,7 @@ function FrontCard({ card }) {
 export function CardsPage() {
   const { api, user } = useAuth();
   const { version, reload } = useApp();
+  const navigate = useNavigate();
   const toast = useToast();
   const [cards, setCards] = useState(null);
   const [summary, setSummary] = useState(null);
@@ -301,6 +302,9 @@ export function CardsPage() {
                 <Row k="Cards with a bill due" v={`${open.length} of ${cards.length}`} />
                 {limited.length > 0 && <Row k="Available credit" v={<span className="tabular">{fmtINR(limited.reduce((s, c) => s + Number(c.available_credit), 0))}</span>} />}
                 <Row k="Next due" v={next ? `${next.provider.short_name} · ${fmtDate(next.bill.due_date)}` : "—"} />
+                <Button size="sm" variant="secondary" className="w-full mt-2" onClick={() => navigate("/dashboard/cards/pay")}>
+                  <Layers className="w-4 h-4" aria-hidden />Pay card bills together
+                </Button>
                 <p className="flex items-start gap-1.5 text-xs text-muted mt-2">
                   {front.confirmed ? <ShieldCheck className="w-3.5 h-3.5 mt-0.5 text-mint-600 shrink-0" aria-hidden /> : <Info className="w-3.5 h-3.5 mt-0.5 text-subtle shrink-0" aria-hidden />}{front.provider.short_name} {front.masked_number}: {front.verification_label}
                 </p>

@@ -97,6 +97,7 @@ def test_record(app, sent_otps, cashfree, biller, transfers):  # noqa: F811
     get(f"/help/tickets/{ticket['id']}")
     get(f"/card-transfers/{sent['transfer_id']}")
     get(f'/cards/{one}/bills')
+    get('/bills/baskets/cards')
     get('/notifications')
     for path in ('/card-providers', '/cards/providers', '/authentication/onboarding'):
         r = c.get('/v1' + path, headers=h)

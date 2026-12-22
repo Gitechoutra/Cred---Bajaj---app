@@ -164,6 +164,8 @@ class _CardsScreenState extends State<CardsScreen> with Loads {
           KRow('Cards with a bill due', '${open.length} of ${list.length}'),
           if (limited.isNotEmpty) KRow('Available credit', fmtINR(limited.fold<num>(0, (n, c) => n + (toNum(c['available_credit']) ?? 0)))),
           KRow('Next due', open.isEmpty ? '—' : '${_bank(open.first)['short_name']} · ${fmtDate(open.first['bill']['due_date'])}'),
+          const Gap(8),
+          KButton('Pay card bills together', kind: 'secondary', icon: LucideIcons.layers, full: true, onTap: () => context.push('/dashboard/cards/pay')),
           const Gap(6),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(top['confirmed'] == true ? LucideIcons.shieldCheck : LucideIcons.info, size: 14, color: top['confirmed'] == true ? context.c.primary : context.c.subtle),

@@ -17,6 +17,7 @@ import 'screens/scanner.dart';
 import 'screens/settings.dart';
 import 'screens/transfers.dart';
 import 'screens/welcome.dart';
+import 'screens/pay_cards.dart';
 import 'ui/kit.dart';
 import 'ui/parts.dart';
 
@@ -73,7 +74,7 @@ GoRouter makeRouter() {
         routes: [
           _page('/dashboard', (_) => const HomeScreen(), routes: [
             _page('search', (_) => const SearchScreen()),
-            _page('cards', (_) => const CardsScreen()),
+            _page('cards', (_) => const CardsScreen(), routes: [_page('pay', (_) => const PayCardBillsScreen())]),
             _page('loans', (_) => const LoansScreen()),
             _page('tracked/:id', (s) => TrackedLoanScreen(id: s.pathParameters['id']!)),
             _page('rewards', (_) => const RewardsScreen()),

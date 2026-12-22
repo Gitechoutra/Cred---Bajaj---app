@@ -57,6 +57,7 @@ final inside = <String, String>{
   'home': '/dashboard',
   'search': '/dashboard/search',
   'cards': '/dashboard/cards',
+  'pay-cards': '/dashboard/cards/pay',
   'loans': '/dashboard/loans',
   'loan': '/dashboard/tracked/${ids['loan']}',
   'loan-phone': '/dashboard/tracked/${ids['phone']}',

@@ -283,6 +283,7 @@ def serialize_payment(p):
         'recipient': recipient_of(p),
         'failure_reason': p.failure_reason, 'created_at': iso(p.created_at), 'completed_at': iso(p.completed_at),
         'fulfilled_at': iso(p.fulfilled_at),
+        'basket_ref': p.basket_ref, 'charged_total': money(p.charged_total) if p.charged_total is not None else None,
     }
 
 
@@ -743,6 +744,19 @@ def payment_review(payload: Optional[BillPaymentIn] = None, auth: Auth = Depends
 
 # ── gateway truth → bill state ──────────────────────────────────────────────
 
+def charged(txn):
+    """What the gateway was asked to collect for this payment: its own total, or its basket's total."""
+    return Decimal(txn.charged_total if txn.charged_total is not None else txn.total).quantize(CENT)
+
+
+def same_order(txn):
+    """This payment and, in a basket, the other bills paid with it (oldest first)."""
+    if not txn.basket_ref:
+        return [txn]
+    return BillPayments.query.filter_by(user_id=txn.user_id, basket_ref=txn.basket_ref,
+                                        provider_order_id=txn.provider_order_id).order_by(BillPayments.bill_payment_id).all()
+
+
 def _entity_amount(entity):
     try:
         return Decimal(str(entity.get('payment_amount'))).quantize(CENT)
@@ -756,7 +770,7 @@ def apply_gateway_payment(txn, entity, via):
         raise ValueError('order mismatch')
     status = entity.get('payment_status')
     if status in (gb.SUCCESS, gb.PENDING):
-        if _entity_amount(entity) != Decimal(txn.total).quantize(CENT) or (entity.get('payment_currency') or 'INR') != txn.currency:
+        if _entity_amount(entity) != charged(txn) or (entity.get('payment_currency') or 'INR') != txn.currency:
             raise ValueError('amount mismatch')
     if txn.status == PaymentStatus.SUCCESS:
         return txn
@@ -766,8 +780,9 @@ def apply_gateway_payment(txn, entity, via):
     if used and status in (gb.SUCCESS, gb.PENDING):
         txn.card_last4_used = used
     if status == gb.SUCCESS:
+        # The bills of one basket share the payment; any other order using this payment id is refused.
         if pid and BillPayments.query.filter(BillPayments.provider_payment_id == pid,
-                                             BillPayments.bill_payment_id != txn.bill_payment_id).first():
+                                             BillPayments.provider_order_id != txn.provider_order_id).first():
             raise ValueError('payment id already used')
         txn.status, txn.provider_payment_id, txn.payment_method = PaymentStatus.SUCCESS, pid, method
         txn.completed_at, txn.failure_reason = utcnow(), None
@@ -962,22 +977,24 @@ def reconcile_fulfilment(txn):
 def handle_gateway_webhook(order_id, payment, event, provider='CASHFREE'):
     """Called by the webhooks (already signature-verified) with every order notification of
     either gateway. `payment` is the signed attempt, or None to ask the gateway for the latest instead."""
-    txn = BillPayments.query.filter_by(provider_order_id=order_id, provider=provider).first()
-    if txn is None:
+    txns = BillPayments.query.filter_by(provider_order_id=order_id, provider=provider) \
+        .order_by(BillPayments.bill_payment_id).all()                # several when a basket was paid
+    if not txns:
         return False
-    try:
-        if payment is None:
-            reconcile_gateway(txn, 'WEBHOOK')
-        else:
-            apply_gateway_payment(txn, {**payment, 'order_id': order_id}, 'WEBHOOK')
-        db.session.commit()
-        fulfil(txn)
-        db.session.commit()
-        audit('BILL_PAYMENT_WEBHOOK', txn.user_id, 'BILL_PAYMENT', txn.public_id,
-              details={'event': event, 'state': display_status(txn)})
-    except ValueError as ve:
-        db.session.rollback()
-        logger.error(f'[bills/webhook] rejected {event}: {ve}')
+    for txn in txns:
+        try:
+            if payment is None:
+                reconcile_gateway(txn, 'WEBHOOK')
+            else:
+                apply_gateway_payment(txn, {**payment, 'order_id': order_id}, 'WEBHOOK')
+            db.session.commit()
+            fulfil(txn)
+            db.session.commit()
+            audit('BILL_PAYMENT_WEBHOOK', txn.user_id, 'BILL_PAYMENT', txn.public_id,
+                  details={'event': event, 'state': display_status(txn)})
+        except ValueError as ve:
+            db.session.rollback()
+            logger.error(f'[bills/webhook] rejected {event}: {ve}')
     return True
 
 
@@ -1138,32 +1155,39 @@ def payment_verify(payload: Optional[BillVerifyIn] = None, auth: Auth = Depends(
     try:
         body = body_dict(payload)
         order_id = str(body.get('order_id') or '')[:64]
-        txn = BillPayments.query.filter_by(provider_order_id=order_id, user_id=auth.user.user_id).first() if order_id else None
-        if txn is None:
+        txns = BillPayments.query.filter_by(provider_order_id=order_id, user_id=auth.user.user_id) \
+            .order_by(BillPayments.bill_payment_id).all() if order_id else []
+        if not txns:
             return fail('Payment not found.', 404, code='NOT_FOUND')
+        txn = txns[0]
         if txn.provider == 'RAZORPAY' and (body.get('razorpay_payment_id') or body.get('razorpay_signature')) \
                 and not gateways.rz.verify_payment_signature(txn.provider_order_id, body.get('razorpay_payment_id'),
                                                              body.get('razorpay_signature')):
             # What the browser handed us was not signed by Razorpay for this order. Nothing changes because of it.
             audit('BILL_PAYMENT_BAD_SIGNATURE', auth.user.user_id, 'BILL_PAYMENT', txn.public_id, status='FAILED')
             return fail('This payment could not be verified. Nothing was marked as paid.', 400, code='INVALID_SIGNATURE')
-        if txn.status != PaymentStatus.SUCCESS:
-            try:
-                reconcile_gateway(txn, 'API_FETCH')
-            except GatewayError:
-                db.session.rollback()
-                return ok({'payment': serialize_payment(txn), 'message': 'Confirmation is pending with the payment provider.'}, 202)
-            except ValueError as ve:
-                db.session.rollback()
-                logger.error(f'[bills/verify] gateway data mismatch: {ve}')
-                return fail('Payment details did not match this order.', 400, code='PAYMENT_MISMATCH')
+        for t in txns:                                               # one, or every bill of a basket
+            if t.status != PaymentStatus.SUCCESS:
+                try:
+                    reconcile_gateway(t, 'API_FETCH')
+                except GatewayError:
+                    db.session.rollback()
+                    return ok({'payment': serialize_payment(txn), 'payments': [serialize_payment(x) for x in txns],
+                               'message': 'Confirmation is pending with the payment provider.'}, 202)
+                except ValueError as ve:
+                    db.session.rollback()
+                    logger.error(f'[bills/verify] gateway data mismatch: {ve}')
+                    return fail('Payment details did not match this order.', 400, code='PAYMENT_MISMATCH')
+                db.session.commit()
+            fulfil(t)
+            reconcile_fulfilment(t)
             db.session.commit()
-        fulfil(txn)
-        reconcile_fulfilment(txn)
-        db.session.commit()
-        audit('BILL_PAYMENT_VERIFY', auth.user.user_id, 'BILL_PAYMENT', txn.public_id, details={'state': display_status(txn)})
-        state = display_status(txn)
-        return ok({'payment': serialize_payment(txn)}, 202 if state in ('PROCESSING', 'AWAITING_PAYMENT') else 200)
+            audit('BILL_PAYMENT_VERIFY', auth.user.user_id, 'BILL_PAYMENT', t.public_id, details={'state': display_status(t)})
+        states = {display_status(t) for t in txns}
+        out = {'payment': serialize_payment(txn)}
+        if txn.basket_ref:
+            out['payments'] = [serialize_payment(t) for t in txns]
+        return ok(out, 202 if states & {'PROCESSING', 'AWAITING_PAYMENT'} else 200)
     except Exception:
         db.session.rollback()
         return server_error(logger, 'bills/verify')
@@ -1241,20 +1265,26 @@ def payment_cancel(payment_id: str, auth: Auth = Depends(auth_required)):
         txn = _own_payment(auth, payment_id)
         if txn is None:
             return fail('Payment not found.', 404, code='NOT_FOUND')
-        if txn.status == PaymentStatus.CREATED:
+        group = same_order(txn)                       # a basket is one checkout: closing it closes every bill in it
+        for t in group:
+            if t.status != PaymentStatus.CREATED:
+                continue
             try:
-                had_attempt = reconcile_gateway(txn, 'CANCEL')
+                had_attempt = reconcile_gateway(t, 'CANCEL')
             except (GatewayError, ValueError):
                 db.session.rollback()
                 return fail('Could not confirm the payment status with the provider. Please check again shortly.',
                             503, code='PAYMENT_PROVIDER_ERROR', payment=serialize_payment(txn))
-            if not had_attempt and txn.status == PaymentStatus.CREATED:
-                txn.status = PaymentStatus.CANCELLED
-                settlement.sync_bill(txn)
+            if not had_attempt and t.status == PaymentStatus.CREATED:
+                t.status = PaymentStatus.CANCELLED
+                settlement.sync_bill(t)
             db.session.commit()
-            fulfil(txn)
+            fulfil(t)
             db.session.commit()
-        return ok({'payment': serialize_payment(txn)})
+        out = {'payment': serialize_payment(txn)}
+        if txn.basket_ref:
+            out['payments'] = [serialize_payment(t) for t in group]
+        return ok(out)
     except Exception:
         db.session.rollback()
         return server_error(logger, 'bills/cancel')
