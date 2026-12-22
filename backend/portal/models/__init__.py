@@ -23,3 +23,4 @@ from .tracked_loans import TrackedLoans, TrackedLoanPayments        # noqa: F401
 from .platform import (PlatformSettings, FeeRules, FeeBenchmarks, LedgerEntries, Refunds, WebhookEvents,   # noqa: F401
                        ReconciliationRuns, RewardLedger, Offers, OfferRedemptions, ReferralCodes, Referrals,
                        CreditScores, AppNotifications, Broadcasts)
+from .autopay import AutopayRules, AutopayRuns                     # noqa: F401

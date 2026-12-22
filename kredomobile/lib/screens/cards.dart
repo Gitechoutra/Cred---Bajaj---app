@@ -167,6 +167,8 @@ class _CardsScreenState extends State<CardsScreen> with Loads {
           const Gap(8),
           KButton('Pay card bills together', kind: 'secondary', icon: LucideIcons.layers, full: true, onTap: () => context.push('/dashboard/cards/pay')),
           const Gap(6),
+          KButton('Autopay', kind: 'ghost', icon: LucideIcons.repeat, full: true, onTap: () => context.push('/dashboard/autopay')),
+          const Gap(6),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(top['confirmed'] == true ? LucideIcons.shieldCheck : LucideIcons.info, size: 14, color: top['confirmed'] == true ? context.c.primary : context.c.subtle),
             const Gap(6),

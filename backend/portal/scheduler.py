@@ -106,6 +106,15 @@ def _recon_loop(every):
             app_logger.exception('[reconcile] run failed')
         finally:
             db.session.remove()
+        try:
+            from portal.helpers.autopay import run_autopay
+            a = run_autopay()                           # each cycle of each rule is handled once
+            if a['handled'] or a['errors']:
+                app_logger.info(f'[autopay] {a}')
+        except Exception:                               # noqa: BLE001
+            app_logger.exception('[autopay] run failed')
+        finally:
+            db.session.remove()
 
 
 def start_reconcile(every=900):

@@ -316,6 +316,10 @@ def erase_customer(user):
         card.status, card.is_primary, card.identifiers = LinkedCardStatus.REMOVED, False, None
         card.gateway_token_id = card.gateway_token_saved_at = None
         card.nickname = card.holder_name = card.expiry_month = card.expiry_year = card.credit_limit = None
+    # Autopay instructions are the customer's settings, not payment records: they go first (they point at cards and bills).
+    from portal.models.autopay import AutopayRules, AutopayRuns
+    AutopayRuns.query.filter(AutopayRuns.user_id == uid).delete(synchronize_session=False)
+    AutopayRules.query.filter(AutopayRules.user_id == uid).delete(synchronize_session=False)
     # Saved billers go; bill payment records stay (law), without the account details.
     BillPayments.query.filter(BillPayments.user_id == uid).update(
         {'saved_biller_id': None, 'details_encrypted': None}, synchronize_session=False)

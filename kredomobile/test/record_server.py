@@ -98,6 +98,8 @@ def test_record(app, sent_otps, cashfree, biller, transfers):  # noqa: F811
     get(f"/card-transfers/{sent['transfer_id']}")
     get(f'/cards/{one}/bills')
     get('/bills/baskets/cards')
+    _ok(c.post('/v1/autopay', json={'card_id': one, 'amount_rule': 'TOTAL', 'max_amount': '50000', 'days_before': 2}, headers=h), 201)
+    get('/autopay')
     get('/notifications')
     for path in ('/card-providers', '/cards/providers', '/authentication/onboarding'):
         r = c.get('/v1' + path, headers=h)

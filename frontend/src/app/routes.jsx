@@ -103,6 +103,7 @@ export const router = createBrowserRouter([
       { path: "payments", element: <Navigate to="/dashboard" replace /> },
       { path: "cards", lazy: app("CardsPage", "CardsPage") },
       { path: "cards/pay", lazy: app("PayCardBillsPage", "PayCardBills") },
+      { path: "autopay", lazy: app("AutopayPage", "AutopayPage") },
       { path: "loans", lazy: app("LoansPage", "LoansPage") },
       { path: "tracked/:trackedId", lazy: app("TrackedLoanPage", "TrackedLoans") },
       { path: "rewards", lazy: app("RewardsPage", "RewardsPage") },

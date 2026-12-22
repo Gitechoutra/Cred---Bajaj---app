@@ -36,8 +36,8 @@ Status words:
 
 | # | Feature (request section) | Status today | Plan |
 |---|---|---|---|
-| 1 | Several card bills in one payment, combined bill dashboard (§3) | DONE on the website (22 Dec): Cards → "Pay card bills together". Tested with real Razorpay sandbox payments. Android app screen still to do | One Razorpay order for several bills, each bill tracked and refunded on its own |
-| 2 | Autopay: enrol, schedule, pause, cancel (§3) | MISSING | Build schedule and controls now. Automatic charging needs Razorpay "recurring payments" (UPI Autopay / e-mandate) turned on for the account: PARTNER |
+| 1 | Several card bills in one payment, combined bill dashboard (§3) | DONE (22 Dec), website and Android app: Cards → "Pay card bills together". Tested with real Razorpay sandbox payments | One Razorpay order for several bills, each bill tracked and refunded on its own |
+| 2 | Autopay: enrol, schedule, pause, cancel (§3) | Controls DONE (22 Dec), website and Android app: Cards → Autopay. Set up for a card or saved bill, full / minimum / fixed amount, limit, 0–5 days before, pause (until a date), resume, cancel, history. On the autopay date the customer is notified and approves the payment. Automatic charging: PARTNER | Needs Razorpay "recurring payments" (UPI Autopay / e-mandate) turned on for the account; the rule already stores the mandate status and reference |
 | 3 | Scratch cards, cashback campaigns, reward expiry (§11) | MISSING | Build now; all maths on the server, one claim per customer |
 | 4 | Garage: vehicles, documents, renewal reminders (§13) | MISSING | Build now (no partner needed); insurance quotes are PARTNER |
 | 5 | Phone push notifications (§14) | MISSING | Build with Firebase Cloud Messaging; needs a Firebase project: PARTNER for keys |

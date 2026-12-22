@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { CalendarClock, CheckCircle2, CreditCard, History, Info, Layers, Pencil, Plus, ShieldCheck, Star, Trash2 } from "lucide-react";
+import { CalendarClock, CheckCircle2, CreditCard, History, Info, Layers, Pencil, Repeat, Plus, ShieldCheck, Star, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { BankLogo } from "../../components/BankLogo";
 import { CardLinker } from "../../components/CardLinker";
@@ -304,6 +304,9 @@ export function CardsPage() {
                 <Row k="Next due" v={next ? `${next.provider.short_name} · ${fmtDate(next.bill.due_date)}` : "—"} />
                 <Button size="sm" variant="secondary" className="w-full mt-2" onClick={() => navigate("/dashboard/cards/pay")}>
                   <Layers className="w-4 h-4" aria-hidden />Pay card bills together
+                </Button>
+                <Button size="sm" variant="ghost" className="w-full" onClick={() => navigate("/dashboard/autopay")}>
+                  <Repeat className="w-4 h-4" aria-hidden />Autopay
                 </Button>
                 <p className="flex items-start gap-1.5 text-xs text-muted mt-2">
                   {front.confirmed ? <ShieldCheck className="w-3.5 h-3.5 mt-0.5 text-mint-600 shrink-0" aria-hidden /> : <Info className="w-3.5 h-3.5 mt-0.5 text-subtle shrink-0" aria-hidden />}{front.provider.short_name} {front.masked_number}: {front.verification_label}
