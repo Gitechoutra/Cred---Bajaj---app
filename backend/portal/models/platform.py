@@ -159,7 +159,7 @@ class RewardLedger(CrudMixin, Base):
     reward_id = sa.Column(sa.Integer, primary_key=True, autoincrement=True)
     public_id = sa.Column(sa.String(32), unique=True, nullable=False, default=new_public_id)
     user_id = sa.Column(sa.Integer, sa.ForeignKey('users.user_id'), nullable=False, index=True)
-    kind = sa.Column(sa.String(12), nullable=False)       # EARN | PROMO | REFERRAL | REDEEM | RETURN | CLAWBACK | EXPIRE | ADJUST
+    kind = sa.Column(sa.String(12), nullable=False)       # EARN | PROMO | REFERRAL | SCRATCH | REDEEM | RETURN | CLAWBACK | EXPIRE | ADJUST
     points = sa.Column(sa.Integer, nullable=False)        # + credit / − debit
     ref_key = sa.Column(sa.String(80), unique=True, nullable=False)
     description = sa.Column(sa.String(160), nullable=False)

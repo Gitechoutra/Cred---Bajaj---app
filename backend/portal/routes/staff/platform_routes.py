@@ -4,6 +4,7 @@
                     POST /fees/benchmarks · DELETE /fees/benchmarks/{id}
     offers          GET, POST /offers · PATCH /offers/{id} · GET /offers/{id}/redemptions
     rewards         GET, PUT /rewards · POST /customers/{id}/points
+    scratch cards   GET, POST /scratch-campaigns · PATCH /scratch-campaigns/{id}
     refunds         GET /refunds · POST /payments/{id}/refund · POST /refunds/{id}/retry · POST /refunds/{id}/check
     reconciliation  GET /reconciliation · POST /reconciliation/run
     webhooks        GET /webhooks
@@ -26,7 +27,7 @@ from sqlalchemy.exc import IntegrityError
 
 from portal import db
 from portal.database import paginate
-from portal.helpers import fees, rewards, settlement
+from portal.helpers import fees, rewards, scratch, settlement
 from portal.helpers import gateways
 from portal.helpers.gateway_base import GatewayError
 from portal.helpers.audit import audit
@@ -42,11 +43,13 @@ from portal.models.platform import (
     Broadcasts, FeeBenchmarks, FeeRules, LedgerEntries, OfferRedemptions, Offers, PlatformSettings,
     ReconciliationRuns, Referrals, Refunds, RefundState, RewardLedger, WebhookEvents,
 )
+from portal.models.scratch import ScratchCampaigns, ScratchCards, ScratchCardStatus
 from portal.models.users import UserRole, Users, UserStatus
 from portal.ratelimit import rate_limit
 from portal.seeders.seed_bill_catalogue import set_switch
 from portal.schemas import (
-    BenchmarkIn, BroadcastIn, FeePreviewIn, FeeRuleIn, OfferIn, PointsAdjustIn, RefundIn, RewardSettingsIn, ToggleIn, body_dict,
+    BenchmarkIn, BroadcastIn, FeePreviewIn, FeeRuleIn, OfferIn, PointsAdjustIn, RefundIn, RewardSettingsIn, ScratchCampaignIn, ToggleIn,
+    body_dict,
 )
 
 from . import logger
@@ -245,6 +248,66 @@ def _fill_offer(o, body):
 def _used_counts():
     return dict(db.session.query(OfferRedemptions.offer_id, func.count()).filter(OfferRedemptions.status != 'RELEASED')
                 .group_by(OfferRedemptions.offer_id).all())
+
+
+# ── scratch card campaigns ──────────────────────────────────────────────────
+
+def _campaign_row(c, stats):
+    now = utcnow()
+    state = 'OFF' if not c.is_active else 'ENDED' if c.ends_at and c.ends_at <= now else 'SCHEDULED' if c.starts_at > now else 'LIVE'
+    st = stats.get(c.campaign_id, {})
+    held = st.get('held', 0)
+    return {'id': c.public_id, 'title': c.title, 'description': c.description, 'fee_category': c.fee_category,
+            'min_amount': money(c.min_amount), 'min_points': c.min_points, 'max_points': c.max_points, 'win_percent': c.win_percent,
+            'points_budget': c.points_budget, 'budget_left': None if c.points_budget is None else max(0, c.points_budget - held),
+            'per_user_limit': c.per_user_limit, 'card_valid_days': c.card_valid_days, 'starts_at': iso(c.starts_at), 'ends_at': iso(c.ends_at),
+            'is_active': c.is_active, 'state': state, 'cards': st.get('cards', 0), 'scratched': st.get('scratched', 0),
+            'points_given': st.get('given', 0), 'points_waiting': st.get('waiting', 0)}
+
+
+def _campaign_stats():
+    out = defaultdict(lambda: {'cards': 0, 'scratched': 0, 'given': 0, 'waiting': 0, 'held': 0})
+    for cid, status, n, pts in (db.session.query(ScratchCards.campaign_id, ScratchCards.status, func.count(), func.coalesce(func.sum(ScratchCards.points), 0))
+                                .group_by(ScratchCards.campaign_id, ScratchCards.status)):
+        o, pts = out[cid], int(pts)
+        o['cards'] += n
+        if status == ScratchCardStatus.SCRATCHED:
+            o['scratched'] += n
+            o['given'] += pts
+        if status == ScratchCardStatus.NEW:
+            o['waiting'] += pts
+        if status in ScratchCardStatus.HOLDING:
+            o['held'] += pts
+    return out
+
+
+def _fill_campaign(c, body):
+    f = Form(body)
+    c.title = f.text('title', 100, required=True, msg='Enter a title.')
+    c.description = f.text('description', 400)
+    c.fee_category = f.choice('fee_category', [*fees.FEE_CATEGORIES, fees.ALL], fees.ALL)
+    if c.fee_category == 'BENEFICIARY':
+        f.errors['fee_category'] = 'Scratch cards are for bill payments.'
+    c.min_amount = f.number('min_amount', 0, 10_000_000)
+    c.min_points = f.whole('min_points', 1, 100_000, None)
+    c.max_points = f.whole('max_points', 1, 100_000, None)
+    if c.min_points is None and 'min_points' not in f.errors:
+        f.errors['min_points'] = 'Enter the fewest points.'
+    if c.max_points is None and 'max_points' not in f.errors:
+        f.errors['max_points'] = 'Enter the most points.'
+    if c.min_points and c.max_points and c.max_points < c.min_points:
+        f.errors['max_points'] = 'This must be at least the fewest points.'
+    c.win_percent = f.whole('win_percent', 1, 100, 100)
+    c.points_budget = f.whole('points_budget', 1, 100_000_000)
+    c.per_user_limit = f.whole('per_user_limit', 1, 10_000)
+    c.card_valid_days = f.whole('card_valid_days', 1, 365, 30)
+    c.starts_at = f.when('starts_at') or c.starts_at or utcnow().replace(microsecond=0)
+    c.ends_at = f.when('ends_at')
+    if c.ends_at and c.ends_at <= c.starts_at:
+        f.errors['ends_at'] = 'The end must be after the start.'
+    if isinstance(body.get('is_active'), bool):
+        c.is_active = body['is_active']
+    return f.response() if f.errors else None
 
 
 # ── refunds / reports ───────────────────────────────────────────────────────
@@ -515,7 +578,7 @@ def add_platform_routes(router):
         given = db.session.query(func.coalesce(func.sum(OfferRedemptions.discount), 0)).filter(OfferRedemptions.status == 'REDEEMED').scalar()
         return ok({'settings': s, 'totals': {
             'outstanding_points': live, 'outstanding_value': money(max(0, live) * Decimal(str(s['point_value_inr']))),
-            'earned': pts('EARN', 'PROMO', 'REFERRAL'), 'used': -(pts('REDEEM') + pts('RETURN')), 'expired': -pts('EXPIRE'),
+            'earned': pts('EARN', 'PROMO', 'REFERRAL', 'SCRATCH'), 'used': -(pts('REDEEM') + pts('RETURN')), 'expired': -pts('EXPIRE'),
             'coupon_discounts': money(given or 0),
             'referrals': Referrals.query.count(), 'referrals_rewarded': Referrals.query.filter_by(status='REWARDED').count()}})
 
@@ -552,6 +615,45 @@ def add_platform_routes(router):
         except Exception:
             db.session.rollback()
             return server_error(logger, 'admin/rewards')
+
+    @router.get('/scratch-campaigns', summary='Scratch card campaigns')
+    def scratch_campaigns():
+        stats = _campaign_stats()
+        rows = ScratchCampaigns.query.order_by(ScratchCampaigns.campaign_id.desc()).limit(200).all()
+        return ok({'campaigns': [_campaign_row(c, stats) for c in rows],
+                   'categories': [{'code': k, 'label': n} for k, n in fees.FEE_CATEGORIES.items() if k != 'BENEFICIARY']})
+
+    def _save_campaign(c, body, auth, action, status=200):
+        try:
+            err = _fill_campaign(c, body)
+            if err:
+                db.session.rollback()
+                return err
+            db.session.add(c)
+            db.session.commit()
+            audit(action, auth.user.user_id, 'SCRATCH_CAMPAIGN', c.public_id, details={'title': c.title, 'active': c.is_active})
+            return ok({'campaign': _campaign_row(c, _campaign_stats())}, status)
+        except Exception:
+            db.session.rollback()
+            return server_error(logger, 'admin/scratch-campaigns')
+
+    @router.post('/scratch-campaigns', summary='Start a scratch card campaign', status_code=201, dependencies=write)
+    def add_campaign(payload: Optional[ScratchCampaignIn] = None, auth: Auth = Depends(admin)):
+        return _save_campaign(ScratchCampaigns(public_id=new_public_id(), is_active=True, created_by=auth.user.user_id),
+                              body_dict(payload), auth, 'SCRATCH_CAMPAIGN_ADDED', 201)
+
+    @router.patch('/scratch-campaigns/{campaign_id}', summary='Edit a campaign, or turn it on / off', dependencies=write)
+    def edit_campaign(campaign_id: str, payload: Optional[ScratchCampaignIn] = None, auth: Auth = Depends(admin)):
+        c = ScratchCampaigns.query.filter_by(public_id=campaign_id[:32]).first()
+        if c is None:
+            return fail('Campaign not found.', 404, code='NOT_FOUND')
+        body = body_dict(payload)
+        if set(body) == {'is_active'} and isinstance(body['is_active'], bool):
+            c.is_active = body['is_active']
+            db.session.commit()
+            audit('SCRATCH_CAMPAIGN_ON' if c.is_active else 'SCRATCH_CAMPAIGN_OFF', auth.user.user_id, 'SCRATCH_CAMPAIGN', c.public_id)
+            return ok({'campaign': _campaign_row(c, _campaign_stats())})
+        return _save_campaign(c, body, auth, 'SCRATCH_CAMPAIGN_CHANGED')
 
     @router.post('/customers/{user_id}/points', summary='Give or take back points', status_code=201, dependencies=write)
     def adjust(user_id: str, payload: Optional[PointsAdjustIn] = None, auth: Auth = Depends(admin)):

@@ -80,6 +80,21 @@ def test_record(app, sent_otps, cashfree, biller, transfers):  # noqa: F811
     post('/card-transfers/review', move, 'POST /card-transfers/review')
     sent = post('/card-transfers', {**move, 'mpin': '4826', 'idempotency_key': idem()})['transfer']
 
+    # Scratch cards: a campaign, a card from the paid bill (to scratch) and one already scratched.
+    from portal import db
+    from portal.helpers import scratch
+    from portal.models.scratch import ScratchCampaigns
+    from portal.models.users import Users
+    db.session.add(ScratchCampaigns(title='Bill day', description='A card for every bill paid this week', min_points=25, max_points=25))
+    db.session.commit()
+    uid = Users.query.filter_by(email='asha@example.com').one().user_id
+    fresh, old = scratch.issue(uid, paid['transaction_id'], 1450, 'ELECTRICITY'), scratch.issue(uid, 'KRDEMOSCRATCH1', 1450, 'ELECTRICITY')
+    db.session.commit()
+    fresh_id = fresh.public_id
+    post(f'/rewards/cards/{old.public_id}/scratch', {})
+    get('/rewards/cards')
+    post(f'/rewards/cards/{fresh_id}/scratch', {}, f'POST /rewards/cards/{fresh_id}/scratch')
+
     get('/authentication/me')
     keep('GET /authentication/session', c.get('/v1/authentication/session'))
     for path in ('/dashboard', '/cards', '/activity', '/card-transfers/config', '/card-transfers', '/card-transfers/bank-accounts', '/bills/overview', '/bills/saved', '/bills/catalogue',

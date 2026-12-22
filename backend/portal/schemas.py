@@ -381,6 +381,22 @@ class OfferIn(RequestBody):
     is_active: Any = _f('true / false')
 
 
+class ScratchCampaignIn(RequestBody):
+    title: Any = _f('Title')
+    description: Any = _f('Short description')
+    fee_category: Any = _f('Fee category or ALL')
+    min_amount: Any = _f('Smallest bill that earns a card')
+    min_points: Any = _f('Fewest points on a winning card')
+    max_points: Any = _f('Most points on a winning card')
+    win_percent: Any = _f('Cards that hold points, 1 to 100')
+    points_budget: Any = _f('Most points across all cards')
+    per_user_limit: Any = _f('Cards per customer')
+    card_valid_days: Any = _f('Days to scratch a card')
+    starts_at: Any = _f('ISO date-time')
+    ends_at: Any = _f('ISO date-time')
+    is_active: Any = _f('true / false')
+
+
 class RewardSettingsIn(RequestBody):
     enabled: Any = _f('true / false')
 

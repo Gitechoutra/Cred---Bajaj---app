@@ -24,3 +24,4 @@ from .platform import (PlatformSettings, FeeRules, FeeBenchmarks, LedgerEntries,
                        ReconciliationRuns, RewardLedger, Offers, OfferRedemptions, ReferralCodes, Referrals,
                        CreditScores, AppNotifications, Broadcasts)
 from .autopay import AutopayRules, AutopayRuns                     # noqa: F401
+from .scratch import ScratchCampaigns, ScratchCards

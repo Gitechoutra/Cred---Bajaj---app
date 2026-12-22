@@ -79,7 +79,7 @@ GoRouter makeRouter() {
             _page('autopay', (_) => const AutopayScreen()),
             _page('loans', (_) => const LoansScreen()),
             _page('tracked/:id', (s) => TrackedLoanScreen(id: s.pathParameters['id']!)),
-            _page('rewards', (_) => const RewardsScreen()),
+            _page('rewards', (s) => RewardsScreen(tab: q(s, 'tab'))),
             _page('insights', (_) => const InsightsScreen()),
             _page('history', (s) => HistoryScreen(tab: q(s, 'tab'), cardId: q(s, 'card'))),
             _page('scanner', (_) => const ScannerScreen()),

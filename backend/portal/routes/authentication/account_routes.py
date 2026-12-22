@@ -320,6 +320,8 @@ def erase_customer(user):
     from portal.models.autopay import AutopayRules, AutopayRuns
     AutopayRuns.query.filter(AutopayRuns.user_id == uid).delete(synchronize_session=False)
     AutopayRules.query.filter(AutopayRules.user_id == uid).delete(synchronize_session=False)
+    from portal.models.scratch import ScratchCards
+    ScratchCards.query.filter(ScratchCards.user_id == uid).delete(synchronize_session=False)
     # Saved billers go; bill payment records stay (law), without the account details.
     BillPayments.query.filter(BillPayments.user_id == uid).update(
         {'saved_biller_id': None, 'details_encrypted': None}, synchronize_session=False)

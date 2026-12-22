@@ -15,7 +15,7 @@ from decimal import Decimal
 from sqlalchemy.exc import IntegrityError
 
 from portal import db
-from portal.helpers import gateways, rewards
+from portal.helpers import gateways, rewards, scratch
 from portal.helpers.bill_catalogue import CATEGORY_BY_CODE
 from portal.helpers.gateway_base import GatewayError
 from portal.helpers.validators import money
@@ -100,6 +100,7 @@ def sync_bill(txn):
         _post_settlement(ref, txn)
         if txn.refund_status != RefundStatus.REFUNDED:
             pts = rewards.paid(uid, ref, txn.amount, name)
+            scratch.issue(uid, ref, txn.amount, txn.category_code)
             notify(uid, 'PAYMENT', f'PAID:{ref}', f'{who}: paid',
                    f'{_inr(txn.amount)} paid.' + (f' You earned {pts} points.' if pts else ''), path)
     elif txn.fulfilment_status == F.FAILED:
@@ -195,6 +196,7 @@ def apply_refund_state(r, txn, gateway_status):
     _refund_totals(txn)
     if txn.refund_status == RefundStatus.REFUNDED:
         rewards.refunded(txn.user_id, txn.receipt_number)
+        scratch.refunded(txn.receipt_number)
         if txn.fulfilment_status != FulfilmentStatus.SUCCESS:
             rewards.release(txn.user_id, txn.receipt_number)
 

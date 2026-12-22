@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { BadgePercent, Copy, Gift, Share2, Sparkles, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtINR } from "../../utils/format";
@@ -6,13 +7,15 @@ import { Badge, Banner, Button, Card, EmptyState, Field, Skeleton, inputCls, use
 import { Num } from "../../motion/Num";
 import { PageHeader } from "./AppShell";
 import { Segmented } from "./Segmented";
+import { ScratchCards } from "./ScratchCards";
 
 const pts = (n) => `${Number(n).toLocaleString("en-IN")} point${Math.abs(n) === 1 ? "" : "s"}`;
 
 /** Rewards: points balance and history, offers and coupons, and inviting friends. */
 export function RewardsPage() {
   const { api } = useAuth();
-  const [tab, setTab] = useState("offers");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get("tab") === "cards" ? "cards" : "offers");
   const [r, setR] = useState(null);
   const [offers, setOffers] = useState(null);
   const [error, setError] = useState("");
@@ -43,8 +46,9 @@ export function RewardsPage() {
               {r.expiring.points > 0 && <p className="relative text-sm text-gold-100 mt-2">{pts(r.expiring.points)} expire from {fmtDate(r.expiring.on.slice(0, 10))}</p>}
             </div>
             <div className="mb-5"><Segmented id="rewards" label="Rewards" value={tab} onChange={setTab} tabs={[
-              { key: "offers", label: "Offers", count: offers.offers.length }, { key: "history", label: "Points history" }, { key: "invite", label: "Invite" }]} /></div>
-            {tab === "offers" ? <Offers data={offers} /> : tab === "history" ? <History /> : <Invite r={r.referral} onDone={load} />}
+              { key: "offers", label: "Offers", count: offers.offers.length }, { key: "cards", label: "Scratch cards", count: r.scratch_cards || undefined },
+              { key: "history", label: "Points history" }, { key: "invite", label: "Invite" }]} /></div>
+            {tab === "offers" ? <Offers data={offers} /> : tab === "cards" ? <ScratchCards onChange={load} /> : tab === "history" ? <History /> : <Invite r={r.referral} onDone={load} />}
           </>
         )}
     </>

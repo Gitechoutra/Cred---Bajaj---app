@@ -17,7 +17,7 @@
      "biller_name": "BESCOM",
      "account_label": "••7890"
     },
-    "bill_token": "eyJ1IjoiNmVhODc4YmQ5Yzg1YjEyNjI0NGVkMmQ1MDMyZWU1NjIiLCJjIjoiRUxFQ1RSSUNJVFkiLCJiIjoiRUxFQ1RSSUNJVFk6QkVTQ09NIiwiaCI6Ijk4YjYzNWQyMzgyOTRmNWQwMGI5OTc2Zjc0NTBhYzY4NWEyYWY4OTcxZTE5NjQ5YTcwZmI3ZTcwYWEzMzU2MWIiLCJhIjoiMTQ1MC4wMCIsInIiOiJCSUxMLTEyMzQ1Njc4OTAiLCJwIjpmYWxzZSwibSI6bnVsbCwiZCI6IjIwMjYtMTItMjciLCJleHAiOjE3OTc5NDAyNzd9.858159005d5a3ccf0bbc9b6e6db51be3fce924ea"
+    "bill_token": "eyJ1IjoiM2JhZTdkMmM1MmViNzY1NjY5YTcxOTY0OTRjOGM5MGYiLCJjIjoiRUxFQ1RSSUNJVFkiLCJiIjoiRUxFQ1RSSUNJVFk6QkVTQ09NIiwiaCI6Ijk4YjYzNWQyMzgyOTRmNWQwMGI5OTc2Zjc0NTBhYzY4NWEyYWY4OTcxZTE5NjQ5YTcwZmI3ZTcwYWEzMzU2MWIiLCJhIjoiMTQ1MC4wMCIsInIiOiJCSUxMLTEyMzQ1Njc4OTAiLCJwIjpmYWxzZSwibSI6bnVsbCwiZCI6IjIwMjYtMTItMjciLCJleHAiOjE3OTc5NDcxMDN9.c6eb9dfbabf96bfc3a9bc67c11f7d7b050aada08"
    }
   }
  },
@@ -53,7 +53,7 @@
     "pay_from": "CARD",
     "pay_label": "HDFC •••• 4321",
     "card": {
-     "card_id": "dbb7fc0f3294294942a993e2415cd633",
+     "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
      "label": "HDFC •••• 4321"
     },
     "live": true,
@@ -105,22 +105,82 @@
     "for": null,
     "currency": "INR",
     "card": {
-     "card_id": "dbb7fc0f3294294942a993e2415cd633",
+     "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
      "masked_number": "•••• 4321"
     },
     "bank_account": {
-     "id": "eebd5f36a8f816f82ec2bf800922fb74",
+     "id": "0a3d1914333e9a2ea9afdc004ab2f189",
      "holder_name": "ASHA RAO",
      "bank_name": "HDFC Bank",
      "masked_number": "•••• 6789",
      "last4": "6789",
      "ifsc": "HDFC0001234",
      "status": "VERIFIED",
-     "verified_at": "2026-12-22T11:21:18Z"
+     "verified_at": "2026-12-22T13:15:04Z"
     },
     "available": true,
     "reason": null,
     "code": null
+   }
+  }
+ },
+ "GET /rewards/cards": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "cards": [
+     {
+      "id": "3b77e06f8cc94e609756f24b5aa49c44",
+      "title": "Bill day",
+      "description": "A card for every bill paid this week",
+      "status": "UNSCRATCHED",
+      "points": null,
+      "won": null,
+      "transaction_id": "BP26122213150478FA51AE",
+      "expires_at": "2027-01-21T13:15:04Z",
+      "scratched_at": null,
+      "created_at": "2026-12-22T13:15:04Z"
+     },
+     {
+      "id": "6bb3dc3f25c663f136d86f5d20c19bbb",
+      "title": "Bill day",
+      "description": "A card for every bill paid this week",
+      "status": "SCRATCHED",
+      "points": 25,
+      "won": true,
+      "transaction_id": "KRDEMOSCRATCH1",
+      "expires_at": "2027-01-21T13:15:04Z",
+      "scratched_at": "2026-12-22T13:15:04Z",
+      "created_at": "2026-12-22T13:15:04Z"
+     }
+    ],
+    "to_scratch": 1,
+    "points_won": 25
+   }
+  }
+ },
+ "POST /rewards/cards/3b77e06f8cc94e609756f24b5aa49c44/scratch": {
+  "status": 200,
+  "body": {
+   "bool": true,
+   "status": 200,
+   "response": {
+    "card": {
+     "id": "3b77e06f8cc94e609756f24b5aa49c44",
+     "title": "Bill day",
+     "description": "A card for every bill paid this week",
+     "status": "SCRATCHED",
+     "points": 25,
+     "won": true,
+     "transaction_id": "BP26122213150478FA51AE",
+     "expires_at": "2027-01-21T13:15:04Z",
+     "scratched_at": "2026-12-22T13:15:05Z",
+     "created_at": "2026-12-22T13:15:04Z"
+    },
+    "balance": 64,
+    "message": "You won 25 points."
    }
   }
  },
@@ -130,7 +190,7 @@
    "bool": true,
    "status": 200,
    "response": {
-    "user_id": "6ea878bd9c85b126244ed2d5032ee562",
+    "user_id": "3bae7d2c52eb765669a7196494c8c90f",
     "full_name": "Asha Rao",
     "email": "as•••@example.com",
     "email_verified": true,
@@ -148,7 +208,7 @@
      "remind_loans": true,
      "email_available": true
     },
-    "created_on": "2026-12-22T11:21:15Z",
+    "created_on": "2026-12-22T13:15:02Z",
     "onboarding": {
      "steps": {
       "account": "DONE",
@@ -162,7 +222,7 @@
      "card_skipped": false,
      "sms_available": true,
      "biometric_enabled": false,
-     "onboarded_at": "2026-12-22T11:21:16Z"
+     "onboarded_at": "2026-12-22T13:15:02Z"
     }
    }
   }
@@ -209,7 +269,7 @@
       "due_date": "2026-12-25",
       "days_left": 3,
       "amount": null,
-      "path": "/dashboard/bill-pay/electricity?saved=41ce9358c9f970440fa75bb93767edc8"
+      "path": "/dashboard/bill-pay/electricity?saved=e27a602873c21fa6a56b689aab496cff"
      },
      {
       "type": "CARD_BILL",
@@ -227,7 +287,7 @@
       "due_date": "2026-12-28",
       "days_left": 6,
       "amount": "18000.00",
-      "path": "/dashboard/bill-pay/rent?saved=1b6221e6aa64777543f59c3eafb2f7dd"
+      "path": "/dashboard/bill-pay/rent?saved=67b333da8d2b30a1eaa153f8ee6668cb"
      },
      {
       "type": "TRACKED_LOAN",
@@ -236,7 +296,7 @@
       "due_date": "2027-01-03",
       "days_left": 12,
       "amount": "5000.00",
-      "path": "/dashboard/tracked/f97fc8a27c08252bf23e27508ba325f4"
+      "path": "/dashboard/tracked/304cc6d30a4052724ecfb5e2b4a73419"
      },
      {
       "type": "TRACKED_LOAN",
@@ -245,7 +305,7 @@
       "due_date": "2027-01-08",
       "days_left": 17,
       "amount": "16252.00",
-      "path": "/dashboard/tracked/6fb4eeb8d96bb929014bb264a689aa70"
+      "path": "/dashboard/tracked/4986e30e80e2d293a0562a5dddaf1699"
      }
     ],
     "dues_total": 6,
@@ -270,20 +330,20 @@
      "previous": "0.00"
     },
     "rewards": {
-     "points": 14,
-     "worth": "1.40",
+     "points": 64,
+     "worth": "6.40",
      "enabled": true,
      "offers": 0
     },
     "credit_score": {
-     "id": "2f8bc1414dd7c0309350cf8515a10f71",
+     "id": "6297c50bf9bee594e56698701644ef61",
      "score": 768,
      "bureau": "CIBIL",
      "checked_on": "2026-12-12",
      "source": "MANUAL",
      "verified": false
     },
-    "unread": 2
+    "unread": 4
    }
   }
  },
@@ -295,7 +355,7 @@
    "response": {
     "cards": [
      {
-      "card_id": "dbb7fc0f3294294942a993e2415cd633",
+      "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
       "provider": {
        "code": "HDFC",
        "name": "HDFC Bank",
@@ -311,9 +371,9 @@
       "confirmed": true,
       "is_primary": true,
       "status": "LINKED",
-      "verified_at": "2026-12-22T11:21:16Z",
+      "verified_at": "2026-12-22T13:15:02Z",
       "bill": {
-       "id": "022fb095c198e6c5381c9dd7411fcbdd",
+       "id": "33c99831e9131d2a9c929159f7ffe2fe",
        "statement_date": null,
        "due_date": "2026-12-26",
        "days_left": 4,
@@ -326,7 +386,7 @@
        "due_state": "DUE_SOON",
        "source": "MANUAL",
        "paid_at": null,
-       "updated_at": "2026-12-22T11:21:17Z"
+       "updated_at": "2026-12-22T13:15:03Z"
       },
       "outstanding": "25400.00",
       "nickname": "Travel",
@@ -341,7 +401,7 @@
       "utilization": 12.7
      },
      {
-      "card_id": "a0fcd9c5e9f7ab1e97f4d5f647b87795",
+      "card_id": "6fb4cff364663cf577725061cbf1276d",
       "provider": {
        "code": "ICICI",
        "name": "ICICI Bank",
@@ -357,9 +417,9 @@
       "confirmed": false,
       "is_primary": false,
       "status": "LINKED",
-      "verified_at": "2026-12-22T11:21:16Z",
+      "verified_at": "2026-12-22T13:15:03Z",
       "bill": {
-       "id": "e207dc118421643b99045cd082c33497",
+       "id": "1930f3ff307553ddd95f503ba0b61b17",
        "statement_date": null,
        "due_date": "2026-12-20",
        "days_left": -2,
@@ -372,7 +432,7 @@
        "due_state": "OVERDUE",
        "source": "MANUAL",
        "paid_at": null,
-       "updated_at": "2026-12-22T11:21:17Z"
+       "updated_at": "2026-12-22T13:15:03Z"
       },
       "outstanding": "8250.50",
       "nickname": null,
@@ -387,7 +447,7 @@
       "utilization": 82.5
      },
      {
-      "card_id": "7bdb59b46fffdc0513d91295824e73c5",
+      "card_id": "69e324480184920ca98d3eaa544fc815",
       "provider": {
        "code": "SBI",
        "name": "SBI Card",
@@ -403,7 +463,7 @@
       "confirmed": false,
       "is_primary": false,
       "status": "LINKED",
-      "verified_at": "2026-12-22T11:21:17Z",
+      "verified_at": "2026-12-22T13:15:03Z",
       "bill": null,
       "outstanding": null,
       "nickname": null,
@@ -435,23 +495,23 @@
    "response": {
     "items": [
      {
-      "id": "xfer:d8e710742af564948b3577ca57d7f960",
+      "id": "xfer:259b8150600c15431bebd2b9b19754e2",
       "kind": "TRANSFER",
-      "at": "2026-12-22T11:21:18Z",
+      "at": "2026-12-22T13:15:04Z",
       "emoji": "🏦",
       "title": "To HDFC Bank •••• 6789",
-      "subtitle": "Card •••• 4321 → your bank · CT2612221121186138F592",
+      "subtitle": "Card •••• 4321 → your bank · CT2612221315048DCED226",
       "amount": "2500.00",
       "status": "CREATED",
       "status_label": "Awaiting authorisation",
       "tone": "neutral",
-      "href": "/dashboard/bill-pay/transfers/d8e710742af564948b3577ca57d7f960",
-      "ref": "CT2612221121186138F592"
+      "href": "/dashboard/bill-pay/transfers/259b8150600c15431bebd2b9b19754e2",
+      "ref": "CT2612221315048DCED226"
      },
      {
-      "id": "upi:7e72b852d5cb0df8756821ff5db88790",
+      "id": "upi:8ddfb5647bf09a8d4ebb987ca3c1f423",
       "kind": "UPI",
-      "at": "2026-12-22T11:21:18Z",
+      "at": "2026-12-22T13:15:04Z",
       "title": "very.long.merchant.name.store@okhdfcbank",
       "subtitle": "Scan & pay · very.long.merchant.name.store@okhdfcbank",
       "amount": null,
@@ -462,9 +522,9 @@
       "ref": null
      },
      {
-      "id": "upi:1b28601e45e99798d3b66cc58a94208a",
+      "id": "upi:98558b3a55f46fc59a021bc60210e891",
       "kind": "UPI",
-      "at": "2026-12-22T11:21:18Z",
+      "at": "2026-12-22T13:15:04Z",
       "title": "Corner Shop",
       "subtitle": "Scan & pay · shop@okaxis",
       "amount": "120.50",
@@ -475,9 +535,9 @@
       "ref": null
      },
      {
-      "id": "bill:94495754898baa255b36f34b832a447c",
+      "id": "bill:ead88c9b7d0921c680d43662b266d2f1",
       "kind": "BILL",
-      "at": "2026-12-22T11:21:17Z",
+      "at": "2026-12-22T13:15:04Z",
       "emoji": "📱",
       "title": "Jio",
       "subtitle": "Mobile Prepaid · ••3210",
@@ -485,13 +545,13 @@
       "status": "FAILED",
       "status_label": "Failed",
       "tone": "danger",
-      "href": "/dashboard/bill-pay/payments/94495754898baa255b36f34b832a447c",
-      "ref": "BP2612221121175745174E"
+      "href": "/dashboard/bill-pay/payments/ead88c9b7d0921c680d43662b266d2f1",
+      "ref": "BP261222131504DD5E2F62"
      },
      {
-      "id": "bill:08ba34bd00f1e963c1f06546bcb11598",
+      "id": "bill:56f32f96e5ea38c07978139c3d324a30",
       "kind": "BILL",
-      "at": "2026-12-22T11:21:17Z",
+      "at": "2026-12-22T13:15:04Z",
       "emoji": "⚡",
       "title": "BESCOM",
       "subtitle": "Electricity Bill · ••7890",
@@ -499,8 +559,8 @@
       "status": "PAID",
       "status_label": "Paid",
       "tone": "success",
-      "href": "/dashboard/bill-pay/payments/08ba34bd00f1e963c1f06546bcb11598",
-      "ref": "BP26122211211706877FCB"
+      "href": "/dashboard/bill-pay/payments/56f32f96e5ea38c07978139c3d324a30",
+      "ref": "BP26122213150478FA51AE"
      }
     ],
     "page": 1,
@@ -548,8 +608,8 @@
    "response": {
     "transfers": [
      {
-      "transfer_id": "d8e710742af564948b3577ca57d7f960",
-      "transaction_id": "CT2612221121186138F592",
+      "transfer_id": "259b8150600c15431bebd2b9b19754e2",
+      "transaction_id": "CT2612221315048DCED226",
       "status": "CREATED",
       "amount": "2500.00",
       "fee": "0.00",
@@ -563,23 +623,23 @@
        "category": null
       },
       "card": {
-       "card_id": "dbb7fc0f3294294942a993e2415cd633",
+       "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
        "masked_number": "•••• 4321",
        "provider_name": "HDFC"
       },
       "bank_account": {
-       "id": "eebd5f36a8f816f82ec2bf800922fb74",
+       "id": "0a3d1914333e9a2ea9afdc004ab2f189",
        "masked_number": "•••• 6789",
        "ifsc": "HDFC0001234",
        "bank_name": "HDFC Bank"
       },
       "provider": "faketransfer",
       "provider_mode": "test",
-      "provider_ref": "P-CT2612221121186138F592",
+      "provider_ref": "P-CT2612221315048DCED226",
       "bank_ref": null,
       "failure_reason": null,
       "verified_via": null,
-      "created_at": "2026-12-22T11:21:18Z",
+      "created_at": "2026-12-22T13:15:04Z",
       "completed_at": null
      }
     ]
@@ -594,14 +654,14 @@
    "response": {
     "bank_accounts": [
      {
-      "id": "eebd5f36a8f816f82ec2bf800922fb74",
+      "id": "0a3d1914333e9a2ea9afdc004ab2f189",
       "holder_name": "ASHA RAO",
       "bank_name": "HDFC Bank",
       "masked_number": "•••• 6789",
       "last4": "6789",
       "ifsc": "HDFC0001234",
       "status": "VERIFIED",
-      "verified_at": "2026-12-22T11:21:18Z",
+      "verified_at": "2026-12-22T13:15:04Z",
       "transfers": 0,
       "last_used_at": null
      }
@@ -619,7 +679,7 @@
     "pending": [],
     "upcoming": [
      {
-      "id": "41ce9358c9f970440fa75bb93767edc8",
+      "id": "e27a602873c21fa6a56b689aab496cff",
       "category": "ELECTRICITY",
       "category_name": "Electricity Bill",
       "emoji": "⚡",
@@ -635,10 +695,10 @@
       "next_due_date": "2026-12-25",
       "due_state": "DUE_SOON",
       "last_paid_at": null,
-      "created_at": "2026-12-22T11:21:17Z"
+      "created_at": "2026-12-22T13:15:03Z"
      },
      {
-      "id": "1b6221e6aa64777543f59c3eafb2f7dd",
+      "id": "67b333da8d2b30a1eaa153f8ee6668cb",
       "category": "RENT",
       "category_name": "House Rent",
       "emoji": "🏠",
@@ -654,15 +714,15 @@
       "next_due_date": "2026-12-28",
       "due_state": "DUE_SOON",
       "last_paid_at": null,
-      "created_at": "2026-12-22T11:21:17Z"
+      "created_at": "2026-12-22T13:15:03Z"
      }
     ],
     "processing": [],
     "recent_paid": [
      {
-      "payment_id": "08ba34bd00f1e963c1f06546bcb11598",
-      "transaction_id": "BP26122211211706877FCB",
-      "receipt_number": "BP26122211211706877FCB",
+      "payment_id": "56f32f96e5ea38c07978139c3d324a30",
+      "transaction_id": "BP26122213150478FA51AE",
+      "receipt_number": "BP26122213150478FA51AE",
       "category": "ELECTRICITY",
       "category_name": "Electricity Bill",
       "emoji": "⚡",
@@ -687,11 +747,11 @@
       "refund_ref": null,
       "provider": "CASHFREE",
       "provider_mode": "test",
-      "provider_order_id": "BP26122211211706877FCB",
+      "provider_order_id": "BP26122213150478FA51AE",
       "provider_payment_id": "7000001",
       "payment_method": "credit_card",
       "card": {
-       "card_id": "dbb7fc0f3294294942a993e2415cd633",
+       "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
        "label": "HDFC •••• 4321"
       },
       "pay_from": "CARD",
@@ -703,18 +763,18 @@
        "account": "••7890"
       },
       "failure_reason": null,
-      "created_at": "2026-12-22T11:21:17Z",
-      "completed_at": "2026-12-22T11:21:17Z",
-      "fulfilled_at": "2026-12-22T11:21:17Z",
+      "created_at": "2026-12-22T13:15:04Z",
+      "completed_at": "2026-12-22T13:15:04Z",
+      "fulfilled_at": "2026-12-22T13:15:04Z",
       "basket_ref": null,
       "charged_total": null
      }
     ],
     "recent_failed": [
      {
-      "payment_id": "94495754898baa255b36f34b832a447c",
-      "transaction_id": "BP2612221121175745174E",
-      "receipt_number": "BP2612221121175745174E",
+      "payment_id": "ead88c9b7d0921c680d43662b266d2f1",
+      "transaction_id": "BP261222131504DD5E2F62",
+      "receipt_number": "BP261222131504DD5E2F62",
       "category": "MOBILE_PREPAID",
       "category_name": "Mobile Prepaid",
       "emoji": "📱",
@@ -739,11 +799,11 @@
       "refund_ref": null,
       "provider": "CASHFREE",
       "provider_mode": "test",
-      "provider_order_id": "BP2612221121175745174E",
+      "provider_order_id": "BP261222131504DD5E2F62",
       "provider_payment_id": "7000002",
       "payment_method": "credit_card",
       "card": {
-       "card_id": "dbb7fc0f3294294942a993e2415cd633",
+       "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
        "label": "HDFC •••• 4321"
       },
       "pay_from": "CARD",
@@ -755,7 +815,7 @@
        "account": "••3210"
       },
       "failure_reason": "Declined by bank",
-      "created_at": "2026-12-22T11:21:17Z",
+      "created_at": "2026-12-22T13:15:04Z",
       "completed_at": null,
       "fulfilled_at": null,
       "basket_ref": null,
@@ -772,8 +832,8 @@
      "failed": 1
     },
     "by_category": {
-     "RENT": 1,
-     "ELECTRICITY": 1
+     "ELECTRICITY": 1,
+     "RENT": 1
     }
    }
   }
@@ -786,7 +846,7 @@
    "response": {
     "billers": [
      {
-      "id": "41ce9358c9f970440fa75bb93767edc8",
+      "id": "e27a602873c21fa6a56b689aab496cff",
       "category": "ELECTRICITY",
       "category_name": "Electricity Bill",
       "emoji": "⚡",
@@ -802,10 +862,10 @@
       "next_due_date": "2026-12-25",
       "due_state": "DUE_SOON",
       "last_paid_at": null,
-      "created_at": "2026-12-22T11:21:17Z"
+      "created_at": "2026-12-22T13:15:03Z"
      },
      {
-      "id": "1b6221e6aa64777543f59c3eafb2f7dd",
+      "id": "67b333da8d2b30a1eaa153f8ee6668cb",
       "category": "RENT",
       "category_name": "House Rent",
       "emoji": "🏠",
@@ -821,7 +881,7 @@
       "next_due_date": "2026-12-28",
       "due_state": "DUE_SOON",
       "last_paid_at": null,
-      "created_at": "2026-12-22T11:21:17Z"
+      "created_at": "2026-12-22T13:15:03Z"
      }
     ]
    }
@@ -2586,9 +2646,9 @@
    "response": {
     "payments": [
      {
-      "payment_id": "94495754898baa255b36f34b832a447c",
-      "transaction_id": "BP2612221121175745174E",
-      "receipt_number": "BP2612221121175745174E",
+      "payment_id": "ead88c9b7d0921c680d43662b266d2f1",
+      "transaction_id": "BP261222131504DD5E2F62",
+      "receipt_number": "BP261222131504DD5E2F62",
       "category": "MOBILE_PREPAID",
       "category_name": "Mobile Prepaid",
       "emoji": "📱",
@@ -2613,11 +2673,11 @@
       "refund_ref": null,
       "provider": "CASHFREE",
       "provider_mode": "test",
-      "provider_order_id": "BP2612221121175745174E",
+      "provider_order_id": "BP261222131504DD5E2F62",
       "provider_payment_id": "7000002",
       "payment_method": "credit_card",
       "card": {
-       "card_id": "dbb7fc0f3294294942a993e2415cd633",
+       "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
        "label": "HDFC •••• 4321"
       },
       "pay_from": "CARD",
@@ -2629,16 +2689,16 @@
        "account": "••3210"
       },
       "failure_reason": "Declined by bank",
-      "created_at": "2026-12-22T11:21:17Z",
+      "created_at": "2026-12-22T13:15:04Z",
       "completed_at": null,
       "fulfilled_at": null,
       "basket_ref": null,
       "charged_total": null
      },
      {
-      "payment_id": "08ba34bd00f1e963c1f06546bcb11598",
-      "transaction_id": "BP26122211211706877FCB",
-      "receipt_number": "BP26122211211706877FCB",
+      "payment_id": "56f32f96e5ea38c07978139c3d324a30",
+      "transaction_id": "BP26122213150478FA51AE",
+      "receipt_number": "BP26122213150478FA51AE",
       "category": "ELECTRICITY",
       "category_name": "Electricity Bill",
       "emoji": "⚡",
@@ -2663,11 +2723,11 @@
       "refund_ref": null,
       "provider": "CASHFREE",
       "provider_mode": "test",
-      "provider_order_id": "BP26122211211706877FCB",
+      "provider_order_id": "BP26122213150478FA51AE",
       "provider_payment_id": "7000001",
       "payment_method": "credit_card",
       "card": {
-       "card_id": "dbb7fc0f3294294942a993e2415cd633",
+       "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
        "label": "HDFC •••• 4321"
       },
       "pay_from": "CARD",
@@ -2679,9 +2739,9 @@
        "account": "••7890"
       },
       "failure_reason": null,
-      "created_at": "2026-12-22T11:21:17Z",
-      "completed_at": "2026-12-22T11:21:17Z",
-      "fulfilled_at": "2026-12-22T11:21:17Z",
+      "created_at": "2026-12-22T13:15:04Z",
+      "completed_at": "2026-12-22T13:15:04Z",
+      "fulfilled_at": "2026-12-22T13:15:04Z",
       "basket_ref": null,
       "charged_total": null
      }
@@ -2700,9 +2760,9 @@
    "response": {
     "transactions": [
      {
-      "id": "transfer-d8e710742af564948b3577ca57d7f960",
+      "id": "transfer-259b8150600c15431bebd2b9b19754e2",
       "kind": "TRANSFER",
-      "transaction_id": "CT2612221121186138F592",
+      "transaction_id": "CT2612221315048DCED226",
       "category": "CARD_TRANSFER",
       "category_name": "Card to bank transfer",
       "emoji": "🏦",
@@ -2717,18 +2777,18 @@
       "method": "credit_card",
       "card_last4": "4321",
       "provider": "faketransfer",
-      "provider_ref": "P-CT2612221121186138F592",
+      "provider_ref": "P-CT2612221315048DCED226",
       "biller_ref": null,
       "status": "CREATED",
       "failure_reason": null,
       "refund_status": null,
       "refund_ref": null,
-      "href": "/dashboard/bill-pay/transfers/d8e710742af564948b3577ca57d7f960",
+      "href": "/dashboard/bill-pay/transfers/259b8150600c15431bebd2b9b19754e2",
       "receipt": true,
       "status_label": "Created",
       "tone": "neutral",
       "kind_label": "Card to bank transfer",
-      "created_at": "2026-12-22T11:21:18Z",
+      "created_at": "2026-12-22T13:15:04Z",
       "completed_at": null
      },
      {
@@ -2744,7 +2804,7 @@
       "refund_status": null,
       "refund_ref": null,
       "receipt": false,
-      "id": "upi-7e72b852d5cb0df8756821ff5db88790",
+      "id": "upi-8ddfb5647bf09a8d4ebb987ca3c1f423",
       "kind": "UPI",
       "transaction_id": null,
       "category": "UPI",
@@ -2760,7 +2820,7 @@
       "status_label": "Opened in UPI app",
       "tone": "neutral",
       "kind_label": "UPI hand-off",
-      "created_at": "2026-12-22T11:21:18Z",
+      "created_at": "2026-12-22T13:15:04Z",
       "completed_at": null
      },
      {
@@ -2776,7 +2836,7 @@
       "refund_status": null,
       "refund_ref": null,
       "receipt": false,
-      "id": "upi-1b28601e45e99798d3b66cc58a94208a",
+      "id": "upi-98558b3a55f46fc59a021bc60210e891",
       "kind": "UPI",
       "transaction_id": null,
       "category": "UPI",
@@ -2792,13 +2852,13 @@
       "status_label": "Opened in UPI app",
       "tone": "neutral",
       "kind_label": "UPI hand-off",
-      "created_at": "2026-12-22T11:21:18Z",
+      "created_at": "2026-12-22T13:15:04Z",
       "completed_at": null
      },
      {
-      "id": "bill-94495754898baa255b36f34b832a447c",
+      "id": "bill-ead88c9b7d0921c680d43662b266d2f1",
       "kind": "BILL",
-      "transaction_id": "BP2612221121175745174E",
+      "transaction_id": "BP261222131504DD5E2F62",
       "category": "MOBILE_PREPAID",
       "category_name": "Mobile Prepaid",
       "emoji": "📱",
@@ -2819,18 +2879,18 @@
       "failure_reason": "Declined by bank",
       "refund_status": "NONE",
       "refund_ref": null,
-      "href": "/dashboard/bill-pay/payments/94495754898baa255b36f34b832a447c",
+      "href": "/dashboard/bill-pay/payments/ead88c9b7d0921c680d43662b266d2f1",
       "receipt": true,
       "status_label": "Failed",
       "tone": "danger",
       "kind_label": "Bill payment",
-      "created_at": "2026-12-22T11:21:17Z",
+      "created_at": "2026-12-22T13:15:04Z",
       "completed_at": null
      },
      {
-      "id": "bill-08ba34bd00f1e963c1f06546bcb11598",
+      "id": "bill-56f32f96e5ea38c07978139c3d324a30",
       "kind": "BILL",
-      "transaction_id": "BP26122211211706877FCB",
+      "transaction_id": "BP26122213150478FA51AE",
       "category": "ELECTRICITY",
       "category_name": "Electricity Bill",
       "emoji": "⚡",
@@ -2851,13 +2911,13 @@
       "failure_reason": null,
       "refund_status": "NONE",
       "refund_ref": null,
-      "href": "/dashboard/bill-pay/payments/08ba34bd00f1e963c1f06546bcb11598",
+      "href": "/dashboard/bill-pay/payments/56f32f96e5ea38c07978139c3d324a30",
       "receipt": true,
       "status_label": "Successful",
       "tone": "success",
       "kind_label": "Bill payment",
-      "created_at": "2026-12-22T11:21:17Z",
-      "completed_at": "2026-12-22T11:21:17Z"
+      "created_at": "2026-12-22T13:15:04Z",
+      "completed_at": "2026-12-22T13:15:04Z"
      },
      {
       "fee": null,
@@ -2872,7 +2932,7 @@
       "refund_status": null,
       "refund_ref": null,
       "receipt": false,
-      "id": "loan-1aa1a192e70e8e9e2332ada044874c3c",
+      "id": "loan-0ce8ec32983657dda57b656360e2e9b7",
       "kind": "LOAN",
       "transaction_id": null,
       "category": "LOAN",
@@ -2884,7 +2944,7 @@
       "total": "20000.00",
       "method": "paid_to_lender",
       "status": "RECORDED",
-      "href": "/dashboard/tracked/6fb4eeb8d96bb929014bb264a689aa70",
+      "href": "/dashboard/tracked/4986e30e80e2d293a0562a5dddaf1699",
       "status_label": "Recorded",
       "tone": "neutral",
       "kind_label": "Loan payment recorded",
@@ -2904,7 +2964,7 @@
       "refund_status": null,
       "refund_ref": null,
       "receipt": false,
-      "id": "loan-1c85c505a3762ee1d525401e1a9ba2a1",
+      "id": "loan-a78343b55aca9063a3674c96473fb901",
       "kind": "LOAN",
       "transaction_id": null,
       "category": "LOAN",
@@ -2916,7 +2976,7 @@
       "total": "16252.00",
       "method": "paid_to_lender",
       "status": "RECORDED",
-      "href": "/dashboard/tracked/6fb4eeb8d96bb929014bb264a689aa70",
+      "href": "/dashboard/tracked/4986e30e80e2d293a0562a5dddaf1699",
       "status_label": "Recorded",
       "tone": "neutral",
       "kind_label": "Loan payment recorded",
@@ -2936,7 +2996,7 @@
       "refund_status": null,
       "refund_ref": null,
       "receipt": false,
-      "id": "loan-72627305866ee67fec5f0b83b5e1ac01",
+      "id": "loan-754d08fa8a3db48c3ce15f18fca1438b",
       "kind": "LOAN",
       "transaction_id": null,
       "category": "LOAN",
@@ -2948,7 +3008,7 @@
       "total": "16252.00",
       "method": "paid_to_lender",
       "status": "RECORDED",
-      "href": "/dashboard/tracked/6fb4eeb8d96bb929014bb264a689aa70",
+      "href": "/dashboard/tracked/4986e30e80e2d293a0562a5dddaf1699",
       "status_label": "Recorded",
       "tone": "neutral",
       "kind_label": "Loan payment recorded",
@@ -2968,7 +3028,7 @@
       "refund_status": null,
       "refund_ref": null,
       "receipt": false,
-      "id": "loan-4b9cff9936a55e2c484eeb5d4fda71ba",
+      "id": "loan-32ca59f21499f9af4520cffed8b24905",
       "kind": "LOAN",
       "transaction_id": null,
       "category": "LOAN",
@@ -2980,7 +3040,7 @@
       "total": "16252.00",
       "method": "paid_to_lender",
       "status": "RECORDED",
-      "href": "/dashboard/tracked/6fb4eeb8d96bb929014bb264a689aa70",
+      "href": "/dashboard/tracked/4986e30e80e2d293a0562a5dddaf1699",
       "status_label": "Recorded",
       "tone": "neutral",
       "kind_label": "Loan payment recorded",
@@ -3071,24 +3131,24 @@
    "response": {
     "payments": [
      {
-      "id": "7e72b852d5cb0df8756821ff5db88790",
+      "id": "8ddfb5647bf09a8d4ebb987ca3c1f423",
       "payee_vpa": "very.long.merchant.name.store@okhdfcbank",
       "payee_name": null,
       "is_merchant": false,
       "amount": null,
       "note": null,
       "status": "HANDED_OFF",
-      "created_at": "2026-12-22T11:21:18Z"
+      "created_at": "2026-12-22T13:15:04Z"
      },
      {
-      "id": "1b28601e45e99798d3b66cc58a94208a",
+      "id": "98558b3a55f46fc59a021bc60210e891",
       "payee_vpa": "shop@okaxis",
       "payee_name": "Corner Shop",
       "is_merchant": false,
       "amount": "120.50",
       "note": null,
       "status": "HANDED_OFF",
-      "created_at": "2026-12-22T11:21:18Z"
+      "created_at": "2026-12-22T13:15:04Z"
      }
     ]
    }
@@ -3102,7 +3162,7 @@
    "response": {
     "loans": [
      {
-      "id": "f97fc8a27c08252bf23e27508ba325f4",
+      "id": "304cc6d30a4052724ecfb5e2b4a73419",
       "category": "EMI",
       "product_key": "mobile",
       "product_name": "Mobile Phone EMI",
@@ -3154,10 +3214,10 @@
       "overdue_amount": "0.00",
       "foreclosure_amount": "60000.00",
       "ends_on": "2027-12-03",
-      "created_at": "2026-12-22T11:21:17Z"
+      "created_at": "2026-12-22T13:15:04Z"
      },
      {
-      "id": "6fb4eeb8d96bb929014bb264a689aa70",
+      "id": "4986e30e80e2d293a0562a5dddaf1699",
       "category": "LOAN",
       "product_key": "personal",
       "product_name": "Personal Loan",
@@ -3192,7 +3252,7 @@
       "overdue_amount": "0.00",
       "foreclosure_amount": "444056.32",
       "ends_on": "2029-08-08",
-      "created_at": "2026-12-22T11:21:17Z"
+      "created_at": "2026-12-22T13:15:04Z"
      }
     ]
    }
@@ -4442,7 +4502,7 @@
      "utilization": 16.0,
      "items": [
       {
-       "card_id": "dbb7fc0f3294294942a993e2415cd633",
+       "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
        "name": "Travel",
        "last4": "4321",
        "outstanding": "25400.00",
@@ -4450,7 +4510,7 @@
        "utilization": 12.7
       },
       {
-       "card_id": "a0fcd9c5e9f7ab1e97f4d5f647b87795",
+       "card_id": "6fb4cff364663cf577725061cbf1276d",
        "name": "ICICI",
        "last4": "8765",
        "outstanding": "8250.50",
@@ -4458,7 +4518,7 @@
        "utilization": 82.5
       },
       {
-       "card_id": "7bdb59b46fffdc0513d91295824e73c5",
+       "card_id": "69e324480184920ca98d3eaa544fc815",
        "name": "SBI Card",
        "last4": "1122",
        "outstanding": null,
@@ -4490,7 +4550,7 @@
        "due_date": "2026-12-25",
        "days_left": 3,
        "amount": null,
-       "path": "/dashboard/bill-pay/electricity?saved=41ce9358c9f970440fa75bb93767edc8"
+       "path": "/dashboard/bill-pay/electricity?saved=e27a602873c21fa6a56b689aab496cff"
       },
       {
        "type": "CARD_BILL",
@@ -4508,7 +4568,7 @@
        "due_date": "2026-12-28",
        "days_left": 6,
        "amount": "18000.00",
-       "path": "/dashboard/bill-pay/rent?saved=1b6221e6aa64777543f59c3eafb2f7dd"
+       "path": "/dashboard/bill-pay/rent?saved=67b333da8d2b30a1eaa153f8ee6668cb"
       },
       {
        "type": "TRACKED_LOAN",
@@ -4517,7 +4577,7 @@
        "due_date": "2027-01-03",
        "days_left": 12,
        "amount": "5000.00",
-       "path": "/dashboard/tracked/f97fc8a27c08252bf23e27508ba325f4"
+       "path": "/dashboard/tracked/304cc6d30a4052724ecfb5e2b4a73419"
       },
       {
        "type": "TRACKED_LOAN",
@@ -4526,7 +4586,7 @@
        "due_date": "2027-01-08",
        "days_left": 17,
        "amount": "16252.00",
-       "path": "/dashboard/tracked/6fb4eeb8d96bb929014bb264a689aa70"
+       "path": "/dashboard/tracked/4986e30e80e2d293a0562a5dddaf1699"
       }
      ],
      "total": "72902.50",
@@ -4561,7 +4621,7 @@
      }
     ],
     "credit_score": {
-     "id": "2f8bc1414dd7c0309350cf8515a10f71",
+     "id": "6297c50bf9bee594e56698701644ef61",
      "score": 768,
      "bureau": "CIBIL",
      "checked_on": "2026-12-12",
@@ -4579,7 +4639,7 @@
    "response": {
     "scores": [
      {
-      "id": "2f8bc1414dd7c0309350cf8515a10f71",
+      "id": "6297c50bf9bee594e56698701644ef61",
       "score": 768,
       "bureau": "CIBIL",
       "checked_on": "2026-12-12",
@@ -4587,7 +4647,7 @@
       "verified": false
      },
      {
-      "id": "c69da5e4be41b8d354c1fc7c01b1c246",
+      "id": "b3d309958d7018bcf7cb6892bdea7447",
       "score": 742,
       "bureau": "CIBIL",
       "checked_on": "2026-06-05",
@@ -4605,9 +4665,10 @@
    "status": 200,
    "response": {
     "enabled": true,
-    "balance": 14,
-    "worth": "1.40",
-    "earned_total": 14,
+    "balance": 64,
+    "scratch_cards": 0,
+    "worth": "6.40",
+    "earned_total": 64,
     "rules": {
      "points_per_100": 1,
      "max_points_per_payment": 500,
@@ -4621,8 +4682,8 @@
     },
     "referral": {
      "enabled": true,
-     "code": "XZ5WTAMU",
-     "link": "http://localhost:3000/welcome?mode=register&ref=XZ5WTAMU",
+     "code": "XAX8SP7T",
+     "link": "http://localhost:3000/welcome?mode=register&ref=XAX8SP7T",
      "you_get": 100,
      "friend_gets": 50,
      "min_amount": "100",
@@ -4652,17 +4713,37 @@
    "response": {
     "items": [
      {
-      "id": "8d719b5f38c9065e98f7bc852946857a",
+      "id": "d0f288b232dc13ffd224914c60417516",
+      "kind": "SCRATCH",
+      "label": "Scratch card",
+      "points": 25,
+      "description": "Scratch card: Bill day",
+      "transaction_id": "BP26122213150478FA51AE",
+      "expires_at": "2027-12-22T13:15:05Z",
+      "created_at": "2026-12-22T13:15:05Z"
+     },
+     {
+      "id": "2bc64bb0c74e0b815a01d663416dc38a",
+      "kind": "SCRATCH",
+      "label": "Scratch card",
+      "points": 25,
+      "description": "Scratch card: Bill day",
+      "transaction_id": "KRDEMOSCRATCH1",
+      "expires_at": "2027-12-22T13:15:04Z",
+      "created_at": "2026-12-22T13:15:04Z"
+     },
+     {
+      "id": "eabee05f250f142a2135d721fab6b12c",
       "kind": "EARN",
       "label": "Earned",
       "points": 14,
       "description": "Electricity Bill payment",
-      "transaction_id": "BP26122211211706877FCB",
-      "expires_at": "2027-12-22T11:21:17Z",
-      "created_at": "2026-12-22T11:21:17Z"
+      "transaction_id": "BP26122213150478FA51AE",
+      "expires_at": "2027-12-22T13:15:04Z",
+      "created_at": "2026-12-22T13:15:04Z"
      }
     ],
-    "total": 1,
+    "total": 3,
     "page": 1,
     "pages": 1
    }
@@ -4676,16 +4757,16 @@
    "response": {
     "tickets": [
      {
-      "id": "2f9afdbc0b19c7c5a0057c5d920c656c",
-      "reference": "KR-MVV39H",
+      "id": "8ed33c696ca4575aa15a043de1edfd68",
+      "reference": "KR-N295JT",
       "subject": "Electricity bill paid but still showing due",
       "category": "PAYMENT",
       "status": "OPEN",
       "priority": "HIGH",
-      "payment_ref": "BP26122211211706877FCB",
-      "created_at": "2026-12-22T11:21:18Z",
-      "updated_at": "2026-12-22T11:21:18Z",
-      "last_message_at": "2026-12-22T11:21:18Z",
+      "payment_ref": "BP26122213150478FA51AE",
+      "created_at": "2026-12-22T13:15:04Z",
+      "updated_at": "2026-12-22T13:15:04Z",
+      "last_message_at": "2026-12-22T13:15:04Z",
       "closed_at": null,
       "message_count": 1,
       "last_author_role": "USER",
@@ -4714,15 +4795,15 @@
    "response": {
     "sessions": [
      {
-      "session_id": "89ef2279206363a1be7b1db5478dcab0",
+      "session_id": "b821ac0c24f821f7b87631fa13069470",
       "current": true,
       "user_agent": "testclient",
-      "created_on": "2026-12-22T11:21:15Z",
-      "last_active_at": "2026-12-22T11:21:15Z"
+      "created_on": "2026-12-22T13:15:02Z",
+      "last_active_at": "2026-12-22T13:15:02Z"
      }
     ],
     "has_mpin": true,
-    "mpin_set_at": "2026-12-22T11:21:16Z",
+    "mpin_set_at": "2026-12-22T13:15:02Z",
     "idle_lock_minutes": 15,
     "biometrics": []
    }
@@ -4741,7 +4822,7 @@
       "ok": true,
       "user_agent": "testclient",
       "ip_address": "testclient",
-      "at": "2026-12-22T11:21:18Z"
+      "at": "2026-12-22T13:15:04Z"
      },
      {
       "id": 11,
@@ -4749,7 +4830,7 @@
       "ok": true,
       "user_agent": "testclient",
       "ip_address": "testclient",
-      "at": "2026-12-22T11:21:17Z"
+      "at": "2026-12-22T13:15:03Z"
      },
      {
       "id": 9,
@@ -4757,7 +4838,7 @@
       "ok": true,
       "user_agent": "testclient",
       "ip_address": "testclient",
-      "at": "2026-12-22T11:21:16Z"
+      "at": "2026-12-22T13:15:03Z"
      },
      {
       "id": 7,
@@ -4765,7 +4846,7 @@
       "ok": true,
       "user_agent": "testclient",
       "ip_address": "testclient",
-      "at": "2026-12-22T11:21:16Z"
+      "at": "2026-12-22T13:15:02Z"
      },
      {
       "id": 6,
@@ -4773,7 +4854,7 @@
       "ok": true,
       "user_agent": "testclient",
       "ip_address": "testclient",
-      "at": "2026-12-22T11:21:16Z"
+      "at": "2026-12-22T13:15:02Z"
      },
      {
       "id": 4,
@@ -4781,7 +4862,7 @@
       "ok": true,
       "user_agent": "testclient",
       "ip_address": "testclient",
-      "at": "2026-12-22T11:21:15Z"
+      "at": "2026-12-22T13:15:02Z"
      },
      {
       "id": 3,
@@ -4789,7 +4870,7 @@
       "ok": true,
       "user_agent": "testclient",
       "ip_address": "testclient",
-      "at": "2026-12-22T11:21:15Z"
+      "at": "2026-12-22T13:15:02Z"
      },
      {
       "id": 1,
@@ -4797,7 +4878,7 @@
       "ok": true,
       "user_agent": "testclient",
       "ip_address": "testclient",
-      "at": "2026-12-22T11:21:15Z"
+      "at": "2026-12-22T13:15:02Z"
      }
     ],
     "total": 8,
@@ -5600,14 +5681,14 @@
    }
   }
  },
- "GET /bills/saved/1b6221e6aa64777543f59c3eafb2f7dd": {
+ "GET /bills/saved/67b333da8d2b30a1eaa153f8ee6668cb": {
   "status": 200,
   "body": {
    "bool": true,
    "status": 200,
    "response": {
     "biller": {
-     "id": "1b6221e6aa64777543f59c3eafb2f7dd",
+     "id": "67b333da8d2b30a1eaa153f8ee6668cb",
      "category": "RENT",
      "category_name": "House Rent",
      "emoji": "🏠",
@@ -5623,7 +5704,7 @@
      "next_due_date": "2026-12-28",
      "due_state": "DUE_SOON",
      "last_paid_at": null,
-     "created_at": "2026-12-22T11:21:17Z",
+     "created_at": "2026-12-22T13:15:03Z",
      "details": {
       "landlord_name": "R Kumar",
       "payee_type": "UPI",
@@ -5635,14 +5716,14 @@
    }
   }
  },
- "GET /bills/saved/41ce9358c9f970440fa75bb93767edc8": {
+ "GET /bills/saved/e27a602873c21fa6a56b689aab496cff": {
   "status": 200,
   "body": {
    "bool": true,
    "status": 200,
    "response": {
     "biller": {
-     "id": "41ce9358c9f970440fa75bb93767edc8",
+     "id": "e27a602873c21fa6a56b689aab496cff",
      "category": "ELECTRICITY",
      "category_name": "Electricity Bill",
      "emoji": "⚡",
@@ -5658,7 +5739,7 @@
      "next_due_date": "2026-12-25",
      "due_state": "DUE_SOON",
      "last_paid_at": null,
-     "created_at": "2026-12-22T11:21:17Z",
+     "created_at": "2026-12-22T13:15:03Z",
      "details": {
       "state": "Karnataka",
       "account": "1234567890"
@@ -5667,16 +5748,16 @@
    }
   }
  },
- "GET /bills/payments/08ba34bd00f1e963c1f06546bcb11598": {
+ "GET /bills/payments/56f32f96e5ea38c07978139c3d324a30": {
   "status": 200,
   "body": {
    "bool": true,
    "status": 200,
    "response": {
     "payment": {
-     "payment_id": "08ba34bd00f1e963c1f06546bcb11598",
-     "transaction_id": "BP26122211211706877FCB",
-     "receipt_number": "BP26122211211706877FCB",
+     "payment_id": "56f32f96e5ea38c07978139c3d324a30",
+     "transaction_id": "BP26122213150478FA51AE",
+     "receipt_number": "BP26122213150478FA51AE",
      "category": "ELECTRICITY",
      "category_name": "Electricity Bill",
      "emoji": "⚡",
@@ -5701,11 +5782,11 @@
      "refund_ref": null,
      "provider": "CASHFREE",
      "provider_mode": "test",
-     "provider_order_id": "BP26122211211706877FCB",
+     "provider_order_id": "BP26122213150478FA51AE",
      "provider_payment_id": "7000001",
      "payment_method": "credit_card",
      "card": {
-      "card_id": "dbb7fc0f3294294942a993e2415cd633",
+      "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
       "label": "HDFC •••• 4321"
      },
      "pay_from": "CARD",
@@ -5717,25 +5798,25 @@
       "account": "••7890"
      },
      "failure_reason": null,
-     "created_at": "2026-12-22T11:21:17Z",
-     "completed_at": "2026-12-22T11:21:17Z",
-     "fulfilled_at": "2026-12-22T11:21:17Z",
+     "created_at": "2026-12-22T13:15:04Z",
+     "completed_at": "2026-12-22T13:15:04Z",
+     "fulfilled_at": "2026-12-22T13:15:04Z",
      "basket_ref": null,
      "charged_total": null
     }
    }
   }
  },
- "GET /bills/payments/94495754898baa255b36f34b832a447c": {
+ "GET /bills/payments/ead88c9b7d0921c680d43662b266d2f1": {
   "status": 200,
   "body": {
    "bool": true,
    "status": 200,
    "response": {
     "payment": {
-     "payment_id": "94495754898baa255b36f34b832a447c",
-     "transaction_id": "BP2612221121175745174E",
-     "receipt_number": "BP2612221121175745174E",
+     "payment_id": "ead88c9b7d0921c680d43662b266d2f1",
+     "transaction_id": "BP261222131504DD5E2F62",
+     "receipt_number": "BP261222131504DD5E2F62",
      "category": "MOBILE_PREPAID",
      "category_name": "Mobile Prepaid",
      "emoji": "📱",
@@ -5760,11 +5841,11 @@
      "refund_ref": null,
      "provider": "CASHFREE",
      "provider_mode": "test",
-     "provider_order_id": "BP2612221121175745174E",
+     "provider_order_id": "BP261222131504DD5E2F62",
      "provider_payment_id": "7000002",
      "payment_method": "credit_card",
      "card": {
-      "card_id": "dbb7fc0f3294294942a993e2415cd633",
+      "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
       "label": "HDFC •••• 4321"
      },
      "pay_from": "CARD",
@@ -5776,7 +5857,7 @@
       "account": "••3210"
      },
      "failure_reason": "Declined by bank",
-     "created_at": "2026-12-22T11:21:17Z",
+     "created_at": "2026-12-22T13:15:04Z",
      "completed_at": null,
      "fulfilled_at": null,
      "basket_ref": null,
@@ -5785,14 +5866,14 @@
    }
   }
  },
- "GET /tracked-loans/6fb4eeb8d96bb929014bb264a689aa70": {
+ "GET /tracked-loans/4986e30e80e2d293a0562a5dddaf1699": {
   "status": 200,
   "body": {
    "bool": true,
    "status": 200,
    "response": {
     "loan": {
-     "id": "6fb4eeb8d96bb929014bb264a689aa70",
+     "id": "4986e30e80e2d293a0562a5dddaf1699",
      "category": "LOAN",
      "product_key": "personal",
      "product_name": "Personal Loan",
@@ -5827,7 +5908,7 @@
      "overdue_amount": "0.00",
      "foreclosure_amount": "444056.32",
      "ends_on": "2029-08-08",
-     "created_at": "2026-12-22T11:21:17Z",
+     "created_at": "2026-12-22T13:15:04Z",
      "schedule": [
       {
        "opening": "500000.00",
@@ -6252,50 +6333,50 @@
      ],
      "payments": [
       {
-       "id": "1aa1a192e70e8e9e2332ada044874c3c",
+       "id": "0ce8ec32983657dda57b656360e2e9b7",
        "kind": "PREPAYMENT",
        "amount": "20000.00",
        "paid_on": "2026-12-22",
        "note": "Bonus",
-       "created_at": "2026-12-22T11:21:17Z"
+       "created_at": "2026-12-22T13:15:04Z"
       },
       {
-       "id": "1c85c505a3762ee1d525401e1a9ba2a1",
+       "id": "a78343b55aca9063a3674c96473fb901",
        "kind": "EMI",
        "amount": "16252.00",
        "paid_on": "2026-12-08",
        "note": "Paid before tracking",
-       "created_at": "2026-12-22T11:21:17Z"
+       "created_at": "2026-12-22T13:15:04Z"
       },
       {
-       "id": "72627305866ee67fec5f0b83b5e1ac01",
+       "id": "754d08fa8a3db48c3ce15f18fca1438b",
        "kind": "EMI",
        "amount": "16252.00",
        "paid_on": "2026-11-08",
        "note": "Paid before tracking",
-       "created_at": "2026-12-22T11:21:17Z"
+       "created_at": "2026-12-22T13:15:04Z"
       },
       {
-       "id": "4b9cff9936a55e2c484eeb5d4fda71ba",
+       "id": "32ca59f21499f9af4520cffed8b24905",
        "kind": "EMI",
        "amount": "16252.00",
        "paid_on": "2026-10-08",
        "note": "Paid before tracking",
-       "created_at": "2026-12-22T11:21:17Z"
+       "created_at": "2026-12-22T13:15:04Z"
       }
      ]
     }
    }
   }
  },
- "GET /tracked-loans/f97fc8a27c08252bf23e27508ba325f4": {
+ "GET /tracked-loans/304cc6d30a4052724ecfb5e2b4a73419": {
   "status": 200,
   "body": {
    "bool": true,
    "status": 200,
    "response": {
     "loan": {
-     "id": "f97fc8a27c08252bf23e27508ba325f4",
+     "id": "304cc6d30a4052724ecfb5e2b4a73419",
      "category": "EMI",
      "product_key": "mobile",
      "product_name": "Mobile Phone EMI",
@@ -6347,7 +6428,7 @@
      "overdue_amount": "0.00",
      "foreclosure_amount": "60000.00",
      "ends_on": "2027-12-03",
-     "created_at": "2026-12-22T11:21:17Z",
+     "created_at": "2026-12-22T13:15:04Z",
      "schedule": [
       {
        "opening": "60000.00",
@@ -6499,34 +6580,34 @@
    }
   }
  },
- "GET /help/tickets/2f9afdbc0b19c7c5a0057c5d920c656c": {
+ "GET /help/tickets/8ed33c696ca4575aa15a043de1edfd68": {
   "status": 200,
   "body": {
    "bool": true,
    "status": 200,
    "response": {
     "ticket": {
-     "id": "2f9afdbc0b19c7c5a0057c5d920c656c",
-     "reference": "KR-MVV39H",
+     "id": "8ed33c696ca4575aa15a043de1edfd68",
+     "reference": "KR-N295JT",
      "subject": "Electricity bill paid but still showing due",
      "category": "PAYMENT",
      "status": "OPEN",
      "priority": "HIGH",
-     "payment_ref": "BP26122211211706877FCB",
-     "created_at": "2026-12-22T11:21:18Z",
-     "updated_at": "2026-12-22T11:21:18Z",
-     "last_message_at": "2026-12-22T11:21:18Z",
+     "payment_ref": "BP26122213150478FA51AE",
+     "created_at": "2026-12-22T13:15:04Z",
+     "updated_at": "2026-12-22T13:15:04Z",
+     "last_message_at": "2026-12-22T13:15:04Z",
      "closed_at": null,
      "message_count": 1,
      "last_author_role": "USER",
      "awaiting_reply_from": "SUPPORT",
      "messages": [
       {
-       "id": "16a713af1ec712676a63419e5ceae0cd",
+       "id": "4a62e7f551d8433739471cba8e46ae03",
        "author_role": "USER",
        "author_name": "You",
        "body": "Please check this payment for me.",
-       "created_at": "2026-12-22T11:21:18Z",
+       "created_at": "2026-12-22T13:15:04Z",
        "attachments": []
       }
      ]
@@ -6534,15 +6615,15 @@
    }
   }
  },
- "GET /card-transfers/d8e710742af564948b3577ca57d7f960": {
+ "GET /card-transfers/259b8150600c15431bebd2b9b19754e2": {
   "status": 200,
   "body": {
    "bool": true,
    "status": 200,
    "response": {
     "transfer": {
-     "transfer_id": "d8e710742af564948b3577ca57d7f960",
-     "transaction_id": "CT2612221121186138F592",
+     "transfer_id": "259b8150600c15431bebd2b9b19754e2",
+     "transaction_id": "CT2612221315048DCED226",
      "status": "CREATED",
      "amount": "2500.00",
      "fee": "0.00",
@@ -6556,29 +6637,29 @@
       "category": null
      },
      "card": {
-      "card_id": "dbb7fc0f3294294942a993e2415cd633",
+      "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
       "masked_number": "•••• 4321",
       "provider_name": "HDFC"
      },
      "bank_account": {
-      "id": "eebd5f36a8f816f82ec2bf800922fb74",
+      "id": "0a3d1914333e9a2ea9afdc004ab2f189",
       "masked_number": "•••• 6789",
       "ifsc": "HDFC0001234",
       "bank_name": "HDFC Bank"
      },
      "provider": "faketransfer",
      "provider_mode": "test",
-     "provider_ref": "P-CT2612221121186138F592",
+     "provider_ref": "P-CT2612221315048DCED226",
      "bank_ref": null,
      "failure_reason": null,
      "verified_via": "STATUS_CHECK",
-     "created_at": "2026-12-22T11:21:18Z",
+     "created_at": "2026-12-22T13:15:04Z",
      "completed_at": null
     }
    }
   }
  },
- "GET /cards/dbb7fc0f3294294942a993e2415cd633/bills": {
+ "GET /cards/ef76e56bc1d7701fe1f74299b6d93255/bills": {
   "status": 200,
   "body": {
    "bool": true,
@@ -6586,7 +6667,7 @@
    "response": {
     "bills": [
      {
-      "id": "022fb095c198e6c5381c9dd7411fcbdd",
+      "id": "33c99831e9131d2a9c929159f7ffe2fe",
       "statement_date": null,
       "due_date": "2026-12-26",
       "days_left": 4,
@@ -6599,7 +6680,7 @@
       "due_state": "DUE_SOON",
       "source": "MANUAL",
       "paid_at": null,
-      "updated_at": "2026-12-22T11:21:17Z"
+      "updated_at": "2026-12-22T13:15:03Z"
      }
     ]
    }
@@ -6613,7 +6694,7 @@
    "response": {
     "cards": [
      {
-      "card_id": "a0fcd9c5e9f7ab1e97f4d5f647b87795",
+      "card_id": "6fb4cff364663cf577725061cbf1276d",
       "label": "ICICI •••• 8765",
       "bank": "ICICI",
       "last4": "8765",
@@ -6625,7 +6706,7 @@
        "brand_color": "#A3361F"
       },
       "bill": {
-       "id": "e207dc118421643b99045cd082c33497",
+       "id": "1930f3ff307553ddd95f503ba0b61b17",
        "statement_date": null,
        "due_date": "2026-12-20",
        "days_left": -2,
@@ -6638,12 +6719,12 @@
        "due_state": "OVERDUE",
        "source": "MANUAL",
        "paid_at": null,
-       "updated_at": "2026-12-22T11:21:17Z"
+       "updated_at": "2026-12-22T13:15:03Z"
       },
       "payable": true
      },
      {
-      "card_id": "dbb7fc0f3294294942a993e2415cd633",
+      "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
       "label": "HDFC •••• 4321",
       "bank": "HDFC",
       "last4": "4321",
@@ -6655,7 +6736,7 @@
        "brand_color": "#0F3D7A"
       },
       "bill": {
-       "id": "022fb095c198e6c5381c9dd7411fcbdd",
+       "id": "33c99831e9131d2a9c929159f7ffe2fe",
        "statement_date": null,
        "due_date": "2026-12-26",
        "days_left": 4,
@@ -6668,12 +6749,12 @@
        "due_state": "DUE_SOON",
        "source": "MANUAL",
        "paid_at": null,
-       "updated_at": "2026-12-22T11:21:17Z"
+       "updated_at": "2026-12-22T13:15:03Z"
       },
       "payable": true
      },
      {
-      "card_id": "7bdb59b46fffdc0513d91295824e73c5",
+      "card_id": "69e324480184920ca98d3eaa544fc815",
       "label": "SBI Card •••• 1122",
       "bank": "SBI Card",
       "last4": "1122",
@@ -6707,10 +6788,10 @@
    "response": {
     "rules": [
      {
-      "id": "d3fb1e1c4c5e60e361548c781b123c36",
+      "id": "f8c9a36b35a3efe8a185471c1a63cee0",
       "target_type": "CARD",
       "name": "HDFC •••• 4321",
-      "card_id": "dbb7fc0f3294294942a993e2415cd633",
+      "card_id": "ef76e56bc1d7701fe1f74299b6d93255",
       "saved_biller_id": null,
       "amount_rule": "TOTAL",
       "amount_rule_label": "Full amount due",
@@ -6727,7 +6808,7 @@
       "pay_path": "/dashboard/bill-pay/credit_card?issuer=HDFC&last4=4321",
       "over_limit": false,
       "last_run": null,
-      "created_at": "2026-12-22T11:21:18Z",
+      "created_at": "2026-12-22T13:15:05Z",
       "cancelled_at": null
      }
     ],
@@ -6735,24 +6816,24 @@
     "available": {
      "cards": [
       {
-       "card_id": "a0fcd9c5e9f7ab1e97f4d5f647b87795",
+       "card_id": "6fb4cff364663cf577725061cbf1276d",
        "name": "ICICI •••• 8765"
       },
       {
-       "card_id": "7bdb59b46fffdc0513d91295824e73c5",
+       "card_id": "69e324480184920ca98d3eaa544fc815",
        "name": "SBI Card •••• 1122"
       }
      ],
      "saved_bills": [
       {
-       "saved_biller_id": "1b6221e6aa64777543f59c3eafb2f7dd",
+       "saved_biller_id": "67b333da8d2b30a1eaa153f8ee6668cb",
        "name": "Flat rent",
        "category": "RENT",
        "amount": "18000.00",
        "next_due_date": "2026-12-28"
       },
       {
-       "saved_biller_id": "41ce9358c9f970440fa75bb93767edc8",
+       "saved_biller_id": "e27a602873c21fa6a56b689aab496cff",
        "name": "Home power",
        "category": "ELECTRICITY",
        "amount": null,
@@ -6782,25 +6863,43 @@
    "response": {
     "notifications": [
      {
-      "id": "056f5e81dc60f0910e30b86ca3b89f8b",
+      "id": "a322d280de6cd9cd4668a82d871cb1ae",
+      "kind": "REWARD",
+      "title": "You got a scratch card",
+      "body": "Scratch it by 21 Jan 2027 to see what you won.",
+      "path": "/dashboard/rewards?tab=cards",
+      "read": false,
+      "created_at": "2026-12-22T13:15:04Z"
+     },
+     {
+      "id": "168b61e046de30a139cb48fb946da80f",
+      "kind": "REWARD",
+      "title": "You got a scratch card",
+      "body": "Scratch it by 21 Jan 2027 to see what you won.",
+      "path": "/dashboard/rewards?tab=cards",
+      "read": false,
+      "created_at": "2026-12-22T13:15:04Z"
+     },
+     {
+      "id": "af13fec2c00d6fc0a12ee13b94d9cbfc",
       "kind": "PAYMENT",
       "title": "Jio: payment failed",
       "body": "₹299.00 was not collected. Declined by bank",
-      "path": "/dashboard/bill-pay/payments/94495754898baa255b36f34b832a447c",
+      "path": "/dashboard/bill-pay/payments/ead88c9b7d0921c680d43662b266d2f1",
       "read": false,
-      "created_at": "2026-12-22T11:21:17Z"
+      "created_at": "2026-12-22T13:15:04Z"
      },
      {
-      "id": "b7f2d3ddcefc3d1b0bef55779ba684fa",
+      "id": "e33149ffdb957cbd63ca089ebbcf2523",
       "kind": "PAYMENT",
       "title": "BESCOM: paid",
       "body": "₹1,450.00 paid. You earned 14 points.",
-      "path": "/dashboard/bill-pay/payments/08ba34bd00f1e963c1f06546bcb11598",
+      "path": "/dashboard/bill-pay/payments/56f32f96e5ea38c07978139c3d324a30",
       "read": false,
-      "created_at": "2026-12-22T11:21:17Z"
+      "created_at": "2026-12-22T13:15:04Z"
      }
     ],
-    "unread": 2,
+    "unread": 4,
     "dues": [
      {
       "title": "ICICI Bank card •••• 8765",
@@ -6816,7 +6915,7 @@
       "due_date": "2026-12-25",
       "days_left": 3,
       "amount": null,
-      "path": "/dashboard/bill-pay/electricity?saved=41ce9358c9f970440fa75bb93767edc8"
+      "path": "/dashboard/bill-pay/electricity?saved=e27a602873c21fa6a56b689aab496cff"
      },
      {
       "title": "HDFC Bank card •••• 4321",
@@ -7515,14 +7614,14 @@
   }
  },
  "ids": {
-  "loan": "6fb4eeb8d96bb929014bb264a689aa70",
-  "phone": "f97fc8a27c08252bf23e27508ba325f4",
-  "paid": "08ba34bd00f1e963c1f06546bcb11598",
-  "failed": "94495754898baa255b36f34b832a447c",
-  "rent": "1b6221e6aa64777543f59c3eafb2f7dd",
-  "power": "41ce9358c9f970440fa75bb93767edc8",
-  "ticket": "2f9afdbc0b19c7c5a0057c5d920c656c",
-  "transfer": "d8e710742af564948b3577ca57d7f960",
-  "card": "dbb7fc0f3294294942a993e2415cd633"
+  "loan": "4986e30e80e2d293a0562a5dddaf1699",
+  "phone": "304cc6d30a4052724ecfb5e2b4a73419",
+  "paid": "56f32f96e5ea38c07978139c3d324a30",
+  "failed": "ead88c9b7d0921c680d43662b266d2f1",
+  "rent": "67b333da8d2b30a1eaa153f8ee6668cb",
+  "power": "e27a602873c21fa6a56b689aab496cff",
+  "ticket": "8ed33c696ca4575aa15a043de1edfd68",
+  "transfer": "259b8150600c15431bebd2b9b19754e2",
+  "card": "ef76e56bc1d7701fe1f74299b6d93255"
  }
 }

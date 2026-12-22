@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgePercent, Megaphone, Plus, Sparkles, Ticket, Users } from "lucide-react";
+import { BadgePercent, Gift, Megaphone, Plus, Sparkles, Ticket, Users } from "lucide-react";
 import { Badge, Button, Field, ModalShell, Skeleton, inputCls } from "../../components/ui";
 import { fmtDate, fmtDateTime, fmtINR } from "../../utils/format";
 import { Empty, ErrorState, Kpi, PageTitle, Panel, Pill, TableSkeleton, Tabs, useAdmin, useFilters } from "./kit";
@@ -16,8 +16,8 @@ export function AdminGrowth() {
   return (
     <>
       <PageTitle eyebrow="Growth" title="Offers & rewards" text="Coupons and points reduce Kredo's own fee. They never reduce what a biller receives." />
-      <div className="mb-4"><Tabs id="growth" label="Section" value={f.tab} onChange={(tab) => setF({ tab })} tabs={[{ key: "offers", label: "Offers" }, { key: "rewards", label: "Points & referrals" }]} /></div>
-      {f.tab === "rewards" ? <Rewards /> : <Offers />}
+      <div className="mb-4"><Tabs id="growth" label="Section" value={f.tab} onChange={(tab) => setF({ tab })} tabs={[{ key: "offers", label: "Offers" }, { key: "scratch", label: "Scratch cards" }, { key: "rewards", label: "Points & referrals" }]} /></div>
+      {f.tab === "rewards" ? <Rewards /> : f.tab === "scratch" ? <ScratchCampaigns /> : <Offers />}
     </>
   );
 }
@@ -58,6 +58,51 @@ function Offers() {
           { key: "description", label: "Description", type: "area", rows: 2, max: 400, optional: true }, { key: "terms", label: "Terms", type: "area", max: 4000, optional: true }, { key: "is_active", label: "On", type: "check" }]} />
       )}
       {viewing && <Redemptions o={viewing} onClose={() => setViewing(null)} />}
+    </Panel>
+  );
+}
+
+const num = (n) => Number(n).toLocaleString("en-IN");
+
+/** Scratch card campaigns: which paid bills earn a card, and the points range and budget. Points only cut Kredo's fee. */
+function ScratchCampaigns() {
+  const { data, error, reload } = useAdmin("/admin/scratch-campaigns");
+  const [editing, setEditing] = useState(null);       // campaign | {}
+  const [run, busy] = useAction();
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (!data) return <TableSkeleton />;
+  const toggle = async (x) => { const r = await run(`/scratch-campaigns/${x.id}`, { method: "PATCH", key: x.id, body: { is_active: !x.is_active }, done: x.is_active ? "Campaign turned off." : "Campaign turned on." }); if (r.ok) reload(); };
+  const label = (code) => (code === "ALL" ? "All bills" : data.categories.find((c) => c.code === code)?.label || code);
+  const initial = (x) => ({ fee_category: "ALL", win_percent: 100, card_valid_days: 30, is_active: true, ...x, min_amount: trim(x.min_amount),
+    points_budget: x.points_budget ?? "", per_user_limit: x.per_user_limit ?? "", min_points: x.min_points ?? "", max_points: x.max_points ?? "",
+    starts_at: toLocalInput(x.starts_at), ends_at: toLocalInput(x.ends_at) });
+  const send = (v) => run(editing.id ? `/scratch-campaigns/${editing.id}` : "/scratch-campaigns", { method: editing.id ? "PATCH" : "POST", done: "Campaign saved.",
+    body: Object.fromEntries(["title", "description", "fee_category", "min_amount", "min_points", "max_points", "win_percent", "points_budget", "per_user_limit", "card_valid_days", "starts_at", "ends_at", "is_active"].map((k) => [k, v[k]])) });
+  return (
+    <Panel bodyClass="p-0" title="Scratch card campaigns" subtitle="A paid and delivered bill earns at most one card. Its points are drawn by the server and only reduce Kredo's fee."
+      actions={<Button size="sm" onClick={() => setEditing({})}><Plus className="w-4 h-4" aria-hidden />Add campaign</Button>}>
+      {!data.campaigns.length ? <Empty icon={Gift} title="No campaigns yet" text="Customers get scratch cards only while a campaign is on." /> : (
+        <Table rows={data.campaigns} rowKey={(x) => x.id} cols={[
+          ["Campaign", (x) => <><b className="block">{x.title}</b><span className="block text-xs text-muted">{x.min_points === x.max_points ? num(x.min_points) : `${num(x.min_points)}–${num(x.max_points)}`} points{x.win_percent < 100 && ` on ${x.win_percent}% of cards`} · {label(x.fee_category)}{Number(x.min_amount) > 0 && ` from ${fmtINR(x.min_amount, { decimals: 0 })}`}</span></>],
+          ["Cards", (x) => <span className="tabular">{num(x.cards)}<span className="block text-xs text-muted">{num(x.scratched)} scratched</span></span>],
+          ["Points", (x) => <span className="tabular">{num(x.points_given)} given<span className="block text-xs text-muted">{x.points_budget ? `${num(x.budget_left)} of ${num(x.points_budget)} left` : "No budget cap"}</span></span>, "hidden md:table-cell"],
+          ["Until", (x) => <span className="text-muted">{x.ends_at ? fmtDate(x.ends_at.slice(0, 10)) : "No end"}</span>, "hidden md:table-cell"],
+          ["Status", (x) => <Pill status={x.state} map={STATE} />],
+          ["", (x) => <span className="flex justify-end gap-1"><Button size="sm" variant="ghost" onClick={() => setEditing(x)}>Edit</Button><Button size="sm" variant="ghost" loading={busy === x.id} onClick={() => toggle(x)}>{x.is_active ? "Turn off" : "Turn on"}</Button></span>],
+        ]} />)}
+      {editing && (
+        <FormDialog title={editing.id ? "Edit campaign" : "Add campaign"} initial={initial(editing)} save={send} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} fields={[
+          { key: "title", label: "Title", full: true, max: 100, hint: "Customers see this on the card." },
+          { key: "fee_category", label: "Bills that earn a card", type: "select", options: [["ALL", "All bills"], ...data.categories.map((c) => [c.code, c.label])] },
+          { key: "min_amount", label: "Smallest bill (₹)", type: "number", optional: true },
+          { key: "min_points", label: "Fewest points", type: "number" }, { key: "max_points", label: "Most points", type: "number" },
+          { key: "win_percent", label: "Cards with points (%)", type: "number", hint: "The rest say no points this time." },
+          { key: "points_budget", label: "Points budget", type: "number", optional: true, hint: "No new cards once it is used up." },
+          { key: "per_user_limit", label: "Cards per customer", type: "number", optional: true },
+          { key: "card_valid_days", label: "Days to scratch", type: "number" },
+          { key: "starts_at", label: "Starts", type: "datetime-local", optional: true }, { key: "ends_at", label: "Ends", type: "datetime-local", optional: true },
+          { key: "description", label: "Description", type: "area", rows: 2, max: 400, optional: true }, { key: "is_active", label: "On", type: "check" }]} />
+      )}
     </Panel>
   );
 }

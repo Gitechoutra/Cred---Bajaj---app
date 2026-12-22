@@ -14,6 +14,7 @@ import '../ui/kit.dart';
 import 'bills.dart' show DarkPanel;
 import 'cards.dart' show FormKit, Meter, SheetForm, Utilization;
 import 'home.dart' show DueList;
+import 'scratch.dart' show ScratchCardsTab;
 
 String _day(dynamic iso) => fmtDate('${iso ?? ''}'.split('T').first);
 Widget _panel(String title, List<Widget> children, {Widget? side}) => KCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Row(children: [Expanded(child: Heading(title)), ?side]), const Gap(4), ...children]));
@@ -251,7 +252,8 @@ class _MonthBarsState extends State<MonthBars> {
 String _pts(dynamic n) => '${groupIn(toNum(n) ?? 0)} point${(toNum(n) ?? 0).abs() == 1 ? '' : 's'}';
 
 class RewardsScreen extends StatefulWidget {
-  const RewardsScreen({super.key});
+  final String tab;
+  const RewardsScreen({super.key, this.tab = ''});
   @override
   State<RewardsScreen> createState() => _RewardsScreenState();
 }
@@ -259,7 +261,8 @@ class RewardsScreen extends StatefulWidget {
 class _RewardsScreenState extends State<RewardsScreen> with Loads {
   Json? r, offers, history;
   List<Json> rows = [];
-  String tab = 'offers', error = '', code = '', codeError = '';
+  late String tab = widget.tab == 'cards' ? 'cards' : 'offers';
+  String error = '', code = '', codeError = '';
   bool busy = false;
 
   @override
@@ -303,12 +306,12 @@ class _RewardsScreenState extends State<RewardsScreen> with Loads {
           if ((toNum(exp['points']) ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 8), child: T('${_pts(exp['points'])} expire from ${_day(exp['on'])}', color: const Color(0xFFF6E7B4))),
         ]),
         const Gap(18),
-        Segmented(full: true, value: tab, tabs: [('offers', 'Offers ${list.length}'), ('history', 'History'), ('invite', 'Invite')], onChanged: (t) {
+        Segmented(full: true, value: tab, tabs: [('offers', 'Offers ${list.length}'), ('cards', (toNum(x['scratch_cards']) ?? 0) > 0 ? 'Cards ${x['scratch_cards']}' : 'Cards'), ('history', 'History'), ('invite', 'Invite')], onChanged: (t) {
           setState(() => tab = t);
           if (t == 'history') page(1);
         }),
         const Gap(18),
-        if (tab == 'offers') ..._offers(list, jsonList(offers!['used'])) else if (tab == 'history') _history() else ..._invite((x['referral'] as Map).cast<String, dynamic>()),
+        if (tab == 'offers') ..._offers(list, jsonList(offers!['used'])) else if (tab == 'cards') ScratchCardsTab(onChange: load) else if (tab == 'history') _history() else ..._invite((x['referral'] as Map).cast<String, dynamic>()),
       ]);
     }
 

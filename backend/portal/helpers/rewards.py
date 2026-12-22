@@ -229,7 +229,7 @@ def paid(user_id, txn_ref, amount, category_name):
 
 def refunded(user_id, txn_ref):
     """A paid bill was refunded in full: take back what it earned."""
-    for kind in ('EARN', 'PROMO'):
+    for kind in ('EARN', 'PROMO', 'SCRATCH'):
         e = RewardLedger.query.filter_by(ref_key=f'{kind}:{txn_ref}').first()
         if e:
             post(user_id, 'CLAWBACK', -e.points, f'CLAWBACK:{kind}:{txn_ref}', f'Payment {txn_ref} was refunded', txn_ref)
