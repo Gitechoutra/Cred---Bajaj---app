@@ -1,41 +1,13 @@
 /* ───────────────────────────────────────────────────────────────────────────
    Kredo motion system. See src/app/motion/ for the JavaScript half.
-   One curve (--ease-out-soft), three speeds: 180ms feedback · 340ms change · 720ms entrance.
-   Movement is transform, translate, scale, rotate, opacity and clip-path only.
+   Tokens (same values as app/motion/tokens.js): durations 120 · 200 · 320 · 560 · 800ms, the main curve
+   --ease-out-soft and --ease-in-out. Movement is transform, translate, scale, opacity and clip-path only. Nothing
+   bounces, spins for decoration or pulses; the only loops are loaders and the scanner line.
    ─────────────────────────────────────────────────────────────────────────── */
 
+:root { --dur-xs: 120ms; --dur-sm: 200ms; --dur-md: 320ms; --dur-lg: 560ms; --dur-xl: 800ms; --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); }
 html { scrollbar-gutter: stable; }                       /* opening a dialog doesn't nudge the page */
 html.smooth-scroll { scroll-behavior: smooth; }
-
-/* ── Cursor ─────────────────────────────────────────────────────────────── */
-.kc-dot, .kc-ring { position: fixed; left: 0; top: 0; z-index: 2147483000; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
-.kc-on .kc-dot, .kc-on .kc-ring { opacity: 1; }
-.kc-dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #00F5B8; box-shadow: 0 0 0 1px rgb(0 60 45 / 0.35), 0 0 10px rgb(0 245 184 / 0.7); }
-.kc-ring { width: 34px; height: 34px; border-radius: 34px;
-  transition: width 0.28s var(--ease-out-soft), height 0.28s var(--ease-out-soft), border-radius 0.28s var(--ease-out-soft), opacity 0.2s; }
-.kc-face { position: absolute; left: 0; top: 0; width: 100%; height: 100%; translate: -50% -50%; border-radius: inherit;
-  border: 1.5px solid rgb(0 197 148 / 0.6); background: rgb(0 217 163 / 0.05);
-  transition: scale 0.28s var(--ease-out-soft), border-color 0.28s, background-color 0.28s; }
-.kc-ring[data-state="link"] { width: 50px; height: 50px; border-radius: 50px; }
-.kc-ring[data-state="link"] .kc-face { background: rgb(0 217 163 / 0.14); border-color: rgb(0 197 148 / 0.35); }
-.kc-ring[data-state="button"] .kc-face { background: transparent; border-color: rgb(0 197 148 / 0.85); }
-.kc-ring[data-state="card"] { width: 88px; height: 88px; border-radius: 88px; }
-.kc-ring[data-state="card"] .kc-face { border-color: rgb(0 217 163 / 0.2); background: radial-gradient(closest-side, rgb(0 245 184 / 0.16), transparent); }
-.kc-ring[data-state="drag"] { width: 66px; height: 66px; border-radius: 66px; }
-.kc-ring[data-state="drag"] .kc-face { border-color: rgb(0 197 148 / 0.9); background: rgb(0 217 163 / 0.1); }
-.kc-ring[data-state="drag"] .kc-face::before, .kc-ring[data-state="drag"] .kc-face::after {
-  content: ""; position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -4px; border: solid #00C594; border-width: 2px 2px 0 0; }
-.kc-face::before { left: 10px; rotate: -135deg; }
-.kc-face::after { right: 10px; rotate: 45deg; }
-.kc-ring[data-state="off"] { width: 22px; height: 22px; }
-.kc-ring[data-state="off"] .kc-face { border-color: rgb(155 165 160 / 0.5); background: transparent; }
-.kc-ring.kc-down .kc-face { scale: 0.84; }
-.kc-ring[data-state="button"].kc-down .kc-face { scale: 0.96; }
-.kc-on .kc-ring.kc-quiet { opacity: 0.4; }
-.kc-on .kc-dot.kc-off, .kc-on .kc-ring[data-state="native"], .kc-on .kc-ring[data-state="native"] + .kc-dot { opacity: 0; }
-.kc-hide, .kc-hide * { cursor: none !important; }
-.kc-hide :is(input:not([type="checkbox"]):not([type="radio"]), textarea) { cursor: text !important; }
-.kc-hide :is(select, select *, input[type="date"], input[type="range"], iframe) { cursor: default !important; }
 
 /* ── Cards: light, tilt, lift ───────────────────────────────────────────── */
 @layer components {
@@ -43,34 +15,36 @@ html.smooth-scroll { scroll-behavior: smooth; }
 }
 :is([data-spot], [data-tilt])::before, :is([data-spot], [data-tilt])::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
-:is([data-spot], [data-tilt])::after { background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgb(0 245 184 / 0.05), transparent 65%); }
-:is([data-spot], [data-tilt])::before { padding: 1px; background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgb(0 217 163 / 0.65), transparent 70%);
+:is([data-spot], [data-tilt])::after { background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgb(0 245 184 / 0.035), transparent 65%); }
+:is([data-spot], [data-tilt])::before { padding: 1px; background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgb(0 217 163 / 0.32), transparent 70%);
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 [data-lit]::before, [data-lit]::after { opacity: 1; }
-[data-tilt] { transition: transform 0.45s var(--ease-out-soft), box-shadow 0.45s var(--ease-out-soft), border-color 0.25s, background-color 0.25s; }
-/* Only while tilting: a resting transform would re-anchor fixed elements inside. */
-[data-tilting] { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.012); transition-duration: 0.16s, 0.45s, 0.25s, 0.25s; }
-[data-tilting]:not([data-tilt="strong"]) { box-shadow: 0 24px 44px -24px rgb(0 0 0 / 0.55); }
+[data-tilt] { transition: transform var(--dur-lg) var(--ease-out-soft), translate var(--dur-md) var(--ease-out-soft), box-shadow var(--dur-md) var(--ease-out-soft), border-color var(--dur-sm), background-color var(--dur-sm); }
+/* Tiles lift 3px with a softer shadow. */
+@media (hover: hover) and (pointer: fine) {
+  [data-tilt]:not([data-tilt="strong"]):hover { translate: 0 -3px; box-shadow: 0 18px 36px -24px rgb(0 0 0 / 0.38); }
+}
+/* Card visuals tilt (at most 3°, set in tokens.js) only while the mouse is over them: a resting transform would
+   re-anchor fixed elements inside. */
+[data-tilting] { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition-duration: var(--dur-xs), var(--dur-md), var(--dur-md), var(--dur-sm), var(--dur-sm); }
 [data-tilt="strong"]::after { mix-blend-mode: screen;
-  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.13), transparent 60%),
-    linear-gradient(115deg, transparent 32%, rgb(255 255 255 / 0.1) 44%, rgb(140 255 225 / 0.11) 50%, rgb(255 225 160 / 0.07) 56%, transparent 68%) calc(50% - var(--px, 0) * 45%) 0 / 240% 100%; }
-.tilt-near { transform: translate3d(calc(var(--px, 0) * 7px), calc(var(--py, 0) * 5px), 0); transition: transform 0.2s ease-out; }
-.tilt-far { transform: translate3d(calc(var(--px, 0) * -4px), calc(var(--py, 0) * -3px), 0); transition: transform 0.2s ease-out; }
+  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.08), transparent 60%); }
+.tilt-near { transform: translate3d(calc(var(--px, 0) * 3px), calc(var(--py, 0) * 2px), 0); transition: transform var(--dur-sm) var(--ease-out-soft); }
+.tilt-far { transform: translate3d(calc(var(--px, 0) * -2px), calc(var(--py, 0) * -2px), 0); transition: transform var(--dur-sm) var(--ease-out-soft); }
 .lift { transition: translate 0.35s var(--ease-out-soft), box-shadow 0.35s var(--ease-out-soft), border-color 0.25s; }
-@media (hover: hover) { .lift:hover { translate: 0 -3px; box-shadow: 0 20px 40px -24px rgb(0 0 0 / 0.6); } }
+@media (hover: hover) { .lift:hover { translate: 0 -3px; box-shadow: 0 18px 36px -24px rgb(0 0 0 / 0.38); } }
 
 /* ── Buttons and links ──────────────────────────────────────────────────── */
-[data-magnetic] { transform: translate3d(var(--mag-x, 0), var(--mag-y, 0), 0);
-  transition: transform 0.4s var(--ease-out-soft), scale 0.18s var(--ease-out-soft), translate 0.15s, background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s; }
+[data-magnetic] { transition: translate var(--dur-sm) var(--ease-out-soft), scale var(--dur-xs) var(--ease-out-soft), box-shadow var(--dur-sm), background-color var(--dur-sm), border-color var(--dur-sm), color var(--dur-sm), opacity var(--dur-sm); }
+@media (hover: hover) and (pointer: fine) { [data-magnetic]:not(:disabled):not([aria-busy="true"]):hover { translate: 0 -1px; } }
 @layer base {
-  button:not(:disabled):not([data-cursor="drag"]):active, [data-magnetic]:active { scale: 0.975; }
+  button:not(:disabled):not([data-cursor="drag"]):active, [data-magnetic]:active { scale: 0.98; }
   :focus-visible { animation: focus-in 0.22s var(--ease-out-soft); }
 }
 @keyframes focus-in { from { outline-offset: 7px; outline-color: transparent; } }
 .btn-shine { position: relative; overflow: hidden; }
 .btn-shine::before { content: ""; position: absolute; inset: 0; pointer-events: none; translate: -110% 0;
   background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.42) 50%, transparent 70%); }
-@media (hover: hover) { .btn-shine:hover:not(:disabled)::before { translate: 110% 0; transition: translate 0.75s var(--ease-out-soft); } }
 .btn-shine[aria-busy="true"]::before { animation: btn-busy 1.3s ease-in-out infinite; }
 @keyframes btn-busy { from { translate: -110% 0; } to { translate: 110% 0; } }
 .btn-spin { animation: btn-spin 0.28s var(--ease-out-soft); }
@@ -82,26 +56,23 @@ html.smooth-scroll { scroll-behavior: smooth; }
   :is(a, button):hover > .lucide-chevron-right { transform: translateX(3px); }
   :is(a, button):hover > .lucide-arrow-left, :is(a, button):hover > .lucide-chevron-left { transform: translateX(-3px); }
   :is(a, button):hover :is(.lucide-arrow-up-right, .lucide-external-link) { transform: translate(2px, -2px); }
-  :is(a, button):hover > .lucide-settings { rotate: 60deg; }
   :is(a, button):hover > .lucide-plus { rotate: 90deg; }
   button:hover > .lucide-x { rotate: 90deg; }
-  :is(a, button):hover > .lucide-bell { animation: bell 0.7s var(--ease-out-soft); transform-origin: 50% 10%; }
   button:hover > :is(.lucide-trash-2, .lucide-pencil) { rotate: -8deg; }
 }
 button[aria-busy="true"] > .lucide-refresh-cw { animation: turn 1s linear infinite; }
 @keyframes turn { to { rotate: 360deg; } }
-@keyframes bell { 20% { rotate: 14deg; } 45% { rotate: -11deg; } 70% { rotate: 6deg; } 100% { rotate: 0deg; } }
 button[aria-label$="password"] > svg { animation: icon-swap 0.26s var(--ease-out-soft); }
 @keyframes icon-swap { from { opacity: 0; scale: 0.5; rotate: -25deg; } }
 .badge-pop { animation: badge-pop 0.45s var(--ease-out-soft); }
-@keyframes badge-pop { from { scale: 0; } 60% { scale: 1.18; } }
+@keyframes badge-pop { from { scale: 0.6; opacity: 0; } }
 
 .nav-line { position: relative; }
 .nav-line::after { content: ""; position: absolute; left: 0.75rem; right: 0.75rem; bottom: 0.2rem; height: 2px; border-radius: 2px; background: var(--le-accent);
   scale: 0 1; transform-origin: right; transition: scale 0.35s var(--ease-out-soft); }
 @media (hover: hover) { .nav-line:hover::after { scale: 1 1; transform-origin: left; } }
-nav [aria-current="page"] svg { animation: icon-pop 0.5s var(--ease-out-soft); }
-@keyframes icon-pop { 40% { scale: 1.2; translate: 0 -2px; } }
+nav [aria-current="page"] svg { animation: icon-pop var(--dur-md) var(--ease-out-soft); }
+@keyframes icon-pop { from { translate: 0 2px; opacity: 0.6; } }
 
 /* ── Form controls ──────────────────────────────────────────────────────── */
 .field > label { transition: color 0.2s; }
@@ -113,9 +84,9 @@ nav [aria-current="page"] svg { animation: icon-pop 0.5s var(--ease-out-soft); }
 .field-msg { display: grid; animation: field-msg 0.3s var(--ease-out-soft); }
 .field-msg > * { min-height: 0; overflow: hidden; }
 @keyframes field-msg { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; } }
-[role="switch"] > span { transition: transform 0.38s cubic-bezier(0.34, 1.4, 0.5, 1), translate 0.38s cubic-bezier(0.34, 1.4, 0.5, 1); }
+[role="switch"] > span { transition: transform var(--dur-md) var(--ease-out-soft), translate var(--dur-md) var(--ease-out-soft); }
 .otp-filled { animation: otp-fill 0.24s var(--ease-out-soft); }
-@keyframes otp-fill { 45% { scale: 1.1; } }
+@keyframes otp-fill { from { scale: 0.94; } }
 .shake { animation: refuse 0.4s; }
 details[open] > *:not(summary) { animation: rise-sm 0.34s var(--ease-out-soft); }
 
@@ -128,13 +99,13 @@ details[open] > *:not(summary) { animation: rise-sm 0.34s var(--ease-out-soft); 
 .mark-draw path:last-child { animation-delay: 0.22s; animation-fill-mode: backwards; }
 @keyframes mark-draw { from { stroke-dashoffset: 1; } 60%, to { stroke-dashoffset: 0; } }
 .route-progress { position: fixed; inset: 0 0 auto; z-index: 70; height: 2px; background: linear-gradient(90deg, #009170, #00F5B8); transform-origin: left;
-  box-shadow: 0 0 12px rgb(0 245 184 / 0.7); animation: route-progress 6s 0.15s cubic-bezier(0.1, 0.8, 0.2, 1) both; }
+  animation: route-progress 6s 0.15s cubic-bezier(0.1, 0.8, 0.2, 1) both; }
 @keyframes route-progress { from { scale: 0 1; } to { scale: 0.94 1; } }
 .ring-spin { width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 2px solid var(--le-line-strong); border-top-color: #00C594; animation: turn 0.8s linear infinite; }
 .status-orbit { transform-origin: 48px 48px; animation: turn 1.5s linear infinite; }
 
 /* ── Dialogs, menus, alerts ─────────────────────────────────────────────── */
-.modal-scrim { animation: appear 0.28s ease-out; }
+.modal-scrim { animation: appear var(--dur-sm) ease-out; }
 @keyframes appear { from { opacity: 0; } }
 [role="dialog"]:focus-visible { outline: none; animation: none; }       /* it takes focus on opening; the dialog itself isn't a control */
 .ghost, .ghost * { animation: none !important; }
@@ -148,8 +119,6 @@ details[open] > *:not(summary) { animation: rise-sm 0.34s var(--ease-out-soft); 
 [role="alert"] { animation: rise-sm 0.32s var(--ease-out-soft); }
 .pill-in { animation: pill-in 0.34s var(--ease-out-soft); }
 @keyframes pill-in { from { opacity: 0; scale: 0.88; } }
-.crit > svg { animation: crit 1s ease-in-out 3; }
-@keyframes crit { 50% { opacity: 0.35; scale: 0.86; } }
 
 /* ── Charts ─────────────────────────────────────────────────────────────── */
 .grow-x { transform-origin: left; animation: grow-x 0.95s var(--ease-out-soft) backwards; }
@@ -185,3 +154,8 @@ details[open] > *:not(summary) { animation: rise-sm 0.34s var(--ease-out-soft); 
   .mark-draw path, .btn-shine::before { animation: none !important; }
   .mark-draw path { stroke-dashoffset: 0; }
 }
+
+/* A payment window (Razorpay Checkout) is open: hold everything still around it. Set by app/motion/paymentGuard.js. */
+html.pay-open { scroll-behavior: auto !important; }
+html.pay-open .route-progress, html.pay-open .scroll-hairline { display: none; }
+html.pay-open [data-tilting], html.pay-open .tilt-near, html.pay-open .tilt-far { transform: none !important; }

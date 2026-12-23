@@ -76,7 +76,7 @@ function NavItems({ nav, badges, onNavigate, id, mini }) {
                 {({ isActive }) => (
                   <>
                     {isActive && <motion.span layoutId={`nav-${id}`} aria-hidden className="absolute inset-0 rounded-xl bg-gradient-to-r from-mint-500/15 to-transparent border border-mint-600/25"
-                      transition={{ type: "spring", stiffness: 450, damping: 36 }} />}
+                      transition={{ type: "spring", stiffness: 450, damping: 44 }} />}
                     {isActive && <span aria-hidden className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-full bg-mint-400" />}
                     <Icon className={`relative w-[18px] h-[18px] shrink-0 ${isActive ? "text-mint-300" : ""}`} aria-hidden />
                     {!mini && <span className="relative flex-1 truncate">{label}</span>}
@@ -180,7 +180,7 @@ function ConsoleShell({ nav, badges, tag, title, home, searchTargets, extras, ro
           <>
             <motion.div key="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)}
               className="lg:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
-            <motion.aside key="drawer" initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} transition={{ type: "spring", stiffness: 380, damping: 38 }}
+            <motion.aside key="drawer" initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} transition={{ type: "spring", stiffness: 380, damping: 40 }}
               className="lg:hidden fixed inset-y-0 left-0 z-50 w-[270px] bg-surface border-r border-line" aria-label="Menu">
               <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)}
                 className="absolute right-3 top-3.5 w-9 h-9 rounded-xl flex items-center justify-center text-muted hover:text-fg hover:bg-surface-2 z-10"><X className="w-5 h-5" /></button>
@@ -200,7 +200,7 @@ function ConsoleShell({ nav, badges, tag, title, home, searchTargets, extras, ro
             <Link to={home} className="hidden sm:block lg:hidden shrink-0" aria-label="Home"><LogoMark className="w-8 h-8" /></Link>
             <div className="flex-1 min-w-0 flex justify-center lg:justify-start"><GlobalSearch targets={searchTargets} id={tag.label} /></div>
             <span className="hidden xl:inline-flex items-center gap-2 text-xs text-muted">
-              <span className="relative flex w-2 h-2"><span className="absolute inset-0 rounded-full bg-mint-500 animate-ping opacity-60" /><span className="relative w-2 h-2 rounded-full bg-mint-500" /></span>
+              <span className="relative flex w-2 h-2"><span className="relative w-2 h-2 rounded-full bg-mint-500" /></span>
               Live data
             </span>
             {extras}

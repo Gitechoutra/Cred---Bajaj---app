@@ -39,8 +39,8 @@ const SHINE = "pointer-events-none absolute inset-0 opacity-0 group-hover:opacit
 const ICON = "relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center leading-none "
   + "transition-[background,box-shadow] duration-200 group-hover:shadow-[0_0_0_1px_rgba(0,197,148,0.45),0_6px_14px_-6px_rgba(0,197,148,0.6)] "
   + "group-active:shadow-[0_0_0_1px_rgba(0,197,148,0.6)]";
-const tileMotion = { whileHover: "hover", whileFocus: "hover", whileTap: "tap", variants: { hover: { y: -3 }, tap: { scale: 0.94, y: 0 } }, transition: { type: "spring", stiffness: 420, damping: 20 } };
-const iconMotion = { variants: { hover: { scale: 1.14, y: -2, rotate: [0, -8, 6, 0] }, tap: { scale: 1.06, y: 0 } }, transition: { type: "spring", stiffness: 380, damping: 14 } };
+const tileMotion = { whileHover: "hover", whileFocus: "hover", whileTap: "tap", variants: { hover: { y: -3 }, tap: { scale: 0.98, y: 0 } }, transition: { type: "spring", stiffness: 420, damping: 42 } };
+const iconMotion = { variants: { hover: { scale: 1.06, y: -1 }, tap: { scale: 1, y: 0 } }, transition: { type: "spring", stiffness: 380, damping: 40 } };
 
 function CategoryTile({ cat, status, onOpen, className = "" }) {
   return (
@@ -51,7 +51,6 @@ function CategoryTile({ cat, status, onOpen, className = "" }) {
         <span aria-hidden className={SHINE} />
         {status && status.tone !== "success" && (
           <span className="absolute top-2 right-2 flex w-2 h-2" aria-hidden>
-            <span className={`motion-safe:animate-ping absolute inset-0 rounded-full opacity-60 ${status.tone === "danger" ? "bg-danger" : "bg-gold-300"}`} />
             <span className={`relative w-2 h-2 rounded-full ${status.tone === "danger" ? "bg-danger" : "bg-gold-300"}`} />
           </span>
         )}

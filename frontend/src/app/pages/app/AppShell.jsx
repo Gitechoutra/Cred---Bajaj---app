@@ -134,7 +134,7 @@ function BottomBar() {
                     group-focus-visible:ring-2 group-focus-visible:ring-mint-500/50 ${active ? "text-accent" : ""}`}>
                     {active && (
                       <motion.span layoutId="tab-pill" aria-hidden className="absolute inset-0 rounded-2xl bg-accent-soft"
-                        transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+                        transition={{ type: "spring", stiffness: 500, damping: 46 }} />
                     )}
                     <n.icon className="relative w-[20px] h-[20px]" strokeWidth={active ? 2.4 : 2} aria-hidden />
                   </span>

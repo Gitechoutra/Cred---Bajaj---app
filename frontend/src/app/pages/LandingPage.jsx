@@ -106,9 +106,18 @@ function SectionHeading({ eyebrow, title, text, center = true, inverse = false }
   );
 }
 
-/** Scroll position of `ref` as a smoothed 0–1 value; stays at 0 when motion is reduced. */
-function useScene(ref, offset) {
+const PARALLAX_MAX = 40;                      // px: decorative layers only (tokens.js)
+const clampPx = (v) => Math.max(-PARALLAX_MAX, Math.min(PARALLAX_MAX, v));
+/** Phones and touch screens get no scroll-linked movement. */
+const useStill = () => {
   const reduce = useReducedMotion();
+  const [small] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767px), (pointer: coarse)").matches);
+  return reduce || small;
+};
+
+/** Scroll position of `ref` as a smoothed 0–1 value; stays at 0 when motion is reduced or on phones. */
+function useScene(ref, offset) {
+  const reduce = useStill();
   const { scrollYProgress } = useScroll({ target: ref, offset });
   const smooth = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.4 });
   return { p: smooth, reduce };
@@ -116,13 +125,12 @@ function useScene(ref, offset) {
 
 /** A part of the hero that floats in, then drifts at its own pace as the page scrolls. */
 function Drift({ p, reduce, y, rotate = 0, lean = 0, delay, from = 40, className, children }) {
-  const ty = useTransform(p, [0, 1], [0, reduce ? 0 : y]);
-  const tr = useTransform(p, [0, 1], [0, reduce ? 0 : rotate]);
-  const rx = useTransform(p, [0, 1], [0, reduce ? 0 : lean]);
-  const ry = useTransform(p, [0, 1], [0, reduce ? 0 : -lean * 0.7]);
+  const ty = useTransform(p, [0, 1], [0, reduce ? 0 : clampPx(y)]);
+  const enter = useReducedMotion();
   return (
-    <motion.div style={{ y: ty, rotate: tr, rotateX: rx, rotateY: ry, transformPerspective: 1100 }} className={className}>
-      <motion.div initial={reduce ? false : { opacity: 0, y: from, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 1.1, delay, ease: EASE_CURVE }}>
+    <motion.div style={{ y: ty }} className={className}>
+      <motion.div initial={enter ? { opacity: 0 } : { opacity: 0, y: Math.min(from, 24), scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: enter ? 0.2 : 0.8, delay: enter ? 0 : delay, ease: EASE_CURVE }}>
         {children}
       </motion.div>
     </motion.div>
@@ -136,10 +144,10 @@ function HeroVisual({ scene }) {
     <div className="relative mx-auto w-full max-w-[420px] lg:max-w-none">
       <motion.div aria-hidden style={{ opacity: glow }} className="absolute -inset-6 sm:-inset-10 rounded-[40px] bg-[radial-gradient(60%_60%_at_50%_40%,rgb(0_245_184/0.25),transparent_70%)]" />
       <div className="relative">
-        <Drift {...scene} y={-70} rotate={8} lean={46} delay={0.25} from={90}>
+        <Drift {...scene} y={-40} delay={0.56} from={24}>
           <CardPreview last4="4321" network="VISA" name="Asha Rao" issuer="HDFC Bank" brand="#0F3D7A" className="mx-auto lg:ml-auto lg:mr-0 rotate-[-4deg]" />
         </Drift>
-        <Drift {...scene} y={46} delay={0.55} from={60} className="absolute -bottom-14 left-0 sm:-left-4 w-[78%] max-w-[300px]">
+        <Drift {...scene} y={30} delay={0.64} from={24} className="absolute -bottom-14 left-0 sm:-left-4 w-[78%] max-w-[300px]">
         <div data-tilt className="rounded-[var(--radius-card)] bg-surface border border-line shadow-[var(--shadow-pop)] p-4">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-muted">Electricity bill</p>
@@ -152,7 +160,7 @@ function HeroVisual({ scene }) {
           <div className="mt-3 h-9 rounded-xl bg-mint-600 text-on-primary text-sm font-semibold flex items-center justify-center">View bill</div>
         </div>
         </Drift>
-        <Drift {...scene} y={-150} delay={0.8} from={-30} className="absolute -top-6 right-2 sm:-right-2">
+        <Drift {...scene} y={-40} delay={0.72} from={16} className="absolute -top-6 right-2 sm:-right-2">
         <div className="rounded-2xl bg-surface border border-line shadow-[var(--shadow-card)] px-3.5 py-2.5 flex items-center gap-2.5">
           <span className="w-8 h-8 rounded-full bg-accent-soft flex items-center justify-center">
             <Check className="w-4 h-4 text-accent" aria-hidden />
@@ -194,28 +202,27 @@ function Hero() {
   const ref = useRef(null);
   const scene = useScene(ref, ["start start", "end start"]);
   const { p, reduce } = scene;
-  const y = useTransform(p, [0, 1], [0, reduce ? 0 : 90]);
-  const opacity = useTransform(p, [0, 0.85], [1, reduce ? 1 : 0.15]);
-  const fade = (delay) => ({ initial: reduce ? false : { opacity: 0, y: 24 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.8, delay, ease: EASE_CURVE } });
+  const opacity = useTransform(p, [0, 0.85], [1, reduce ? 1 : 0.5]);
+  const fade = (delay) => ({ initial: reduce ? false : { opacity: 0, y: 20 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.56, delay, ease: EASE_CURVE } });
   return (
     <section ref={ref} data-motion="off" className="relative overflow-hidden brand-glow">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-28 sm:pb-32 grid lg:grid-cols-[1.05fr_1fr] gap-16 lg:gap-10 items-center">
-        <motion.div style={{ y, opacity }}>
+        <motion.div style={{ opacity }}>
           <motion.span {...fade(0.05)} className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted">
             <ShieldCheck className="w-3.5 h-3.5 text-accent" aria-hidden /> Security built in
           </motion.span>
           <h1 className="mt-5 text-[40px] leading-[1.06] sm:text-[56px] font-extrabold tracking-tight text-fg">
             <RisingWords delay={0.12} parts={["Your", { text: "credit cards", className: "text-accent" }, "and bills, in one place."]} />
           </h1>
-          <motion.p {...fade(0.55)} className="mt-5 text-base sm:text-lg leading-relaxed text-muted max-w-xl">
+          <motion.p {...fade(0.32)} className="mt-5 text-base sm:text-lg leading-relaxed text-muted max-w-xl">
             Kredo brings your credit cards and bills together. Link a card, save your billers and get
             reminded before anything is due — all behind your MPIN or fingerprint.
           </motion.p>
-          <motion.div {...fade(0.68)} className="mt-8 flex flex-col xs:flex-row gap-3">
+          <motion.div {...fade(0.42)} className="mt-8 flex flex-col xs:flex-row gap-3">
             <CtaLink to="/welcome?mode=register">Create your free account <ArrowRight className="w-4 h-4" aria-hidden /></CtaLink>
             <CtaLink to="/welcome?mode=signin" variant="secondary">I already have an account</CtaLink>
           </motion.div>
-          <motion.ul {...fade(0.8)} className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+          <motion.ul {...fade(0.5)} className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
             {["No card number or CVV stored", "32 banks supported", "MPIN + biometric lock"].map((t) => (
               <li key={t} className="flex items-center gap-2"><Check className="w-4 h-4 text-accent" aria-hidden />{t}</li>
             ))}

@@ -22,7 +22,7 @@ export function CardStack({ cards, frontId, onFront, holder }) {
             aria-pressed={depth === 0} aria-label={`${c.nickname || c.provider.name} card ending ${c.last4}${depth ? ", show" : ", in front"}`}
             initial={reduce ? false : { y: 40, opacity: 0 }}
             animate={{ y: (peeks - Math.min(depth, peeks)) * STRIP, scale: 1 - Math.min(depth, BEHIND) * 0.045, opacity: shown ? 1 : 0 }}
-            transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 28 }}
+            transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 34 }}
             style={{ zIndex: n - depth, transformOrigin: "top center", pointerEvents: shown ? "auto" : "none" }}
             className="absolute top-0 inset-x-0 text-left rounded-[22px] disabled:cursor-default">
             <CardPreview last4={c.last4} name={c.holder_name || holder} network={c.network} brand={c.provider.brand_color} className="!max-w-none"

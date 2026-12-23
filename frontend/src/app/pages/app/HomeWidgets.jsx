@@ -39,7 +39,7 @@ export function TransferTile() {
   const [cfg, setCfg] = useState(null);
   useEffect(() => { api("/card-transfers/config").then((r) => setCfg(r.ok ? r.data : { available: false })); }, [api]);
   return (
-    <motion.div variants={item} whileHover={{ y: -3 }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="h-full">
+    <motion.div variants={item} whileHover={{ y: -3 }} transition={{ type: "spring", stiffness: 300, damping: 36 }} className="h-full">
       <Link to="/dashboard/self-transfer" data-tilt className={`${tileBase} bg-surface border border-line shadow-[var(--shadow-card)] hover:border-mint-600/50 transition-colors`}>
         <div className="relative flex items-start justify-between">
           <span className="w-11 h-11 rounded-xl bg-accent-soft flex items-center justify-center">
@@ -73,7 +73,7 @@ export function CardsTile({ cards }) {
   const total = known.reduce((sum, c) => sum + Number(c.outstanding), 0);
   return (
     <motion.div variants={item} whileHover="hover" initial="rest" animate="rest" className="@container h-full">
-      <motion.div variants={{ rest: { y: 0 }, hover: { y: -3 } }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="h-full">
+      <motion.div variants={{ rest: { y: 0 }, hover: { y: -3 } }} transition={{ type: "spring", stiffness: 300, damping: 36 }} className="h-full">
         <Link to="/dashboard/cards" data-tilt className={`${tileBase} bg-surface border border-line shadow-[var(--shadow-card)] hover:border-mint-600/50 transition-colors`}>
           <div className="relative flex items-start justify-between">
             <span className="w-11 h-11 rounded-xl bg-accent-soft flex items-center justify-center">
@@ -86,7 +86,7 @@ export function CardsTile({ cards }) {
               <motion.span key={c.card_id} className="absolute left-0 bottom-0 w-[84px] h-[54px] rounded-lg ring-1 ring-white/10 shadow-md"
                 style={{ background: `linear-gradient(135deg, ${c.provider.brand_color || "#00614B"}, #0A0F0D)`, zIndex: stack.length - i }}
                 variants={{ rest: { rotate: -3 + i * 4, x: i * 7, y: i * -3 }, hover: { rotate: -6 + i * 7, x: i * 10, y: i * -4 } }}
-                transition={{ type: "spring", stiffness: 260, damping: 20 }}>
+                transition={{ type: "spring", stiffness: 260, damping: 34 }}>
                 <span className="absolute left-2.5 top-2.5 w-4 h-3 rounded-[3px] bg-[linear-gradient(135deg,#F2DFA8,#9C8650)]" />
                 <span className="absolute left-2.5 bottom-1.5 text-[8px] font-mono text-white/80 tabular">•••• {c.last4}</span>
               </motion.span>

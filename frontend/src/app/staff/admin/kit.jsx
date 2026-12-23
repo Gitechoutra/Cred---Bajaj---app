@@ -127,7 +127,7 @@ export function Tabs({ tabs, value, onChange, label, id, wrap = false }) {
           <button key={t.key} role="tab" type="button" aria-selected={active} onClick={() => onChange(t.key)}
             className={`relative h-9 px-3.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${active ? "text-fg" : "text-muted hover:text-fg"}`}>
             {active && <motion.span layoutId={`admtab-${id}`} aria-hidden className="absolute inset-0 rounded-xl bg-surface border border-line-strong shadow-sm"
-              transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+              transition={{ type: "spring", stiffness: 500, damping: 46 }} />}
             <span className="relative inline-flex items-center gap-1.5">{t.label}
               {t.count !== undefined && t.count !== null && <span className={`text-[11px] tabular px-1.5 rounded-md ${active ? "bg-accent-soft text-accent" : "bg-surface text-muted"}`}>{t.count}</span>}
             </span>

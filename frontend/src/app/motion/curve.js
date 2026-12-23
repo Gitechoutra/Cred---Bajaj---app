@@ -1,3 +1,4 @@
-/** Kredo's easing and spring as motion/react wants them (reveal.js and motion.css have the CSS form). */
-export const EASE_CURVE = [0.22, 1, 0.36, 1];
-export const SPRING = { type: "spring", stiffness: 420, damping: 34 };
+/** Kredo's easing and spring as motion/react wants them (tokens.js is the source; motion.css has the CSS form). */
+export { EASE_CURVE, EASE_IN_OUT_CURVE } from "./tokens";
+/** Critically damped: settles without overshooting (no bounce). */
+export const SPRING = { type: "spring", stiffness: 420, damping: 44 };

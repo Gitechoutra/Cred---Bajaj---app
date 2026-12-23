@@ -15,7 +15,7 @@ export function SlideToPay({ label, onConfirm, disabled, loading }) {
   const fade = useTransform(x, [0, Math.max(room, 1) * 0.6], [1, 0]);
   const off = disabled || loading;
   const measure = () => { dragged.current = false; setRoom((track.current?.clientWidth || 0) - THUMB - PAD * 2); };
-  const back = () => animate(x, 0, { type: "spring", stiffness: 420, damping: 34 });
+  const back = () => animate(x, 0, { type: "spring", stiffness: 420, damping: 42 });
 
   return (
     <button ref={track} type="button" data-cursor="drag" disabled={off} aria-busy={loading || undefined}

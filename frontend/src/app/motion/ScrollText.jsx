@@ -8,8 +8,8 @@ export function RisingWords({ parts, delay = 0 }) {
   return parts.flatMap((p) => (p.text ?? p).split(" ").filter(Boolean).map((word) => ({ word, cls: p.className || "" }))).map(({ word, cls }, i) => (
     <span key={i}>
       <span className="inline-block overflow-hidden align-bottom pb-[0.14em] -mb-[0.14em]">
-        <motion.span className={`inline-block origin-bottom-left ${cls}`} initial={reduce ? false : { y: "115%", rotate: 5 }} animate={{ y: 0, rotate: 0 }}
-          transition={{ duration: 0.95, delay: delay + i * 0.065, ease: EASE_CURVE }}>{word}</motion.span>
+        <motion.span className={`inline-block origin-bottom-left ${cls}`} initial={reduce ? { opacity: 0 } : { y: "110%" }} animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: reduce ? 0.2 : 0.56, delay: reduce ? 0 : delay + Math.min(i * 0.05, 0.4), ease: EASE_CURVE }}>{word}</motion.span>
       </span>{" "}
     </span>
   ));

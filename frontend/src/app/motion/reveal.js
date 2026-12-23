@@ -4,7 +4,10 @@
    It only uses Web Animations with no lasting fill, so nothing is ever left hidden or transformed afterwards (a leftover
    transform would re-anchor fixed dialogs). Each element plays once. Opt out with data-motion="off". */
 
-export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+import { DUR, EASE, RISE, STAGGER, STAGGER_MAX, exitDuration } from "./tokens";
+import { paymentOpen } from "./paymentGuard";
+
+export { EASE };
 export const prefersReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const ROOT = "[data-motion-root]";
@@ -34,7 +37,8 @@ function collect(node, out = [], depth = 0) {
   return out;
 }
 
-const delay = (i, soft) => Math.min(i, 12) * (soft ? 26 : 58);
+/** Reading-order stagger, capped so a whole list is in place within 400ms of the first item. */
+const delay = (i, soft) => Math.min(i * (soft ? 30 : STAGGER), soft ? 240 : STAGGER_MAX);
 
 function animate(el, i, soft) {
   if (seen.has(el) || el.style.opacity || el.style.transform) return null;       // the motion library already drives it
@@ -43,11 +47,20 @@ function animate(el, i, soft) {
   const from = still ? { opacity: 0 }
     : soft ? { opacity: 0, translate: "0 10px" }
     : el.tagName === "H1" ? { opacity: 0, translate: "0 0.6em", clipPath: "inset(0 0 100% 0)" }
-    : { opacity: 0, translate: "0 26px" };
+    : { opacity: 0, translate: `0 ${RISE}px` };
   const to = { opacity: 1, ...(!still && { translate: "0 0" }), ...(from.clipPath && { clipPath: "inset(-10% 0 -25% 0)" }) };
-  const a = el.animate([from, to], { duration: soft ? 340 : 720, easing: EASE, delay: delay(i, soft), fill: "backwards" });
+  const a = el.animate([from, to], { duration: soft ? DUR.md : DUR.lg, easing: EASE, delay: delay(i, soft), fill: "backwards" });
   a.id = "reveal";
   return a;
+}
+
+/** Reduced motion: the page's first blocks only fade in briefly, with no movement. */
+function fadeOnly(nodes) {
+  nodes.forEach((n) => {
+    if (!(n instanceof HTMLElement) || seen.has(n)) return;
+    seen.add(n);
+    n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.sm, easing: "linear", fill: "backwards" }).id = "reveal";
+  });
 }
 
 /** Charts and meters inside a block start drawing when the block is first seen. */
@@ -56,7 +69,8 @@ const redraw = (el) => el.querySelectorAll(".grow-x, .grow-y, .draw-line, .fade-
 
 /** `quiet`: content arriving in a page that is already there, so a figure or a line of text only settles in. */
 function reveal(nodes, quiet = false) {
-  if (prefersReduced()) return;
+  if (paymentOpen()) return;
+  if (prefersReduced()) { fadeOnly(nodes); return; }
   let i = 0;
   // Read every position first, then start the animations, so the page is laid out once.
   const els = nodes.flatMap((n) => collect(n)).map((el) => [el, el.getBoundingClientRect()])
@@ -90,7 +104,7 @@ function onScreen(entries) {
 
 /** Content a click just produced: tabs, expanded sections, new rows, form steps. */
 function react(nodes) {
-  if (prefersReduced() || performance.now() - lastAct > REACTION) return;
+  if (paymentOpen() || prefersReduced() || performance.now() - lastAct > REACTION) return;
   let i = 0;
   nodes.slice(0, 24).forEach((n) => {
     if (n.matches(SKIP) || n.closest("button, a, label, svg, [role='tab'], [aria-live]") || n.offsetHeight < 20) return;
@@ -121,7 +135,8 @@ function onMutations(records) {
 }
 
 export function startReveal() {
-  io = new IntersectionObserver(onScreen);
+  // A block starts once about 15% of the screen height has scrolled past its top edge.
+  io = new IntersectionObserver(onScreen, { rootMargin: "0px 0px -15% 0px" });
   new MutationObserver(onMutations).observe(document.body, { childList: true, subtree: true });
   const act = () => { lastAct = performance.now(); };
   window.addEventListener("click", act, true);
@@ -136,7 +151,7 @@ export function startReveal() {
 /** Lets an element that React is removing leave gracefully: an inert copy plays the exit and is then discarded, so the
  *  app itself never waits for an animation. Call it from a layout-effect cleanup, while the node is still in the page. */
 export function leave(node, frames = [{ opacity: 1 }, { opacity: 0 }], panelFrames) {
-  if (!node?.isConnected || prefersReduced() || !node.animate) return;
+  if (!node?.isConnected || prefersReduced() || paymentOpen() || !node.animate) return;
   const host = node.closest(".admin-theme") || document.body;
   const ghost = node.cloneNode(true);
   ghost.inert = true;
@@ -146,7 +161,7 @@ export function leave(node, frames = [{ opacity: 1 }, { opacity: 0 }], panelFram
   [ghost, ...ghost.querySelectorAll("*")].forEach((el) => ["id", "role", "name", "aria-live", "aria-modal"].forEach((k) => el.removeAttribute(k)));
   ghost.querySelectorAll("input[type=password]").forEach((el) => { el.value = ""; });
   host.appendChild(ghost);
-  const opts = { duration: 190, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" };
+  const opts = { duration: exitDuration(DUR.md) - 30, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" };
   const a = ghost.animate(frames, opts);
   if (panelFrames) ghost.firstElementChild?.animate(panelFrames, opts);
   const done = () => ghost.remove();
