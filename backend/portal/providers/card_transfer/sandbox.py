@@ -2,7 +2,7 @@
 
 It lets the whole journey be tried before an authorised provider is integrated. It moves NO money: no card is
 charged, no bank is credited and no bank is asked to check an account. Every reference starts with TEST-, the
-bank name says so, and the app labels these accounts and transfers "Test – no money sent". It works only while
+bank name is read from the IFSC only (nothing is checked), and the app labels these accounts and transfers "Test – no money sent". It works only while
 payments are in test mode and never when APP_ENV=PROD. Accounts added here can never be used with a real provider.
 
 What the practice "bank" answers:
@@ -17,13 +17,15 @@ from datetime import timedelta
 from decimal import Decimal
 
 from portal.helpers import gateways
+from portal.helpers.ifsc import bank_from_ifsc
 from portal.models.base import utcnow
 from portal.settings import config
 
 from .base import BankVerification, CardTransferProvider, InvalidWebhook, TransferInit, TransferResult
 
 NAME = 'sandbox'
-TEST_BANK = 'TEST BANK – not checked'
+TEST_BANK = 'TEST BANK – not checked'  # what older practice accounts were saved with
+UNKNOWN_BANK = 'Bank not recognised'
 DECLINE, SLOW = Decimal('0.11'), Decimal('0.22')
 
 
@@ -44,7 +46,7 @@ class SandboxCardTransfer(CardTransferProvider):
         if account_number.endswith('0000'):
             return BankVerification(status='FAILED', provider_ref=_ref('BV', ref),
                                     message='Test bank: accounts ending 0000 are refused. Nothing was checked with a real bank.')
-        return BankVerification(status='VERIFIED', name_at_bank=holder_name, bank_name=TEST_BANK, provider_ref=_ref('BV', ref))
+        return BankVerification(status='VERIFIED', name_at_bank=holder_name, bank_name=bank_from_ifsc(ifsc) or UNKNOWN_BANK, provider_ref=_ref('BV', ref))
 
     def create_transfer(self, *, txn_ref, amount, total, card_network_hint, card_last4, beneficiary, customer, return_url):
         # No card page: in practice mode nothing is charged, so there is nothing for the customer to authorise.

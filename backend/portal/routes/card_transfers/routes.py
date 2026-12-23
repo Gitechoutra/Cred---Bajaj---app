@@ -39,6 +39,7 @@ from portal.helpers.bill_catalogue import CATEGORY_BY_CODE
 from portal.helpers.bill_forms import parse_amount
 from portal.helpers.dates import today_ist
 from portal.helpers.encryption import blind_index, decrypt, encrypt
+from portal.helpers.ifsc import bank_from_ifsc
 from portal.helpers.onboarding import STEPS
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.validators import clean_text, money, validate_idempotency_key, validate_name
@@ -47,7 +48,7 @@ from portal.models.bill_pay import SavedBillers
 from portal.models.card_transfers import BankAccountStatus, BankAccounts, CardTransfers, TransferStatus
 from portal.models.linked_cards import LinkedCards, LinkedCardStatus
 from portal.providers.card_transfer import InvalidWebhook, TransferNotSupported, TransferProviderError
-from portal.providers.card_transfer import registry
+from portal.providers.card_transfer import registry, sandbox
 from portal.ratelimit import rate_limit
 from portal.schemas import BankAccountIn, CardTransferIn, body_dict
 from portal.settings import config
@@ -128,8 +129,15 @@ def _usage(user_id):
 
 # ── serialisers ─────────────────────────────────────────────────────────────
 
+def bank_name(b):
+    """The account's bank. Practice accounts saved before the IFSC was read show the bank from their IFSC."""
+    if b.provider == PRACTICE and b.bank_name == sandbox.TEST_BANK:
+        return bank_from_ifsc(b.ifsc) or sandbox.UNKNOWN_BANK
+    return b.bank_name
+
+
 def serialize_bank(b):
-    return {'id': b.public_id, 'holder_name': b.name_at_bank or b.holder_name, 'bank_name': b.bank_name,
+    return {'id': b.public_id, 'holder_name': b.name_at_bank or b.holder_name, 'bank_name': bank_name(b),
             'masked_number': f'•••• {b.last4}', 'last4': b.last4, 'ifsc': b.ifsc, 'status': b.status,
             'verified_at': iso(b.verified_at), 'test': b.provider == PRACTICE}
 
@@ -145,7 +153,7 @@ def serialize_transfer(t, checkout_url=None):
         'card': {'card_id': card.public_id, 'masked_number': f'•••• {card.last4}',
                  'provider_name': (card.provider.short_name or card.provider.name) if card.provider else None},
         'bank_account': {'id': bank.public_id, 'masked_number': f'•••• {bank.last4}', 'ifsc': bank.ifsc,
-                         'bank_name': bank.bank_name},
+                         'bank_name': bank_name(bank)},
         'test': t.provider == PRACTICE,
         'provider': t.provider, 'provider_mode': t.provider_mode, 'provider_ref': t.provider_ref,
         'bank_ref': t.bank_ref, 'failure_reason': t.failure_reason, 'verified_via': t.verified_via,

@@ -8,7 +8,8 @@ import pytest
 from portal import db
 from portal.models.card_transfers import CardTransfers
 from portal.models.platform import AppNotifications, LedgerEntries
-from portal.providers.card_transfer import registry
+from portal.helpers.ifsc import bank_from_ifsc
+from portal.providers.card_transfer import registry, sandbox
 from tests.conftest import auth, idem, onboarded
 from tests.test_card_transfers import BANK, FakeTransferProvider, _ok
 
@@ -34,7 +35,11 @@ def test_practice_transfer_is_labelled_and_moves_nothing(app, sent_otps, practic
     cfg = _ok(c.get('/v1/card-transfers/config', headers=auth(token)))
     assert cfg['available'] is True and cfg['practice'] is True and 'no money is sent' in cfg['practice_note'] and cfg['mode'] == 'test'
     bank = _ok(c.post('/v1/card-transfers/bank-accounts', json=BANK, headers=auth(token)), 201)['bank_account']
-    assert bank['test'] is True and 'TEST BANK' in bank['bank_name']
+    assert bank['test'] is True and bank['bank_name'] == bank_from_ifsc(BANK['ifsc'])   # read from the IFSC, nothing checked
+    from portal.models.card_transfers import BankAccounts
+    row = BankAccounts.query.filter_by(public_id=bank['id']).one()                    # accounts saved before keep working
+    row.bank_name = sandbox.TEST_BANK; db.session.commit()
+    assert _ok(c.get('/v1/card-transfers/bank-accounts', headers=auth(token)))['bank_accounts'][0]['bank_name'] == bank['bank_name']
     bad = {**BANK, 'account_number': '50100123450000', 'confirm_account_number': '50100123450000'}
     r = c.post('/v1/card-transfers/bank-accounts', json=bad, headers=auth(token))
     assert r.status_code == 422 and 'Test bank' in r.json()['response']['message']
@@ -91,3 +96,12 @@ def test_a_practice_account_is_never_used_for_a_real_transfer(app, sent_otps, pr
         assert _send(c, token, card, again, '2500').status_code == 201
     finally:
         registry.set_test_provider(None)
+
+
+def test_bank_is_read_from_the_ifsc():
+    assert bank_from_ifsc('SBIN0001105') == 'State Bank of India'
+    assert bank_from_ifsc('hdfc0000123') == 'HDFC Bank'
+    assert bank_from_ifsc('KKBK0000958') == 'Kotak Mahindra Bank'
+    assert bank_from_ifsc('ZZZZ0000001') is None     # unknown bank code: not guessed
+    assert bank_from_ifsc('SBIN1001105') is None     # 5th character must be 0
+    assert bank_from_ifsc('') is None and bank_from_ifsc(None) is None

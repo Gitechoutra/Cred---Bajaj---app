@@ -708,6 +708,13 @@ class BankLogo extends StatelessWidget {
 }
 
 /// A linked card in its bank's colour. Only ever shows the last 4 digits.
+/// A card's background in its bank's own colour: a lighter top corner, the brand colour, then a deep shade of it.
+/// Light brand colours (e.g. sky blue, orange) are deepened first so white text stays readable.
+List<Color> cardShades(Color brand) {
+  final base = brand.computeLuminance() > 0.22 ? Color.lerp(brand, Colors.black, 0.28)! : brand;
+  return [Color.lerp(base, Colors.white, 0.14)!, base, Color.lerp(base, Colors.black, 0.62)!];
+}
+
 class CardFace extends StatelessWidget {
   final String last4, holder, issuer;
   final String? network, expiry;
@@ -771,7 +778,7 @@ class CardFace extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               border: Border.all(color: Colors.white24, width: 0.6),
-              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [brand, Color.lerp(const Color(0xFF003A2D), brand, 0.55)!, KColors.ink]),
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, stops: const [0, 0.45, 1], colors: cardShades(brand)),
               boxShadow: [BoxShadow(color: brand.withValues(alpha: 0.45), blurRadius: 36, offset: const Offset(0, 18), spreadRadius: -16)],
             ),
             child: CustomPaint(
