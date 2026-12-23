@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, Loader2, X } from "lucide-react";
 import { EASE_CURVE, SPRING } from "../motion/curve";
 import { leave } from "../motion/reveal";
+import { paymentOpen } from "../motion/paymentGuard";
 
 /* ── Toasts ─────────────────────────────────────────────────────────────── */
 const ToastCtx = createContext(() => {});
@@ -168,6 +169,18 @@ export function Spinner({ label = "Loading" }) {
 }
 
 /* ── Dialogs ────────────────────────────────────────────────────────────── */
+const FOCUSABLE = "a[href], button:not(:disabled), input:not(:disabled):not([type='hidden']), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
+/** Keeps Tab and Shift+Tab inside an open dialog. */
+export function trapTab(e, box) {
+  if (!box) return;
+  const items = [...box.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement);
+  if (!items.length) { e.preventDefault(); box.focus(); return; }
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  else if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+}
+
 export function ModalShell({ title, subtitle, onClose, children, busy = false, wide = false }) {
   const ref = useRef(null);
   const scrim = useRef(null);
@@ -178,7 +191,10 @@ export function ModalShell({ title, subtitle, onClose, children, busy = false, w
   }, []);
   useEffect(() => {
     const prev = document.activeElement;
-    const onKey = (e) => { if (e.key === "Escape" && !busy) onClose?.(); };
+    const onKey = (e) => {
+      if (e.key === "Escape" && !busy) onClose?.();
+      if (e.key === "Tab" && !paymentOpen()) trapTab(e, ref.current);
+    };
     window.addEventListener("keydown", onKey);
     ref.current?.focus();
     const overflow = document.body.style.overflow;
@@ -190,7 +206,7 @@ export function ModalShell({ title, subtitle, onClose, children, busy = false, w
     <div ref={scrim} data-modal className="modal-scrim fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 bg-ink-950/55 backdrop-blur-[6px]"
       onClick={() => !busy && onClose?.()}>
       <motion.div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
-        initial={{ opacity: 0, y: 36, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.36, ease: EASE_CURVE }}
+        initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.32, ease: EASE_CURVE }}
         onClick={(e) => e.stopPropagation()}
         className={`bg-surface border border-line rounded-t-[28px] sm:rounded-[var(--radius-card)] w-full ${wide === "xl" ? "sm:max-w-5xl" : wide ? "sm:max-w-2xl" : "sm:max-w-md"} shadow-[var(--shadow-pop)] max-h-[92dvh] flex flex-col outline-none`}>
         <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-line flex items-start justify-between gap-3 shrink-0">

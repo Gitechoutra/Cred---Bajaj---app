@@ -2,24 +2,34 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ArrowLeft, BarChart3, Bell, ChevronDown, CreditCard, Gift, History, Home, Landmark, LifeBuoy, LogOut, Monitor, Moon, ScanLine, Search, Settings, ShieldAlert,
-  ShieldCheck, Sun, UserRound,
+  ArrowLeft, ArrowLeftRight, BarChart3, Bell, ChevronDown, ChevronRight, CreditCard, Gift, History, Home, IndianRupee, Landmark, LifeBuoy, LogOut, Monitor, Moon,
+  ReceiptText, ScanLine, Search, Settings, ShieldAlert, ShieldCheck, Sun, UserRound,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { Logo } from "../../components/Logo";
+import { ModalShell } from "../../components/ui";
 import { RouteProgress } from "../../motion/RouteProgress";
 import { AppCtx, useApp } from "./AppContext";
 
-/** Main navigation: a floating bottom bar. `match` lists the routes that keep a tab
- *  highlighted — Home covers the Money transfer pages it opens. */
+/** Main navigation: Home, Cards, Pay (the raised centre button opens the ways to pay), Rewards, Profile. `match` lists
+ *  the routes that keep a tab highlighted. */
 export const NAV = [
   { to: "/dashboard", label: "Home", icon: Home,
-    match: ["/dashboard", "/dashboard/loans", "/dashboard/tracked", "/dashboard/insights"] },
+    match: ["/dashboard", "/dashboard/loans", "/dashboard/tracked", "/dashboard/insights", "/dashboard/history", "/dashboard/search"] },
   { to: "/dashboard/cards", label: "Cards", icon: CreditCard, match: ["/dashboard/cards"] },
-  { to: "/dashboard/scanner", label: "Scan", icon: ScanLine, match: ["/dashboard/scanner"] },
+  { pay: true, label: "Pay", icon: IndianRupee,
+    match: ["/dashboard/scanner", "/dashboard/bill-pay", "/dashboard/self-transfer", "/dashboard/autopay"] },
   { to: "/dashboard/rewards", label: "Rewards", icon: Gift, match: ["/dashboard/rewards"] },
-  { to: "/dashboard/history", label: "History", icon: History, match: ["/dashboard/history"] },
+  { to: "/dashboard/settings", label: "Profile", icon: UserRound, match: ["/dashboard/settings", "/dashboard/help", "/dashboard/notifications"] },
+];
+
+/** The ways to pay, offered by the centre Pay button. All of them are existing Kredo flows. */
+export const PAY_OPTIONS = [
+  { to: "/dashboard/scanner", label: "Scan & pay", text: "Scan a UPI QR and pay with your UPI app", icon: ScanLine },
+  { to: "/dashboard/cards/pay", label: "Pay card bill", text: "Pay a credit card bill you've added", icon: CreditCard },
+  { to: "/dashboard/bill-pay", label: "Pay bills", text: "Mobile, electricity, broadband, DTH and more", icon: ReceiptText },
+  { to: "/dashboard/self-transfer", label: "Transfer to self", text: "From your card to your own bank account", icon: ArrowLeftRight },
 ];
 
 const isActiveTab = (tab, pathname) => {
@@ -117,34 +127,79 @@ function BellLink() {
 /* ── Fixed floating bottom bar (all screen sizes) ── */
 function BottomBar() {
   const { pathname } = useLocation();
+  const [paying, setPaying] = useState(false);
+  useEffect(() => { setPaying(false); }, [pathname]);
+  const item = "group flex flex-col items-center justify-end gap-1 pb-2.5 h-full w-full min-h-[44px] text-xs font-semibold transition-colors focus-visible:outline-none";
   return (
-    <nav aria-label="Main" className="fixed z-50 bottom-0 inset-x-0 sm:bottom-5 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2
-      pb-[env(safe-area-inset-bottom)] sm:pb-0">
-      <ul className="grid grid-cols-5 items-end h-[68px] sm:w-[520px] px-1 sm:px-2 bg-surface/95 backdrop-blur-md
-        border-t sm:border border-line sm:rounded-[26px] shadow-[0_-8px_24px_-16px_rgb(10_15_13/0.25)] sm:shadow-[var(--shadow-pop)]">
-        {NAV.map((n) => {
-          const active = isActiveTab(n, pathname);
-          return (
-            <li key={n.to} className="relative h-full flex justify-center">
-              {/* Plain Link: NavLink would also mark Home current on every /dashboard/* page. */}
-              <Link to={n.to} aria-current={active ? "page" : undefined}
-                className={`group flex flex-col items-center justify-end gap-1 pb-2.5 h-full w-full text-xs font-semibold transition-colors
-                  focus-visible:outline-none ${active ? "text-accent" : "text-muted hover:text-fg"}`}>
-                <span className={`relative flex items-center justify-center w-12 h-8 rounded-2xl transition-colors
-                    group-focus-visible:ring-2 group-focus-visible:ring-mint-500/50 ${active ? "text-accent" : ""}`}>
-                    {active && (
-                      <motion.span layoutId="tab-pill" aria-hidden className="absolute inset-0 rounded-2xl bg-accent-soft"
-                        transition={{ type: "spring", stiffness: 500, damping: 46 }} />
-                    )}
-                    <n.icon className="relative w-[20px] h-[20px]" strokeWidth={active ? 2.4 : 2} aria-hidden />
-                  </span>
-                <span className="leading-none">{n.label}</span>
-              </Link>
-            </li>
-          );
-        })}
+    <>
+      <nav aria-label="Main" className="fixed z-50 bottom-0 inset-x-0 sm:bottom-5 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2
+        pb-[env(safe-area-inset-bottom)] sm:pb-0">
+        <ul className="grid grid-cols-5 items-end h-[68px] sm:w-[520px] px-1 sm:px-2 bg-surface/95 backdrop-blur-md
+          border-t sm:border border-line sm:rounded-[26px] shadow-[0_-8px_24px_-16px_rgb(10_15_13/0.25)] sm:shadow-[var(--shadow-pop)]">
+          {NAV.map((n) => {
+            const active = isActiveTab(n, pathname);
+            if (n.pay) {
+              return (
+                <li key="pay" className="relative h-full flex justify-center">
+                  <button type="button" onClick={() => setPaying(true)} aria-haspopup="dialog" aria-expanded={paying}
+                    aria-current={active ? "page" : undefined} className={`${item} ${active ? "text-accent" : "text-muted hover:text-fg"}`}>
+                    {/* Raised above the bar; the label stays on the same line as the others. */}
+                    <span className="absolute -top-5 left-1/2 -translate-x-1/2 w-14 h-14 rounded-full bg-mint-600 text-on-primary flex items-center justify-center
+                      shadow-[0_10px_24px_-10px_rgb(0_145_112/0.7)] ring-4 ring-surface transition-[translate,box-shadow] duration-200
+                      group-hover:-translate-y-px group-active:scale-[0.98] group-focus-visible:ring-mint-500/50" aria-hidden>
+                      <n.icon className="w-6 h-6" strokeWidth={2.4} />
+                    </span>
+                    <span className="leading-none">{n.label}</span>
+                  </button>
+                </li>
+              );
+            }
+            return (
+              <li key={n.to} className="relative h-full flex justify-center">
+                {/* Plain Link: NavLink would also mark Home current on every /dashboard/* page. */}
+                <Link to={n.to} aria-current={active ? "page" : undefined} className={`${item} ${active ? "text-accent" : "text-muted hover:text-fg"}`}>
+                  <span className={`relative flex items-center justify-center w-12 h-8 rounded-2xl transition-colors
+                      group-focus-visible:ring-2 group-focus-visible:ring-mint-500/50 ${active ? "text-accent" : ""}`}>
+                      {active && (
+                        <motion.span layoutId="tab-pill" aria-hidden className="absolute inset-0 rounded-2xl bg-accent-soft"
+                          transition={{ type: "spring", stiffness: 500, damping: 46 }} />
+                      )}
+                      <n.icon className="relative w-[20px] h-[20px]" strokeWidth={active ? 2.4 : 2} aria-hidden />
+                    </span>
+                  <span className="leading-none">{n.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      {paying && <PaySheet onClose={() => setPaying(false)} />}
+    </>
+  );
+}
+
+/** The centre Pay button's sheet: every way to pay, each opening its existing flow. */
+function PaySheet({ onClose }) {
+  const navigate = useNavigate();
+  return (
+    <ModalShell title="Pay" subtitle="Choose how you want to pay" onClose={onClose}>
+      <ul className="space-y-2">
+        {PAY_OPTIONS.map((o) => (
+          <li key={o.to}>
+            <button type="button" onClick={() => { onClose(); navigate(o.to); }}
+              className="w-full flex items-center gap-3 p-3 min-h-[56px] rounded-2xl border border-line bg-surface text-left transition-[border-color,background-color,translate] duration-200
+                hover:border-mint-600/40 hover:bg-accent-soft/40 hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-500/50">
+              <span className="w-11 h-11 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0" aria-hidden><o.icon className="w-5 h-5" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-fg">{o.label}</span>
+                <span className="block text-xs text-muted">{o.text}</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-subtle shrink-0" aria-hidden />
+            </button>
+          </li>
+        ))}
       </ul>
-    </nav>
+    </ModalShell>
   );
 }
 
@@ -185,7 +240,7 @@ function AccountMenu() {
             </div>
             <div className="h-px bg-line my-1" />
             <MenuItem icon={UserRound} onClick={() => { setOpen(false); navigate("/dashboard/settings"); }}>Settings</MenuItem>
-            {[[Gift, "Rewards & offers", "rewards"], [BarChart3, "Insights", "insights"], [Landmark, "Loans & EMIs", "loans"]].map(([icon, label, path]) => (
+            {[[History, "History", "history"], [Gift, "Rewards & offers", "rewards"], [BarChart3, "Insights", "insights"], [Landmark, "Loans & EMIs", "loans"]].map(([icon, label, path]) => (
               <MenuItem key={path} icon={icon} onClick={() => { setOpen(false); navigate(`/dashboard/${path}`); }}>{label}</MenuItem>
             ))}
             <MenuItem icon={LifeBuoy} onClick={() => { setOpen(false); navigate("/dashboard/help"); }}>Help & support</MenuItem>
