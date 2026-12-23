@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { ArrowLeftRight, ChevronRight, Download, FileDown, Landmark, ReceiptText, ScanLine, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, ChevronRight, Download, FileDown, Landmark, ReceiptText, ScanLine, Search, SlidersHorizontal } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDateTime, fmtINR } from "../../utils/format";
 import { Badge, Banner, Button, EmptyState, Skeleton, inputCls, useToast } from "../../components/ui";
+import { Segmented } from "./Segmented";
 
 const ICON = { BILL: ReceiptText, TRANSFER: ArrowLeftRight, UPI: ScanLine, LOAN: Landmark };
 const EMPTY = { q: "", status: "", category: "", from: "", to: "", min: "", max: "" };
+/** All · Spent (money that reached the payee) · Refunds. A Status filter, when chosen, takes over. */
+const VIEWS = [
+  { key: "all", label: "All", status: "" },
+  { key: "spent", label: "Spent", status: "SUCCESSFUL" },
+  { key: "refunds", label: "Refunds", status: "REFUND_INITIATED,PARTIALLY_REFUNDED,REFUNDED" },
+];
+const LAYOUTS = [{ key: "list", label: "List" }, { key: "groups", label: "By category" }];
 
 /** Downloads a transaction's PDF receipt. `id` is the transactions API id (bill-… / transfer-…). */
 export function ReceiptButton({ id, name, label = "Download receipt", size }) {
@@ -32,8 +40,11 @@ export function Transactions({ kind = "", cardId = "", version = 0, emptyTitle =
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [view, setView] = useState("all");
+  const [layout, setLayout] = useState("list");
 
-  const query = new URLSearchParams(Object.entries({ kind, card_id: cardId, ...f, q: f.q.trim() }).filter(([, v]) => v)).toString();
+  const status = f.status || VIEWS.find((v) => v.key === view).status;
+  const query = new URLSearchParams(Object.entries({ kind, card_id: cardId, ...f, status, q: f.q.trim() }).filter(([, v]) => v)).toString();
   const load = useCallback(async (page, live = () => true) => {
     const r = await api(`/transactions?per_page=20&page=${page}${query ? `&${query}` : ""}`);
     if (!live()) return;
@@ -63,12 +74,16 @@ export function Transactions({ kind = "", cardId = "", version = 0, emptyTitle =
         <label className="relative flex-1 min-w-48">
           <span className="sr-only">Search transactions</span>
           <Search className="w-4 h-4 text-subtle absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden />
-          <input type="search" className={`${small} pl-10`} placeholder="Search name or transaction ID" value={f.q} onChange={set("q")} />
+          <input type="search" className={`${small} pl-10`} placeholder="Search merchant, category or amount" value={f.q} onChange={set("q")} />
         </label>
         <Button variant="secondary" size="sm" className="!h-10" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <SlidersHorizontal className="w-4 h-4" aria-hidden />Filters{active > 0 && ` (${active})`}</Button>
         <Button variant="secondary" size="sm" className="!h-10" loading={busy === "csv"} disabled={!rows.length} onClick={csv}>
           {busy !== "csv" && <Download className="w-4 h-4" aria-hidden />}CSV</Button>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <Segmented id={`txn-view-${cardId || kind || "all"}`} label="Show" tabs={VIEWS} value={view} onChange={(v) => { setView(v); setF((x) => ({ ...x, status: "" })); }} />
+        <Segmented id={`txn-layout-${cardId || kind || "all"}`} label="Layout" tabs={LAYOUTS} value={layout} onChange={setLayout} />
       </div>
       {open && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-4 rounded-2xl border border-line bg-surface-2/60 p-3">
@@ -86,12 +101,12 @@ export function Transactions({ kind = "", cardId = "", version = 0, emptyTitle =
       {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={() => load(1)}>Retry</Button>}>{error}</Banner>
         : data === null ? <div className="space-y-2.5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14" />)}</div>
         : rows.length === 0 ? (
-          active || f.q ? <EmptyState icon={Search} title="No transactions match" text="Try different words or clear the filters." />
+          active || f.q || view !== "all" ? <EmptyState icon={Search} title="No transactions match" text="Try different words or clear the filters." />
             : <EmptyState icon={ReceiptText} title={emptyTitle} text={emptyText} />
         ) : (
           <>
             <p className="text-xs text-muted mb-1 tabular">{data.total} transaction{data.total === 1 ? "" : "s"}{Number(data.successful_total) > 0 && ` · ${fmtINR(data.successful_total)} successful`}</p>
-            <ul className="divide-y divide-line">{rows.map((t) => <Item key={t.id} t={t} />)}</ul>
+            {layout === "groups" ? <Groups rows={rows} /> : <ul className="divide-y divide-line">{rows.map((t) => <Item key={t.id} t={t} />)}</ul>}
             {data.page < data.pages && (
               <div className="flex justify-center mt-4"><Button variant="secondary" size="sm" loading={busy === "more"}
                 onClick={async () => { setBusy("more"); await load(data.page + 1); setBusy(""); }}>Load more</Button></div>
@@ -99,6 +114,38 @@ export function Transactions({ kind = "", cardId = "", version = 0, emptyTitle =
           </>
         )}
     </>
+  );
+}
+
+/** Loaded transactions grouped by category; each group opens and closes. */
+function Groups({ rows }) {
+  const groups = Object.values(rows.reduce((acc, t) => {
+    const k = t.category || "OTHER";
+    (acc[k] ||= { key: k, name: t.category_name || "Other", emoji: t.emoji, items: [] }).items.push(t);
+    return acc;
+  }, {})).sort((a, b) => b.items.length - a.items.length);
+  const [shut, setShut] = useState({});
+  return (
+    <ul className="space-y-2">
+      {groups.map((g) => {
+        const open = !shut[g.key];
+        const id = `grp-${g.key}`;
+        return (
+          <li key={g.key} className="rounded-2xl border border-line">
+            <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setShut((x) => ({ ...x, [g.key]: open }))}
+              className="w-full flex items-center gap-3 px-3 min-h-[48px] text-left rounded-2xl hover:bg-surface-2/60">
+              <span aria-hidden className="text-lg">{g.emoji || "•"}</span>
+              <span className="flex-1 text-sm font-semibold text-fg">{g.name}</span>
+              <span className="text-xs text-muted tabular">{g.items.length}</span>
+              <ChevronDown className={`w-4 h-4 text-subtle transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+            <div id={id} className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+              <ul className="overflow-hidden divide-y divide-line px-3" inert={open ? undefined : ""}>{g.items.map((t) => <Item key={t.id} t={t} />)}</ul>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

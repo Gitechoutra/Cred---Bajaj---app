@@ -150,7 +150,13 @@ def matches(x, status=None, category=None, text=None, lo: Decimal = None, hi: De
         return False
     if text:
         hay = ' '.join(str(x.get(k) or '') for k in ('title', 'subtitle', 'transaction_id', 'category_name', 'provider_ref', 'biller_ref')).lower()
-        return text.lower() in hay
+        if text.lower() in hay:
+            return True
+        # An amount: "1234", "1,234", "₹1,234.50" find a payment of that amount (or total).
+        typed = text.replace(',', '').replace('₹', '').replace('rs', '').strip()
+        if typed and all(ch.isdigit() or ch == '.' for ch in typed) and typed.count('.') <= 1:
+            return any(str(x.get(k) or '').startswith(typed) for k in ('amount', 'total'))
+        return False
     return True
 
 
