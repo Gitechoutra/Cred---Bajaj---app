@@ -9,6 +9,7 @@ import { Badge, Button, ModalShell, Skeleton, inputCls } from "../../components/
 import { useApp } from "./AppContext";
 import { item, list } from "./HomeWidgets";
 import { categoryHref, useBillCatalogue } from "./billData";
+import { ReminderCard } from "./ReminderCard";
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 // The most-paid bills plus "More": 7 + More on phones (2 rows of 4), 9 + More elsewhere (2 rows of 5, or 1 of 10).
@@ -221,6 +222,8 @@ export function BillsHomeSection() {
           {!dueCount && ov?.upcoming.length > 0 && <span className="text-xs font-semibold text-muted">{plural(ov.upcoming.length, "bill")} upcoming</span>}
         </div>
       </div>
+
+      <ReminderCard />
 
       {error ? <p className="text-sm text-muted">Bills are unavailable right now.</p> : !data ? (
         <div className={GRID}>{Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-[92px] !rounded-2xl" />)}</div>
