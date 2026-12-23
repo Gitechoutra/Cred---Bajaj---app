@@ -351,6 +351,7 @@ export function CardsPage() {
                       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                         <button type="button" onClick={() => setDialog({ kind: "details", card: c })} className="touch-link font-semibold text-accent hover:underline underline-offset-4">
                           {c.credit_limit ? "Card details" : "Add limit and details"}</button>
+                        <Link to={`/dashboard/cards/${c.card_id}`} className="touch-link font-semibold text-accent hover:underline underline-offset-4">View card insights</Link>
                         <Link to={`/dashboard/history?card=${c.card_id}`} className="touch-link font-semibold text-accent hover:underline underline-offset-4">Payments</Link>
                       </p>
                     </div>

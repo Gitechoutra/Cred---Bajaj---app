@@ -16,4 +16,4 @@ router = APIRouter(tags=['money'])
 
 logger = logging.getLogger('lendease.money')
 
-from . import insights, notifications, rewards, transactions  # noqa: E402,F401
+from . import card_insights, insights, notifications, rewards, transactions  # noqa: E402,F401
