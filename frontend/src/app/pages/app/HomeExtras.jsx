@@ -52,7 +52,7 @@ export function QuickActions({ payNow }) {
         <li>
           <Link to={payNow} data-magnetic className="h-full min-h-[84px] flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-mint-600 text-on-primary
             text-xs sm:text-sm font-semibold shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-500/50 focus-visible:ring-offset-2">
-            <CreditCard className="w-5 h-5" aria-hidden />Pay now
+            <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center" aria-hidden><CreditCard className="w-[18px] h-[18px]" /></span>Pay now
           </Link>
         </li>
         {items.map((a) => (
