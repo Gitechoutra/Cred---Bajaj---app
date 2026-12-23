@@ -10,6 +10,7 @@ import { BillsHomeSection } from "./BillsHome";
 import { ActivityRow } from "./ActivityList";
 import { HomeMoney } from "./HomeMoney";
 import { DueSlip } from "./DueSlip";
+import { CardsCarousel, MemberLine, QuickActions, payCardPath } from "./HomeExtras";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -35,6 +36,9 @@ export function HomePage() {
   useEffect(() => { api("/dashboard").then((r) => { setMoneyFailed(!r.ok); if (r.ok) setMoney(r.data); }); }, [api, version]);
 
   const first = (user.full_name || "").split(" ")[0];
+  // Pay now goes to the most urgent unpaid card bill, else to the card bills page.
+  const urgent = (cards || []).filter((c) => c.bill && c.bill.status !== "PAID").sort((a, b) => a.bill.days_left - b.bill.days_left)[0];
+  const payNow = urgent ? payCardPath(urgent) : "/dashboard/cards/pay";
 
   return (
     <MotionConfig reducedMotion="user">
@@ -42,9 +46,12 @@ export function HomePage() {
         <div>
           <p className="text-sm text-muted">{greeting()},</p>
           <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-fg">{first || "Welcome back"}</h1>
+          <MemberLine createdOn={user.created_on} rewards={money === null ? (moneyFailed ? null : undefined) : money.rewards} />
         </div>
         <p className="text-sm text-muted">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
       </div>
+
+      <QuickActions payNow={payNow} />
 
       {/* On wide screens the totals sit beside the slip; on phones bills come straight after it. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-8 items-start">
@@ -62,6 +69,8 @@ export function HomePage() {
 
         <div className="min-w-0 lg:order-2"><HomeMoney d={money} failed={moneyFailed} /></div>
       </div>
+
+      <CardsCarousel cards={cards} holder={user.full_name} />
 
       <Card className="p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3 mb-3">
