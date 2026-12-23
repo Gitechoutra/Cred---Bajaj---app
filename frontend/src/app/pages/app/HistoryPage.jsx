@@ -70,7 +70,7 @@ function ScanHistory() {
               <span className="block text-sm font-semibold text-fg tabular">{r.amount ? fmtINR(r.amount) : "—"}</span>
               <span className="block text-xs text-subtle">{fmtDateTime(r.created_at)}</span>
             </span>
-            <span className="hidden sm:block shrink-0"><Badge>Opened in UPI app</Badge></span>
+            <span className="hidden sm:block shrink-0"><Badge>Unconfirmed</Badge></span>
           </li>
         ))}
       </ul>

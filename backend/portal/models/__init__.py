@@ -26,3 +26,4 @@ from .platform import (PlatformSettings, FeeRules, FeeBenchmarks, LedgerEntries,
 from .autopay import AutopayRules, AutopayRuns                     # noqa: F401
 from .scratch import ScratchCampaigns, ScratchCards
 from .coin_store import CoinRedemptions                           # noqa: F401
+from .upi_favourites import UpiFavourites                       # noqa: F401

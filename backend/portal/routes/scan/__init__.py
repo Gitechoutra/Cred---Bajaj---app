@@ -6,4 +6,4 @@ router = APIRouter(prefix='/scan', tags=['scan'])
 
 logger = logging.getLogger('lendease.scan')
 
-from . import routes  # noqa: E402,F401  (registers the path operations on router)
+from . import favourites, routes  # noqa: E402,F401  (registers the path operations on router)

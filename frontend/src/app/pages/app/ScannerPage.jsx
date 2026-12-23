@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
-  AlertTriangle, CameraOff, CheckCircle2, Copy, ExternalLink, ImageUp, Info, Link2, ScanLine, ShieldCheck, Smartphone, Zap, ZapOff,
+  AlertTriangle, CameraOff, CheckCircle2, Copy, ExternalLink, ImageUp, Info, Link2, ScanLine, ShieldCheck, Smartphone, Star, Zap, ZapOff,
 } from "lucide-react";
 import jsQR from "jsqr";
 import { useAuth } from "../../context/AuthContext";
@@ -138,8 +138,8 @@ export function ScannerPage() {
                         {["top-0 left-0 border-t-4 border-l-4 rounded-tl-2xl", "top-0 right-0 border-t-4 border-r-4 rounded-tr-2xl",
                           "bottom-0 left-0 border-b-4 border-l-4 rounded-bl-2xl", "bottom-0 right-0 border-b-4 border-r-4 rounded-br-2xl"]
                           .map((c) => <span key={c} className={`absolute w-10 h-10 border-mint-500 ${c}`} />)}
-                        <motion.div className="absolute left-3 right-3 h-0.5 bg-gradient-to-r from-transparent via-mint-400 to-transparent shadow-[0_0_12px_rgba(0,245,184,0.8)]"
-                          initial={{ top: "6%" }} animate={{ top: ["6%", "94%", "6%"] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }} />
+                        <motion.div className="absolute left-3 right-3 h-0.5 rounded-full bg-mint-400/80"
+                          initial={{ top: "6%" }} animate={{ top: ["6%", "94%", "6%"] }} transition={{ duration: 2.4, repeat: Infinity, ease: [0.65, 0, 0.35, 1] }} />
                       </div>
                       {torch.supported && (
                         <button type="button" onClick={toggleTorch} aria-label={torch.on ? "Turn torch off" : "Turn torch on"}
@@ -171,7 +171,7 @@ export function ScannerPage() {
         </Card>
 
         <div className="space-y-4">
-          <RecentPayees version={historyVersion} />
+          <RecentPayees version={historyVersion} onPay={(r) => { stop(); setCamState("idle"); setResult(r); }} />
           <div className="flex items-start gap-2 text-xs text-muted leading-relaxed">
             <Info className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
             <span>Kredo reads the QR and opens your UPI app (Google Pay, PhonePe, BHIM…) to complete the payment. UPI
@@ -245,15 +245,16 @@ function ScanResult({ result, onScanAgain, onHandedOff }) {
 
   if (result.kind === "upi") {
     const p = result.payee;
-    const pay = async () => {
+    const pay = () => {
       if (!p.amount && !isValidUpiAmount(amount)) { setErr("Enter a valid amount (up to 2 decimals)."); return; }
       const link = buildUpiLink(result, p.amount ? null : amount);
       if (!link) { setErr("Couldn't prepare this payment."); return; }
-      // Record the hand-off for history (best effort; never blocks paying).
-      await api("/scan/payments", { method: "POST", body: { payee_vpa: p.vpa, payee_name: p.name, merchant_code: p.merchantCode,
-        amount: p.amount || amount || null, note: p.note } }).catch(() => {});
-      onHandedOff();
-      window.location.href = link;      // the OS offers the installed UPI apps
+      // Open the UPI app first, in this same tap: phones (iPhone Safari especially) refuse to open another app once
+      // the page has waited for something. The note for history is sent alongside and is saved as Unconfirmed —
+      // Kredo never learns the result, so it never shows the payment as successful and gives no coins for it.
+      window.location.href = link;
+      Promise.resolve(api("/scan/payments", { method: "POST", body: { payee_vpa: p.vpa, payee_name: p.name, merchant_code: p.merchantCode,
+        amount: p.amount || amount || null, note: p.note } })).catch(() => {}).finally(onHandedOff);
     };
     const initials = (p.name || p.vpa).split(/[\s@.]/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toUpperCase();
     return (
@@ -264,6 +265,7 @@ function ScanResult({ result, onScanAgain, onHandedOff }) {
           <p className="text-lg font-bold text-fg break-words">{p.name || (result.manual ? "UPI ID" : "Unnamed payee")}</p>
           <p className="text-sm text-muted font-mono break-all">{p.vpa}</p>
           <div className="flex items-center justify-center gap-2 mt-2">
+            <FavouriteToggle vpa={p.vpa} name={p.name} />
             {p.merchantCode && <Badge tone="success">Merchant</Badge>}
             {!p.name && <Badge tone="warning">{result.manual ? "Check the name in your UPI app" : "No name in QR"}</Badge>}
           </div>
@@ -330,31 +332,89 @@ function ScanResult({ result, onScanAgain, onHandedOff }) {
   );
 }
 
-function RecentPayees({ version }) {
+/* Starred UPI IDs, shared by the payee card and the side panel (one list per page visit). */
+const favStore = { list: null, listeners: new Set() };
+const setFavs = (list) => { favStore.list = list; favStore.listeners.forEach((f) => f(list)); };
+function useFavourites() {
   const { api } = useAuth();
-  const [rows, setRows] = useState(null);
-  useEffect(() => { api("/scan/payments?limit=6").then((r) => setRows(r.ok ? r.data.payments : [])); }, [api, version]);
+  const toast = useToast();
+  const [list, setList] = useState(favStore.list);
+  useEffect(() => {
+    favStore.listeners.add(setList);
+    if (favStore.list === null) api("/scan/favourites").then((r) => setFavs(r.ok ? r.data.favourites : []));
+    return () => favStore.listeners.delete(setList);
+  }, [api]);
+  const toggle = async (vpa, name) => {
+    const had = (favStore.list || []).find((f) => f.payee_vpa === vpa);
+    const r = had ? await api(`/scan/favourites/${had.id}`, { method: "DELETE" })
+      : await api("/scan/favourites", { method: "POST", body: { payee_vpa: vpa, payee_name: name || null } });
+    if (!r.ok) { toast("error", r.message); return; }
+    setFavs(had ? favStore.list.filter((f) => f.id !== had.id) : [r.data.favourite, ...(favStore.list || []).filter((f) => f.payee_vpa !== vpa)]);
+  };
+  return { list, toggle, isFav: (vpa) => !!(list || []).find((f) => f.payee_vpa === vpa) };
+}
+
+function FavouriteToggle({ vpa, name, className = "" }) {
+  const { isFav, toggle } = useFavourites();
+  const on = isFav(vpa);
   return (
-    <Card className="p-5">
-      <h2 className="font-bold text-fg">Recent payees</h2>
-      {rows === null ? <p className="text-sm text-muted mt-2">Loading…</p> : rows.length === 0 ? (
-        <p className="text-sm text-muted mt-2">Payees you scan will appear here.</p>
-      ) : (
-        <ul className="divide-y divide-line mt-2">
-          {rows.map((r) => (
-            <li key={r.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
-              <span className="min-w-0">
-                <span className="block font-semibold text-fg truncate">{r.payee_name || r.payee_vpa}</span>
-                <span className="block text-xs text-muted font-mono truncate">{r.payee_vpa}</span>
-              </span>
-              <span className="text-right shrink-0">
-                <span className="block text-fg tabular">{r.amount ? fmtINR(r.amount) : "—"}</span>
-                <span className="block text-xs text-subtle">{fmtDateTime(r.created_at)}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+    <button type="button" onClick={() => toggle(vpa, name)} aria-pressed={on} aria-label={on ? `Remove ${name || vpa} from favourites` : `Add ${name || vpa} to favourites`}
+      className={`inline-flex items-center justify-center w-11 h-11 -m-1.5 rounded-full hover:bg-surface-2 ${className}`}>
+      <Star className={`w-[18px] h-[18px] transition-colors ${on ? "fill-gold-300 text-gold-300" : "text-subtle"}`} aria-hidden />
+    </button>
+  );
+}
+
+const initialsOf = (name, vpa) => (name || vpa).split(/[\s@.]/).filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+
+/** Favourites and recent contacts. Tapping one fills in a new payment to them (the amount is asked again). */
+function RecentPayees({ version, onPay }) {
+  const { api } = useAuth();
+  const { list: favs } = useFavourites();
+  const [rows, setRows] = useState(null);
+  useEffect(() => { api("/scan/payments?limit=30").then((r) => setRows(r.ok ? r.data.payments : [])); }, [api, version]);
+  // One row per UPI ID: the latest hand-off to it.
+  const recent = (rows || []).filter((r, i, all) => all.findIndex((x) => x.payee_vpa === r.payee_vpa) === i).slice(0, 6);
+  const payTo = (vpa) => onPay(upiFromId(vpa, "", ""));
+  const Row = ({ vpa, name, right }) => (
+    <li className="py-2 flex items-center gap-3">
+      <button type="button" onClick={() => payTo(vpa)} aria-label={`Pay ${name || vpa}`}
+        className="flex-1 min-w-0 flex items-center gap-3 text-left min-h-[44px] rounded-xl -mx-1 px-1 hover:bg-surface-2/60">
+        <span className="w-9 h-9 rounded-full bg-accent-soft text-accent text-xs font-bold flex items-center justify-center shrink-0" aria-hidden>{initialsOf(name, vpa)}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-fg truncate">{name || vpa}</span>
+          <span className="block text-xs text-muted font-mono truncate">{vpa}</span>
+        </span>
+        {right}
+      </button>
+      <FavouriteToggle vpa={vpa} name={name} />
+    </li>
+  );
+  return (
+    <Card className="p-5 space-y-5">
+      <div>
+        <h2 className="font-bold text-fg">Favourites</h2>
+        {favs === null ? <p className="text-sm text-muted mt-2">Loading…</p> : favs.length === 0 ? (
+          <p className="text-sm text-muted mt-2">Tap the star next to a payee to keep them here.</p>
+        ) : <ul className="divide-y divide-line mt-1">{favs.map((f) => <Row key={f.id} vpa={f.payee_vpa} name={f.payee_name} />)}</ul>}
+      </div>
+      <div>
+        <h2 className="font-bold text-fg">Recent</h2>
+        {rows === null ? <p className="text-sm text-muted mt-2">Loading…</p> : recent.length === 0 ? (
+          <p className="text-sm text-muted mt-2">Payees you scan will appear here.</p>
+        ) : (
+          <ul className="divide-y divide-line mt-1">
+            {recent.map((r) => (
+              <Row key={r.id} vpa={r.payee_vpa} name={r.payee_name} right={
+                <span className="text-right shrink-0">
+                  <span className="block text-sm text-fg tabular">{r.amount ? fmtINR(r.amount) : "—"}</span>
+                  <span className="block text-xs text-subtle" title={fmtDateTime(r.created_at)}>Unconfirmed</span>
+                </span>} />
+            ))}
+          </ul>
+        )}
+        <p className="text-xs text-muted mt-3">Payments finish in your UPI app, so Kredo can't confirm them. They stay marked Unconfirmed and earn no coins.</p>
+      </div>
     </Card>
   );
 }

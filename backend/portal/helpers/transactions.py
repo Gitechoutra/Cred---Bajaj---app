@@ -23,7 +23,7 @@ STATUSES = {
     'CREATED': ('Created', 'neutral'), 'PENDING': ('Pending', 'warning'), 'PROCESSING': ('Processing', 'warning'),
     'SUCCESSFUL': ('Successful', 'success'), 'FAILED': ('Failed', 'danger'), 'CANCELLED': ('Cancelled', 'neutral'),
     'REFUND_INITIATED': ('Refund initiated', 'warning'), 'PARTIALLY_REFUNDED': ('Partially refunded', 'warning'),
-    'REFUNDED': ('Refunded', 'neutral'), 'HANDED_OFF': ('Opened in UPI app', 'neutral'), 'RECORDED': ('Recorded', 'neutral'),
+    'REFUNDED': ('Refunded', 'neutral'), 'HANDED_OFF': ('Unconfirmed', 'neutral'), 'RECORDED': ('Recorded', 'neutral'),
 }
 CAP = 2000                      # newest rows of each kind considered
 
