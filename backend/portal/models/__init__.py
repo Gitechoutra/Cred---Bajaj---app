@@ -25,3 +25,4 @@ from .platform import (PlatformSettings, FeeRules, FeeBenchmarks, LedgerEntries,
                        CreditScores, AppNotifications, Broadcasts)
 from .autopay import AutopayRules, AutopayRuns                     # noqa: F401
 from .scratch import ScratchCampaigns, ScratchCards
+from .coin_store import CoinRedemptions                           # noqa: F401

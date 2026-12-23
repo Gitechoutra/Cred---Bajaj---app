@@ -17,8 +17,8 @@ export function HomeMoney({ d, failed }) {
       sub: l.count ? (l.overdue ? `${l.overdue} overdue` : `${inr(l.monthly_emi)} a month`) : "Add a loan or EMI", alert: l.overdue > 0 },
     { to: "/dashboard/insights", icon: BarChart3, label: "Spent this month", value: inr(d.spend.month),
       sub: Number(d.spend.previous) > 0 ? `${inr(d.spend.previous)} last month` : d.credit_score ? `Credit score ${d.credit_score.score}` : "See insights" },
-    { to: "/dashboard/rewards", icon: Gift, label: "Rewards", value: `${Number(d.rewards.points).toLocaleString("en-IN")} pts`,
-      sub: d.rewards.offers ? `${d.rewards.offers} offer${d.rewards.offers === 1 ? "" : "s"} for you` : "Points and invites" },
+    { to: "/dashboard/rewards", icon: Gift, label: "Rewards", value: `${Number(d.rewards.points).toLocaleString("en-IN")} coins`,
+      sub: d.rewards.offers ? `${d.rewards.offers} offer${d.rewards.offers === 1 ? "" : "s"} for you` : "Kredo Coins and invites" },
   ];
   return (
     <section aria-labelledby="ym-h" className="mb-10">

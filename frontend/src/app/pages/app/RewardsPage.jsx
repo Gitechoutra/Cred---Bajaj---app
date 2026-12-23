@@ -8,14 +8,13 @@ import { Num } from "../../motion/Num";
 import { PageHeader } from "./AppShell";
 import { Segmented } from "./Segmented";
 import { ScratchCards } from "./ScratchCards";
+import { CoinStore, coins as pts } from "./CoinStore";
 
-const pts = (n) => `${Number(n).toLocaleString("en-IN")} point${Math.abs(n) === 1 ? "" : "s"}`;
-
-/** Rewards: points balance and history, offers and coupons, and inviting friends. */
+/** Rewards: the Kredo Coins balance and history, the coins store, offers and coupons, and inviting friends. */
 export function RewardsPage() {
   const { api } = useAuth();
   const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get("tab") === "cards" ? "cards" : "offers");
+  const [tab, setTab] = useState(["cards", "offers", "history", "invite"].includes(params.get("tab")) ? params.get("tab") : "store");
   const [r, setR] = useState(null);
   const [offers, setOffers] = useState(null);
   const [error, setError] = useState("");
@@ -30,25 +29,26 @@ export function RewardsPage() {
   const worthKnown = r && Number(r.rules.point_value_inr) > 0;
   return (
     <>
-      <PageHeader back={{ to: "/dashboard", label: "Home" }} title="Rewards & offers" text="Points from your payments, coupons that cut your fees, and friends you invite." />
+      <PageHeader back={{ to: "/dashboard", label: "Home" }} title="Rewards & offers" text="Kredo Coins from your payments, rewards to spend them on, and friends you invite." />
       {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner>
         : !r ? <div className="space-y-4"><Skeleton className="h-40" /><Skeleton className="h-48" /></div> : (
           <>
             <div data-tilt className="relative overflow-hidden rounded-[26px] p-6 sm:p-7 mb-6 text-white bg-[linear-gradient(140deg,#0A0F0D_0%,#14211D_55%,#023D2E_100%)] shadow-[0_24px_50px_-28px_rgb(0_58_45/0.85)]">
               <div aria-hidden className="absolute -right-20 -top-24 w-64 h-64 rounded-full bg-mint-500/15 blur-3xl" />
-              <p className="relative flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-mint-200/80"><Sparkles className="w-4 h-4" aria-hidden />Your points</p>
+              <p className="relative flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-mint-200/80"><Sparkles className="w-4 h-4" aria-hidden />Your Kredo Coins</p>
               <p className="relative text-4xl font-extrabold tracking-tight tabular mt-1"><Num>{Number(r.balance).toLocaleString("en-IN")}</Num></p>
               {worthKnown && <p className="relative text-sm text-white/70 mt-1">Worth {fmtINR(r.worth)} off your fees</p>}
               <p className="relative text-sm text-white/70 mt-4 max-w-md">
-                {!r.enabled ? "Rewards are paused right now. Your points are safe."
-                  : `Earn ${r.rules.points_per_100} per ₹100 of bills paid${r.rules.max_points_per_payment ? `, up to ${r.rules.max_points_per_payment} a payment` : ""}. Use ${r.rules.min_redeem_points > 1 ? `${r.rules.min_redeem_points} or more ` : "them "}when you review a payment.`}
+                {!r.enabled ? "Rewards are paused right now. Your coins are safe."
+                  : `Earn ${r.rules.points_per_100} per ₹100 of bills paid${r.rules.max_points_per_payment ? `, up to ${r.rules.max_points_per_payment} a payment` : ""}. Spend them in the store, or use ${r.rules.min_redeem_points > 1 ? `${r.rules.min_redeem_points} or more ` : "them "}when you review a payment.`}
               </p>
               {r.expiring.points > 0 && <p className="relative text-sm text-gold-100 mt-2">{pts(r.expiring.points)} expire from {fmtDate(r.expiring.on.slice(0, 10))}</p>}
             </div>
             <div className="mb-5"><Segmented id="rewards" label="Rewards" value={tab} onChange={setTab} tabs={[
-              { key: "offers", label: "Offers", count: offers.offers.length }, { key: "cards", label: "Scratch cards", count: r.scratch_cards || undefined },
-              { key: "history", label: "Points history" }, { key: "invite", label: "Invite" }]} /></div>
-            {tab === "offers" ? <Offers data={offers} /> : tab === "cards" ? <ScratchCards onChange={load} /> : tab === "history" ? <History /> : <Invite r={r.referral} onDone={load} />}
+              { key: "store", label: "For you" }, { key: "offers", label: "Offers", count: offers.offers.length },
+              { key: "cards", label: "Scratch cards", count: r.scratch_cards || undefined },
+              { key: "history", label: "Coins history" }, { key: "invite", label: "Invite" }]} /></div>
+            {tab === "store" ? <CoinStore onChange={load} /> : tab === "offers" ? <Offers data={offers} /> : tab === "cards" ? <ScratchCards onChange={load} /> : tab === "history" ? <History /> : <Invite r={r.referral} onDone={load} />}
           </>
         )}
     </>
@@ -56,7 +56,7 @@ export function RewardsPage() {
 }
 
 function offerValue(o) {
-  if (o.kind === "BONUS_POINTS") return `${Number(o.value)} bonus points`;
+  if (o.kind === "BONUS_POINTS") return `${Number(o.value)} bonus Kredo Coins`;
   if (o.kind === "FEE_PERCENT") return `${Number(o.value)}% off the fee${o.max_discount ? `, up to ${fmtINR(o.max_discount, { decimals: 0 })}` : ""}`;
   return `${fmtINR(o.value, { decimals: 0 })} off the fee`;
 }
@@ -123,7 +123,7 @@ function History() {
   useEffect(() => { load(1); }, [load]);
   if (error) return <Banner tone="error">{error}</Banner>;
   if (!d) return <Skeleton className="h-40" />;
-  if (!rows.length) return <EmptyState icon={Sparkles} title="No points yet" text="Pay a bill to start earning." />;
+  if (!rows.length) return <EmptyState icon={Sparkles} title="No Kredo Coins yet" text="Pay a bill to start earning." />;
   return (
     <Card className="p-4 sm:p-6">
       <ul className="divide-y divide-line">

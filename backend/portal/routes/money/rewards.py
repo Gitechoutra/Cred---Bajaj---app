@@ -7,7 +7,7 @@ from typing import Optional
 from fastapi import Depends, Request
 
 from portal import db
-from portal.helpers import rewards, scratch
+from portal.helpers import coin_store, rewards, scratch
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required
 from portal.helpers.fees import ALL, FEE_CATEGORIES
@@ -89,7 +89,7 @@ def points_history(request: Request, auth: Auth = Depends(auth_required)):
 def my_offers(auth: Auth = Depends(auth_required)):
     used = (OfferRedemptions.query.filter(OfferRedemptions.user_id == auth.user.user_id, OfferRedemptions.status != 'RELEASED')
             .order_by(OfferRedemptions.created_at.desc()).limit(50).all())
-    return ok({'offers': [serialize_offer(o, left) for o, left in rewards.live_offers(auth.user.user_id)],
+    return ok({'offers': [serialize_offer(o, left) for o, left in coin_store.visible_offers(auth.user.user_id)],
                'used': [{'title': r.offer.title, 'code': r.offer.code, 'status': r.status, 'discount': money(r.discount), 'points': r.points,
                          'transaction_id': r.txn_ref, 'used_at': iso(r.created_at)} for r in used]})
 

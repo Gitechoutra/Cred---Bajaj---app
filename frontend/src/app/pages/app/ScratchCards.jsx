@@ -4,7 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { fmtDate } from "../../utils/format";
 import { Badge, Banner, Button, Card, EmptyState, Skeleton, useToast } from "../../components/ui";
 
-const pts = (n) => `${Number(n).toLocaleString("en-IN")} point${Math.abs(n) === 1 ? "" : "s"}`;
+const pts = (n) => `${Number(n).toLocaleString("en-IN")} Kredo Coin${Math.abs(n) === 1 ? "" : "s"}`;
 const day = (iso) => fmtDate(iso.slice(0, 10));
 const STATUS = { EXPIRED: ["neutral", "Expired"], VOID: ["neutral", "Payment refunded"] };
 
@@ -138,7 +138,7 @@ function Face({ card, shown, bare }) {
   ) : shown.won ? (
     <><Sparkles className="w-6 h-6 text-accent mx-auto" aria-hidden /><span className="block text-2xl font-extrabold text-fg tabular mt-1">{pts(shown.points)}</span><span className="block text-xs text-muted">added to your balance</span></>
   ) : (
-    <span className="text-sm text-muted">No points on this card.<br />Better luck next time.</span>
+    <span className="text-sm text-muted">No coins on this card.<br />Better luck next time.</span>
   );
   if (bare) return <div role="status">{body}</div>;
   return (
