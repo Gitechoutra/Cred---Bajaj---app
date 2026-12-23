@@ -14,14 +14,15 @@ import '../ui/kit.dart';
 import '../ui/parts.dart';
 import '../ui/shared.dart';
 import 'bills.dart';
+import 'extras.dart';
 
 // ── Frame: top bar and bottom bar ──
 const _tabs = [
   ('/dashboard', 'Home', LucideIcons.house, ['/dashboard/loans', '/dashboard/tracked', '/dashboard/insights']),
   ('/dashboard/cards', 'Cards', LucideIcons.creditCard, <String>[]),
-  ('/dashboard/scanner', 'Scan', LucideIcons.scanLine, <String>[]),
+  ('pay', 'Pay', LucideIcons.wallet, ['/dashboard/scanner', '/dashboard/bill-pay', '/dashboard/self-transfer', '/dashboard/autopay']),
   ('/dashboard/rewards', 'Rewards', LucideIcons.gift, <String>[]),
-  ('/dashboard/history', 'History', LucideIcons.history, <String>[]),
+  ('/dashboard/settings', 'Profile', LucideIcons.userRound, ['/dashboard/profile']),
 ];
 
 class AppShell extends StatefulWidget {
@@ -80,7 +81,7 @@ class _AppShellState extends State<AppShell> with Loads {
               height: 66,
               child: Row(children: [
                 for (final t in _tabs)
-                  Expanded(
+                  if (t.$1 == 'pay') Expanded(child: _payButton(context, on(t))) else Expanded(
                     child: Semantics(
                       button: true,
                       selected: on(t),
@@ -88,8 +89,8 @@ class _AppShellState extends State<AppShell> with Loads {
                         onTap: () => context.go(t.$1),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                           AnimatedContainer(
-                            duration: Duration(milliseconds: context.calm ? 0 : 260),
-                            curve: Curves.easeOutBack,
+                            duration: context.calm ? Duration.zero : Motion.fast,
+                            curve: Motion.ease,
                             width: on(t) ? 52 : 34,
                             height: 32,
                             decoration: BoxDecoration(color: on(t) ? c.accentSoft : Colors.transparent, borderRadius: BorderRadius.circular(16)),
@@ -109,6 +110,44 @@ class _AppShellState extends State<AppShell> with Loads {
     );
   }
 
+  /// The raised centre button: opens the Pay sheet.
+  Widget _payButton(BuildContext context, bool active) {
+    final c = context.c;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: 'Pay',
+      excludeSemantics: true,
+      child: InkResponse(
+        onTap: () => openPaySheet(context),
+        radius: 34,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          // Same footprint as the other tabs; the circle rises above the bar without changing its height.
+          SizedBox(
+            height: 32,
+            child: OverflowBox(
+              maxHeight: 50,
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: c.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.surface, width: 3),
+                  boxShadow: c.dark ? null : const [BoxShadow(color: Color(0x290A0F0D), blurRadius: 14, offset: Offset(0, 6), spreadRadius: -4)],
+                ),
+                child: Icon(LucideIcons.wallet, size: 22, color: c.onPrimary),
+              ),
+            ),
+          ),
+          const Gap(3),
+          MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: T('Pay', size: 11.5, w: 600, color: active ? c.accent : c.muted, max: 1)),
+        ]),
+      ),
+    );
+  }
+
   Widget _top(IconData icon, String label, String to, {int badge = 0}) => IconButton(
         onPressed: () => context.push(to),
         tooltip: label,
@@ -124,6 +163,7 @@ class _AppShellState extends State<AppShell> with Loads {
           });
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         go(LucideIcons.settings, 'Settings', '/dashboard/settings'),
+        go(LucideIcons.history, 'History', '/dashboard/history'),
         go(LucideIcons.gift, 'Rewards & offers', '/dashboard/rewards'),
         go(LucideIcons.chartColumn, 'Insights', '/dashboard/insights'),
         go(LucideIcons.landmark, 'Loans & EMIs', '/dashboard/loans'),
@@ -197,10 +237,19 @@ class _HomeScreenState extends State<HomeScreen> with Loads {
     final hello = now.hour < 12 ? 'Good morning' : now.hour < 17 ? 'Good afternoon' : 'Good evening';
     return KPage(onRefresh: load, gap: 28, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Muted('$hello,'), Heading(auth.firstName.isEmpty ? 'Welcome back' : auth.firstName, size: 26)])),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Muted('$hello,'),
+            Heading(auth.firstName.isEmpty ? 'Welcome back' : auth.firstName, size: 26),
+            MemberLine(rewards: (money?['rewards'] as Map?)?.cast<String, dynamic>(), failed: moneyFailed),
+          ]),
+        ),
         Muted('${weekdays[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}', size: 13),
       ]),
+      QuickActions(cards: cards),
       if (money != null || !moneyFailed) DueSlip(money: money, cards: cards),
+      CardsCarousel(cards: cards),
+      const ReminderCard(),
       BillsHome(catalogue: catalogue, failed: billsFailed, overview: overview, saved: saved ?? const []),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Heading('Money transfer'),
@@ -282,7 +331,7 @@ class _HomeScreenState extends State<HomeScreen> with Loads {
         tile('/dashboard/loans', LucideIcons.landmark, 'Loans & EMIs', loans > 0 ? inr(l['outstanding']) : '—', loans > 0 ? (late > 0 ? '$late overdue' : '${inr(l['monthly_emi'])} a month') : 'Add a loan or EMI', alert: late > 0),
         tile('/dashboard/insights', LucideIcons.chartColumn, 'Spent this month', inr(s['month']),
             (toNum(s['previous']) ?? 0) > 0 ? '${inr(s['previous'])} last month' : d['credit_score'] != null ? 'Credit score ${d['credit_score']['score']}' : 'See insights'),
-        tile('/dashboard/rewards', LucideIcons.gift, 'Rewards', '${groupIn(toNum(r['points']) ?? 0)} pts', offers > 0 ? '${plural(offers, 'offer')} for you' : 'Points and invites'),
+        tile('/dashboard/rewards', LucideIcons.gift, 'Kredo Coins', groupIn(toNum(r['points']) ?? 0), offers > 0 ? '${plural(offers, 'offer')} for you' : 'Coins, coupons and invites'),
       ];
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const Heading('Your money'), const Gap(14), grid(tiles)]);
@@ -653,7 +702,10 @@ class _TransactionsState extends State<Transactions> with Loads {
     'TRANSFER': ('No transfers yet', 'Transfers from your credit card to your bank account appear here.'),
     'LOAN': ('No loan payments recorded', 'EMIs and prepayments you record on your loans appear here.'),
   };
+  static const _views = {'all': '', 'spent': 'SUCCESSFUL', 'refunds': 'REFUND_INITIATED,PARTIALLY_REFUNDED,REFUNDED'};
   Map<String, String> f = {};
+  String view = 'all', layout = 'list';
+  final Set<String> shut = {};
   bool open = false, more = false;
   Json? data;
   List<Json> rows = [];
@@ -670,10 +722,52 @@ class _TransactionsState extends State<Transactions> with Loads {
   String get query => Uri(queryParameters: {
         if (widget.kind.isNotEmpty) 'kind': widget.kind,
         if (widget.cardId.isNotEmpty) 'card_id': widget.cardId,
+        if (_views[view]!.isNotEmpty) 'status': _views[view]!,
         for (final e in f.entries)
           if (e.value.trim().isNotEmpty) e.key: e.value.trim(),
       }).query;
   int get active => f.entries.where((e) => e.key != 'q' && e.value.isNotEmpty).length;
+
+  /// Loaded transactions grouped by category; each group opens and closes.
+  Widget _groups() {
+    final c = context.c, groups = <String, (String, String?, List<Json>)>{};
+    for (final t in rows) {
+      final k = '${t['category'] ?? 'OTHER'}';
+      final g = groups[k] ??= ('${t['category_name'] ?? 'Other'}', t['emoji'] as String?, <Json>[]);
+      g.$3.add(t);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final e in groups.entries)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Container(
+            decoration: BoxDecoration(border: Border.all(color: c.line), borderRadius: BorderRadius.circular(14)),
+            clipBehavior: Clip.antiAlias,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Semantics(
+                button: true,
+                expanded: !shut.contains(e.key),
+                child: InkWell(
+                  onTap: () => setState(() => shut.contains(e.key) ? shut.remove(e.key) : shut.add(e.key)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    child: Row(children: [
+                      IconTile(LucideIcons.receiptText, emoji: e.value.$2, size: 32),
+                      const Gap(10),
+                      Expanded(child: T(e.value.$1, w: 600)),
+                      Pill('${e.value.$3.length}'),
+                      const Gap(6),
+                      AnimatedRotation(turns: shut.contains(e.key) ? 0 : 0.5, duration: context.calm ? Duration.zero : Motion.fast, curve: Motion.ease, child: Icon(LucideIcons.chevronDown, size: 18, color: c.muted)),
+                    ]),
+                  ),
+                ),
+              ),
+              if (!shut.contains(e.key)) Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Lined([for (final t in e.value.$3) MoneyRow(t)])),
+            ]),
+          ),
+        ),
+    ]);
+  }
 
   @override
   Future<void> load([int page = 1]) async {
@@ -705,12 +799,28 @@ class _TransactionsState extends State<Transactions> with Loads {
     List<Option> opts(String key, String label) => [('', 'Any'), for (final x in jsonList(d?[key])) ('${x['code']}', '${x[label]}')];
     Widget pair(Widget a, Widget b) => Padding(padding: const EdgeInsets.only(top: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const Gap(10), Expanded(child: b)]));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SearchField(value: f['q'] ?? '', placeholder: 'Search name or transaction ID', onChanged: (v) => set('q', v)),
+      Segmented(full: true, value: view, tabs: const [('all', 'All'), ('spent', 'Spent'), ('refunds', 'Refunds')], onChanged: (v) {
+        setState(() => view = v);
+        load();
+      }),
+      const Gap(10),
+      SearchField(value: f['q'] ?? '', placeholder: 'Search merchant, category or amount', onChanged: (v) => set('q', v)),
       const Gap(10),
       Row(children: [
         KButton('Filters${active > 0 ? ' ($active)' : ''}', kind: 'secondary', small: true, icon: LucideIcons.slidersHorizontal, onTap: () => setState(() => open = !open)),
         const Gap(8),
         DownloadButton(path: '/transactions/export${q.isEmpty ? '' : '?$q'}', name: 'kredo-transactions.csv', label: 'CSV', icon: LucideIcons.download, small: true, enabled: rows.isNotEmpty),
+        const Spacer(),
+        Semantics(
+          button: true,
+          label: layout == 'list' ? 'Group by category' : 'Show as a list',
+          excludeSemantics: true,
+          child: IconButton(
+            tooltip: layout == 'list' ? 'By category' : 'List',
+            onPressed: () => setState(() => layout = layout == 'list' ? 'groups' : 'list'),
+            icon: Icon(layout == 'list' ? LucideIcons.layoutGrid : LucideIcons.list, size: 19, color: context.c.muted),
+          ),
+        ),
       ]),
       if (open)
         Container(
@@ -733,10 +843,12 @@ class _TransactionsState extends State<Transactions> with Loads {
       else if (rows.isEmpty)
         active > 0 || (f['q'] ?? '').isNotEmpty
             ? const Empty(icon: LucideIcons.search, title: 'No transactions match', text: 'Try different words or clear the filters.')
+            : view != 'all'
+            ? Empty(icon: LucideIcons.receiptText, title: view == 'spent' ? 'No successful payments yet' : 'No refunds', text: view == 'spent' ? 'Payments that went through appear here.' : 'Refunds of failed or cancelled payments appear here.')
             : Empty(icon: LucideIcons.receiptText, title: _empty[widget.kind]!.$1, text: _empty[widget.kind]!.$2)
       else ...[
         Muted('${plural(toNum(d['total']) ?? rows.length, 'transaction')}${(toNum(d['successful_total']) ?? 0) > 0 ? ' · ${fmtINR(d['successful_total'])} successful' : ''}', size: 12),
-        Lined([for (final t in rows) MoneyRow(t)]),
+        if (layout == 'groups') _groups() else Lined([for (final t in rows) MoneyRow(t)]),
         if ((toNum(d['page']) ?? 1) < (toNum(d['pages']) ?? 1))
           Center(child: KButton('Load more', kind: 'secondary', small: true, loading: more, onTap: () {
             setState(() => more = true);

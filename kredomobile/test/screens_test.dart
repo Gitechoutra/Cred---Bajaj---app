@@ -64,6 +64,8 @@ final inside = <String, String>{
   'loan-phone': '/dashboard/tracked/${ids['phone']}',
   'rewards': '/dashboard/rewards',
   'rewards-cards': '/dashboard/rewards?tab=cards',
+  'rewards-offers': '/dashboard/rewards?tab=offers',
+  'card-insights': '/dashboard/cards/${ids['card']}',
   'insights': '/dashboard/insights',
   'history': '/dashboard/history',
   'history-scans': '/dashboard/history?tab=scan',
@@ -231,7 +233,12 @@ void main() {
       'press-edit-loan': ('/dashboard/tracked/${ids['loan']}', ['Edit']),
       'press-add-score': ('/dashboard/insights', ['Add score']),
       'press-filters': ('/dashboard/history', ['Filters']),
-      'press-reward-history': ('/dashboard/rewards', ['History']),
+      'press-reward-history': ('/dashboard/rewards', ['Coins history']),
+      'press-pay-sheet': ('/dashboard', ['Pay']),
+      'press-card-insights-tab': ('/dashboard/cards/${ids['card']}', ['Insights']),
+      'press-card-transactions-tab': ('/dashboard/cards/${ids['card']}', ['Transactions']),
+      'press-history-spent': ('/dashboard/history', ['Spent']),
+      'press-history-refunds': ('/dashboard/history', ['Refunds']),
       'press-invite': ('/dashboard/rewards', ['Invite']),
       'press-scratch-reveal': ('/dashboard/rewards?tab=cards', ['Reveal without scratching']),
       'press-add-bank': ('/dashboard/bill-pay/bank-accounts', ['Add a bank account']),
@@ -242,7 +249,7 @@ void main() {
       'press-edit-profile': ('/dashboard/settings', ['Edit profile']),
       'press-change-mobile': ('/dashboard/settings', ['Change']),
     }.entries) {
-      testWidgets(e.key, (t) => visit(t, e.key, e.value.$1, size: Size(390, e.value.$1.endsWith('cards') || e.value.$1.endsWith('insights') ? 2200 : 900), taps: e.value.$2));
+      testWidgets(e.key, (t) => visit(t, e.key, e.value.$1, size: Size(390, e.value.$1.endsWith('cards') || e.value.$1.endsWith('insights') || e.key == 'press-more-bills' ? 2200 : 900), taps: e.value.$2));
     }
   });
   group('covers', () {

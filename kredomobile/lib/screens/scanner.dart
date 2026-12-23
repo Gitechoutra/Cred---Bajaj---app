@@ -16,6 +16,7 @@ import '../core/format.dart';
 import '../core/upi.dart';
 import '../ui/kit.dart';
 import 'cards.dart' show twoUp;
+import 'extras.dart' show FavStar, PayeesCard, favourites;
 import 'home.dart' show Avatar;
 
 class ScannerScreen extends StatefulWidget {
@@ -43,6 +44,7 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
       if (text != null && state == 'scanning') found(text);
     });
     loadRecent();
+    favourites.load();
   }
 
   @override
@@ -59,7 +61,7 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
   }
 
   Future<void> loadRecent() async {
-    final r = await auth.api('/scan/payments?limit=6');
+    final r = await auth.api('/scan/payments?limit=20');
     if (mounted) setState(() => recent = jsonList(r.data['payments']));
   }
 
@@ -129,15 +131,17 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
     } catch (_) {
       return toast('error', 'No UPI app was found on this phone. Install one (Google Pay, PhonePe, BHIM…) or copy the UPI ID.');
     }
-    // Recorded for history only once the UPI app has opened; this never says the payment worked.
-    await auth.post('/scan/payments', {'payee_vpa': p.vpa, 'payee_name': p.name, 'merchant_code': p.merchantCode, 'amount': p.amount ?? amount, 'note': p.note});
-    loadRecent();
+    // Recorded for history only once the UPI app has opened, without holding it up. This never says the payment worked.
+    auth.post('/scan/payments', {'payee_vpa': p.vpa, 'payee_name': p.name, 'merchant_code': p.merchantCode, 'amount': p.amount ?? amount, 'note': p.note}).then((_) => loadRecent());
   }
 
   @override
   Widget build(BuildContext context) => KPage(title: 'Scan & pay', text: 'Scan a UPI QR code and pay with your UPI app.', children: [
         KCard(pad: const EdgeInsets.all(16), child: result == null ? _camera() : _result(result!)),
-        _recentCard(),
+        PayeesCard(recent: recent, onPay: (vpa) {
+          if (state == 'scanning') stop();
+          show(upiFromId(vpa));
+        }),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Icon(LucideIcons.info, size: 15, color: context.c.subtle),
           const Gap(8),
@@ -245,7 +249,7 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(color: c.surface2, border: Border.all(color: c.line), borderRadius: BorderRadius.circular(24)),
           child: Column(children: [
-            Avatar(p.name ?? p.vpa, size: 64),
+            Stack(clipBehavior: Clip.none, children: [Avatar(p.name ?? p.vpa, size: 64), Positioned(right: -44, top: 8, child: FavStar(p.vpa, name: p.name))]),
             const Gap(14),
             const Muted('Paying', size: 12),
             T(p.name ?? (q.manual ? 'UPI ID' : 'Unnamed payee'), size: 18, w: 700, align: TextAlign.center),
@@ -305,16 +309,6 @@ class _ScannerScreenState extends State<ScannerScreen> with WidgetsBindingObserv
       KButton('Scan again', icon: LucideIcons.scanLine, full: true, onTap: again),
     ]);
   }
-
-  Widget _recentCard() => KCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Heading('Recent payees', size: 16),
-          const Gap(4),
-          if (recent == null) const Bone(56)
-          else if (recent!.isEmpty) const Muted('Payees you scan will appear here.')
-          else Lined([for (final r in recent!) LineItem(title: '${r['payee_name'] ?? r['payee_vpa']}', sub: '${r['payee_vpa']}', mono: true, trailing: AmountBlock(r['amount'] == null ? '—' : fmtINR(r['amount']), fmtDateTime(r['created_at'])))]),
-        ]),
-      );
 }
 
 /// The aiming square, with a line that sweeps while scanning.

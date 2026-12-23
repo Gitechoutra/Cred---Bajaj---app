@@ -9,6 +9,7 @@ import 'core/api.dart';
 import 'screens/account.dart';
 import 'screens/bills.dart';
 import 'screens/cards.dart';
+import 'screens/extras.dart' show CardInsightsScreen;
 import 'screens/help.dart';
 import 'screens/home.dart';
 import 'screens/insights.dart';
@@ -75,7 +76,7 @@ GoRouter makeRouter() {
         routes: [
           _page('/dashboard', (_) => const HomeScreen(), routes: [
             _page('search', (_) => const SearchScreen()),
-            _page('cards', (_) => const CardsScreen(), routes: [_page('pay', (_) => const PayCardBillsScreen())]),
+            _page('cards', (_) => const CardsScreen(), routes: [_page('pay', (_) => const PayCardBillsScreen()), _page(':id', (s) => CardInsightsScreen(id: s.pathParameters['id']!))]),
             _page('autopay', (_) => const AutopayScreen()),
             _page('loans', (_) => const LoansScreen()),
             _page('tracked/:id', (s) => TrackedLoanScreen(id: s.pathParameters['id']!)),

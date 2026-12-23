@@ -15,6 +15,7 @@ import 'bills.dart' show DarkPanel;
 import 'cards.dart' show FormKit, Meter, SheetForm, Utilization;
 import 'home.dart' show DueList;
 import 'scratch.dart' show ScratchCardsTab;
+import 'extras.dart' show CoinStoreTab;
 
 String _day(dynamic iso) => fmtDate('${iso ?? ''}'.split('T').first);
 Widget _panel(String title, List<Widget> children, {Widget? side}) => KCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Row(children: [Expanded(child: Heading(title)), ?side]), const Gap(4), ...children]));
@@ -249,7 +250,7 @@ class _MonthBarsState extends State<MonthBars> {
 }
 
 // ── Rewards ──
-String _pts(dynamic n) => '${groupIn(toNum(n) ?? 0)} point${(toNum(n) ?? 0).abs() == 1 ? '' : 's'}';
+String _pts(dynamic n) => '${groupIn(toNum(n) ?? 0)} Kredo Coin${(toNum(n) ?? 0).abs() == 1 ? '' : 's'}';
 
 class RewardsScreen extends StatefulWidget {
   final String tab;
@@ -261,7 +262,7 @@ class RewardsScreen extends StatefulWidget {
 class _RewardsScreenState extends State<RewardsScreen> with Loads {
   Json? r, offers, history;
   List<Json> rows = [];
-  late String tab = widget.tab == 'cards' ? 'cards' : 'offers';
+  late String tab = const ['offers', 'cards', 'history', 'invite'].contains(widget.tab) ? widget.tab : 'foryou';
   String error = '', code = '', codeError = '';
   bool busy = false;
 
@@ -294,34 +295,36 @@ class _RewardsScreenState extends State<RewardsScreen> with Loads {
       final rules = x!['rules'] as Map, exp = x['expiring'] as Map, list = jsonList(offers!['offers']), least = toNum(rules['min_redeem_points']) ?? 0, cap = toNum(rules['max_points_per_payment']) ?? 0;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         DarkPanel(pad: 22, children: [
-          const Row(children: [Icon(LucideIcons.sparkles, size: 16, color: Color(0xCCB3FFEA)), Gap(8), T('YOUR POINTS', size: 12, w: 600, ls: 1.6, color: Color(0xCCB3FFEA))]),
+          const Row(children: [Icon(LucideIcons.sparkles, size: 16, color: Color(0xCCB3FFEA)), Gap(8), T('KREDO COINS', size: 12, w: 600, ls: 1.6, color: Color(0xCCB3FFEA))]),
           CountUp(toNum(x['balance']) ?? 0, format: (v) => groupIn(v.round()), style: kText(size: 38, w: 800, color: Colors.white, spacing: -1)),
           if ((toNum(rules['point_value_inr']) ?? 0) > 0) T('Worth ${fmtINR(x['worth'])} off your fees', color: Colors.white70),
           const Gap(12),
           T(
               x['enabled'] != true
-                  ? 'Rewards are paused right now. Your points are safe.'
+                  ? 'Rewards are paused right now. Your coins are safe.'
                   : 'Earn ${rules['points_per_100']} per ₹100 of bills paid${cap > 0 ? ', up to $cap a payment' : ''}. Use ${least > 1 ? '$least or more ' : 'them '}when you review a payment.',
               color: Colors.white70, h: 1.4),
           if ((toNum(exp['points']) ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 8), child: T('${_pts(exp['points'])} expire from ${_day(exp['on'])}', color: const Color(0xFFF6E7B4))),
         ]),
         const Gap(18),
-        Segmented(full: true, value: tab, tabs: [('offers', 'Offers ${list.length}'), ('cards', (toNum(x['scratch_cards']) ?? 0) > 0 ? 'Cards ${x['scratch_cards']}' : 'Cards'), ('history', 'History'), ('invite', 'Invite')], onChanged: (t) {
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Segmented(value: tab, tabs: [('foryou', 'For you'), ('offers', 'Offers ${list.length}'), ('cards', (toNum(x['scratch_cards']) ?? 0) > 0 ? 'Scratch ${x['scratch_cards']}' : 'Scratch cards'), ('history', 'Coins history'), ('invite', 'Invite')], onChanged: (t) {
           setState(() => tab = t);
           if (t == 'history') page(1);
-        }),
+        })),
         const Gap(18),
-        if (tab == 'offers') ..._offers(list, jsonList(offers!['used'])) else if (tab == 'cards') ScratchCardsTab(onChange: load) else if (tab == 'history') _history() else ..._invite((x['referral'] as Map).cast<String, dynamic>()),
+        if (tab == 'foryou') CoinStoreTab(onChange: load) else if (tab == 'offers') ..._offers(list, jsonList(offers!['used'])) else if (tab == 'cards') ScratchCardsTab(onChange: load) else if (tab == 'history') _history() else ..._invite((x['referral'] as Map).cast<String, dynamic>()),
       ]);
     }
 
-    return KPage(back: ('/dashboard', 'Home'), title: 'Rewards & offers', text: 'Points from your payments, coupons that cut your fees, and friends you invite.', onRefresh: load, children: [
+    return KPage(back: ('/dashboard', 'Home'), title: 'Rewards & offers', text: 'Kredo Coins from your payments, coupons that cut your fees, and friends you invite.', onRefresh: load, children: [
       if (error.isNotEmpty) LoadError(error, load) else if (x == null) const Bones(2, 170) else body(),
     ]);
   }
 
   static String _value(Json o) => switch (o['kind']) {
-        'BONUS_POINTS' => '${(toNum(o['value']) ?? 0).round()} bonus points',
+        'BONUS_POINTS' => '${(toNum(o['value']) ?? 0).round()} bonus Kredo Coins',
         'FEE_PERCENT' => '${groupIn(toNum(o['value']) ?? 0)}% off the fee${o['max_discount'] != null ? ', up to ${inr(o['max_discount'])}' : ''}',
         _ => '${inr(o['value'])} off the fee',
       };
@@ -363,7 +366,7 @@ class _RewardsScreenState extends State<RewardsScreen> with Loads {
   Widget _history() {
     final d = history, c = context.c;
     if (d == null) return const Bone(170);
-    if (rows.isEmpty) return const Empty(icon: LucideIcons.sparkles, title: 'No points yet', text: 'Pay a bill to start earning.');
+    if (rows.isEmpty) return const Empty(icon: LucideIcons.sparkles, title: 'No Kredo Coins yet', text: 'Pay a bill to start earning.');
     return KCard(
       child: Column(children: [
         Lined([

@@ -116,6 +116,9 @@ def test_record(app, sent_otps, cashfree, biller, transfers):  # noqa: F811
     _ok(c.post('/v1/autopay', json={'card_id': one, 'amount_rule': 'TOTAL', 'max_amount': '50000', 'days_before': 2}, headers=h), 201)
     get('/autopay')
     get('/notifications')
+    post('/scan/favourites', {'payee_vpa': 'shop@okaxis', 'payee_name': 'Corner Shop'})
+    for path in ('/rewards/store', '/scan/favourites', f'/cards/{one}/insights'):
+        get(path)
     for path in ('/card-providers', '/cards/providers', '/authentication/onboarding'):
         r = c.get('/v1' + path, headers=h)
         if r.status_code == 200:

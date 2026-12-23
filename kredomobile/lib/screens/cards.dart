@@ -12,6 +12,12 @@ import '../ui/shared.dart';
 import 'bills.dart' show payCardPath;
 
 Json _bank(Json card) => (card['provider'] as Map).cast<String, dynamic>();
+
+/// The card details form in a sheet, for screens outside Cards (the card insights page). Gives back the saved message.
+Future<String?> editCardDetails(BuildContext context, Json c) {
+  final lock = ValueNotifier(false);
+  return showSheet<String>(context, title: 'Card details', subtitle: '${_bank(c)['name']} ${c['masked_number']}', busy: lock, builder: (_) => _DetailsForm(c, lock));
+}
 int _left(Json bill) => (toNum(bill['days_left']) ?? 0).toInt();
 bool _open(Json card) => card['bill'] != null && card['bill']['status'] != 'PAID';
 
@@ -247,6 +253,7 @@ class _CardsScreenState extends State<CardsScreen> with Loads {
         ],
         Wrap(spacing: 16, children: [
           KButton(c['credit_limit'] != null ? 'Card details' : 'Add limit and details', kind: 'link', onTap: () => details(c)),
+          KButton('View card insights', kind: 'link', onTap: () => context.push('/dashboard/cards/$id')),
           KButton('Payments', kind: 'link', onTap: () => context.push('/dashboard/history?card=$id')),
           if (c['is_primary'] != true) KButton('Make primary', kind: 'link', loading: busy == id, onTap: () => primary(c)),
           KButton('Remove', kind: 'link', onTap: () => remove(c)),
