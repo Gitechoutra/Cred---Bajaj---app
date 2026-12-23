@@ -603,7 +603,9 @@ class KSelect extends StatelessWidget {
   final List<Option> options;
   final ValueChanged<String> onChanged;
   final bool optional, enabled;
-  const KSelect({super.key, this.label, this.hint, this.error, required this.value, this.placeholder = 'Choose', required this.options, required this.onChanged, this.optional = false, this.enabled = true});
+  /// Optional picture beside each option (and the chosen one), e.g. an operator's badge.
+  final Widget Function(Option o)? leading;
+  const KSelect({super.key, this.label, this.hint, this.error, required this.value, this.placeholder = 'Choose', required this.options, required this.onChanged, this.optional = false, this.enabled = true, this.leading});
 
   @override
   Widget build(BuildContext context) {
@@ -626,12 +628,13 @@ class KSelect extends StatelessWidget {
                   ? null
                   : () async {
                       FocusScope.of(context).unfocus();
-                      final v = await showSheet<String>(context, title: label ?? placeholder, builder: (_) => _Options(options, value));
+                      final v = await showSheet<String>(context, title: label ?? placeholder, builder: (_) => _Options(options, value, leading));
                       if (v != null) onChanged(v);
                     },
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: Row(children: [
+                  if (chosen != null && leading != null) ...[leading!(chosen), const Gap(10)],
                   Expanded(child: T(chosen?.$2 ?? placeholder, size: 15, color: chosen == null ? c.subtle : c.fg, max: 1)),
                   Icon(LucideIcons.chevronDown, size: 17, color: c.muted),
                 ]),
@@ -647,7 +650,8 @@ class KSelect extends StatelessWidget {
 class _Options extends StatefulWidget {
   final List<Option> options;
   final String value;
-  const _Options(this.options, this.value);
+  final Widget Function(Option o)? leading;
+  const _Options(this.options, this.value, this.leading);
   @override
   State<_Options> createState() => _OptionsState();
 }
@@ -668,6 +672,7 @@ class _OptionsState extends State<_Options> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
             child: Row(children: [
+              if (widget.leading != null) ...[widget.leading!(o), const Gap(12)],
               Expanded(child: T(o.$2, size: 15, w: o.$1 == widget.value ? 700 : 400)),
               if (o.$1 == widget.value) Icon(LucideIcons.check, size: 18, color: c.primary),
             ]),

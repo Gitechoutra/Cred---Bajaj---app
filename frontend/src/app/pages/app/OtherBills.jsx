@@ -31,6 +31,12 @@ export const TRANSFER_STATE = {
 const OPEN = ["CREATED", "PROCESSING"];
 const BANK_ACCOUNTS = "/dashboard/bill-pay/bank-accounts";
 
+/** Shown wherever transfers can be started while only practice mode is on. */
+export function PracticeBanner({ cfg }) {
+  if (!cfg?.practice) return null;
+  return <Banner tone="warn" icon={AlertTriangle} title="Test – no money sent">{cfg.practice_note}</Banner>;
+}
+
 export function useTransferConfig() {
   const { api } = useAuth();
   const [cfg, setCfg] = useState(null);
@@ -73,6 +79,7 @@ export function OtherBillsPage() {
           <Banner tone="warn" icon={AlertTriangle} title="Credit card to bank transfers aren't available">{cfg.reason}</Banner>
         </div>
       )}
+      {cfg?.practice && <div className="mb-6"><PracticeBanner cfg={cfg} /></div>}
 
       {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner> : (
         <Card className="p-4 sm:p-6">
@@ -133,6 +140,7 @@ export function TransferRow({ t }) {
           <span className="block text-sm font-bold text-fg truncate group-hover:text-accent tabular">{fmtINR(t.amount)}{t.bill.name ? ` · ${t.bill.name}` : ""}</span>
           <span className="block text-xs text-muted truncate">Card {t.card.masked_number} → Bank {t.bank_account.masked_number} · {fmtDateTime(t.created_at)}</span>
         </span>
+        {t.test && <Badge tone="warning">Test</Badge>}
         <Badge tone={st.tone}>{st.label}</Badge>
         <ChevronRight className="w-4 h-4 text-subtle shrink-0" aria-hidden />
       </Link>
@@ -213,6 +221,7 @@ export function TransferDialog({ bill = null, category = null, cfg, onClose }) {
         </div>
       ) : review ? (
         <div className="space-y-4">
+          <PracticeBanner cfg={cfg} />
           <div className="rounded-2xl border border-line bg-surface-2 p-4">
             {review.for && <Row k="For" v={review.for} />}
             <Row k="From card" v={review.card.masked_number} />
@@ -252,7 +261,7 @@ export function TransferDialog({ bill = null, category = null, cfg, onClose }) {
               <div className="space-y-2">
                 {banks.map((b) => (
                   <Choice key={b.id} name="bank" checked={bankId === b.id} onChange={() => setBankId(b.id)}
-                    icon={Landmark} title={`${b.bank_name || b.ifsc} ${b.masked_number}`} sub={`${b.holder_name} · Verified`} />
+                    icon={Landmark} title={`${b.bank_name || b.ifsc} ${b.masked_number}`} sub={`${b.holder_name} · ${b.test ? "Test only – not checked by a bank" : "Verified"}`} />
                 ))}
                 {adding ? (
                   <BankAccountForm onCancel={() => setAdding(false)}
@@ -382,7 +391,7 @@ export function CategoryTransferPanel({ cat, bill = null }) {
             <ShieldCheck className="w-4 h-4 text-mint-600 shrink-0" aria-hidden />
             <span>
               {fmtINR(cfg.limits.min, { decimals: 0 })} – {fmtINR(cfg.limits.max, { decimals: 0 })} per transfer · {fmtINR(cfg.limits.daily, { decimals: 0 })} a day
-              {Number(cfg.fee_percent) > 0 ? ` · ${Number(cfg.fee_percent)}% fee` : ""}. You authorise every charge on the provider's secure page — your card number, CVV and PIN never reach Kredo.
+              {Number(cfg.fee_percent) > 0 ? ` · ${Number(cfg.fee_percent)}% fee` : ""}. {cfg.practice ? "Test mode – no card is charged and no money is sent." : "You authorise every charge on the provider's secure page — your card number, CVV and PIN never reach Kredo."}
             </span>
           </p>
         )
@@ -442,6 +451,7 @@ export function BankAccountsPage() {
       {cfg && !available && (
         <div className="mb-6"><Banner tone="warn" icon={AlertTriangle} title="Credit card to bank transfers aren't available">{cfg.reason} Accounts can't be added or updated until then.</Banner></div>
       )}
+      {cfg?.practice && <div className="mb-6"><PracticeBanner cfg={cfg} /></div>}
 
       <Card className="p-4 sm:p-6 max-w-3xl">
         {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner>
@@ -464,7 +474,7 @@ export function BankAccountsPage() {
                           <p className="text-sm font-bold text-fg truncate tabular">{b.bank_name || b.ifsc} {b.masked_number}</p>
                           <p className="text-xs text-muted truncate">{b.holder_name} · IFSC {b.ifsc}</p>
                           <p className="text-xs text-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <Badge tone="success">Verified{b.verified_at ? ` ${fmtDate(b.verified_at)}` : ""}</Badge>
+                            {b.test ? <Badge tone="warning">Test only – not checked by a bank</Badge> : <Badge tone="success">Verified{b.verified_at ? ` ${fmtDate(b.verified_at)}` : ""}</Badge>}
                             <span>{b.transfers ? `${b.transfers} transfer${b.transfers === 1 ? "" : "s"}` : "Not used yet"}{b.last_used_at ? ` · last ${fmtDate(b.last_used_at)}` : ""}</span>
                           </p>
                         </div>
@@ -526,7 +536,10 @@ export function TransferReceiptPage() {
   }, [api, transferId]);
 
   const st = t ? TRANSFER_STATE[t.status] || TRANSFER_STATE.PROCESSING : null;
-  const message = t && {
+  const message = t && t.test ? ({
+    SUCCESS: "Test transfer finished. No card was charged and no money was sent to your bank.",
+    FAILED: t.failure_reason || "Test transfer declined. No money was moved.",
+  }[t.status] || "Test transfer in progress. No card is charged and no money is sent.") : t && {
     SUCCESS: "The provider confirmed the money was credited to your bank account.",
     PROCESSING: "Your card was charged and the provider is crediting your bank account. This updates automatically — please don't transfer again.",
     CREATED: "Waiting for you to authorise the charge on the provider's secure page.",
@@ -544,6 +557,7 @@ export function TransferReceiptPage() {
               <StatusMark state={{ SUCCESS: "success", FAILED: "failed", CANCELLED: "cancelled" }[t.status] || "pending"} size={t.status === "SUCCESS" ? 96 : 64} />
               <p className="text-3xl font-extrabold text-fg mt-4 tabular">{fmtINR(t.amount)}</p>
               <Badge key={t.status} tone={st.tone} className="pill-in mt-2">{st.label}</Badge>
+              {t.test && <Badge tone="warning" className="mt-2">Test – no money sent</Badge>}
               <p className="text-sm text-muted mt-3 max-w-sm">{message}</p>
             </div>
             <div key={t.status} className="print-lines rounded-2xl border border-line bg-surface-2 p-4">

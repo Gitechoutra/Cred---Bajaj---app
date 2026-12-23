@@ -88,10 +88,17 @@ def _fee_percent():
     return str(rule.percent.normalize()) if rule.kind == 'PERCENT' else '0'
 
 
+PRACTICE = 'sandbox'
+PRACTICE_NOTE = ('Test mode – no money is sent. No card is charged, no bank is credited and bank accounts are not '
+                 'checked with a real bank. Real transfers need an authorised provider.')
+
+
 def availability():
-    if registry.get_provider() is None:
-        return {'available': False, 'reason': TransferNotSupported.user_message, 'code': TransferNotSupported.code}
-    return {'available': True, 'reason': None, 'code': None}
+    p = registry.get_provider()
+    if p is None:
+        return {'available': False, 'reason': TransferNotSupported.user_message, 'code': TransferNotSupported.code, 'practice': False}
+    practice = p.name == PRACTICE
+    return {'available': True, 'reason': None, 'code': None, 'practice': practice, 'practice_note': PRACTICE_NOTE if practice else None}
 
 
 def _not_supported():
@@ -124,7 +131,7 @@ def _usage(user_id):
 def serialize_bank(b):
     return {'id': b.public_id, 'holder_name': b.name_at_bank or b.holder_name, 'bank_name': b.bank_name,
             'masked_number': f'•••• {b.last4}', 'last4': b.last4, 'ifsc': b.ifsc, 'status': b.status,
-            'verified_at': iso(b.verified_at)}
+            'verified_at': iso(b.verified_at), 'test': b.provider == PRACTICE}
 
 
 def serialize_transfer(t, checkout_url=None):
@@ -139,6 +146,7 @@ def serialize_transfer(t, checkout_url=None):
                  'provider_name': (card.provider.short_name or card.provider.name) if card.provider else None},
         'bank_account': {'id': bank.public_id, 'masked_number': f'•••• {bank.last4}', 'ifsc': bank.ifsc,
                          'bank_name': bank.bank_name},
+        'test': t.provider == PRACTICE,
         'provider': t.provider, 'provider_mode': t.provider_mode, 'provider_ref': t.provider_ref,
         'bank_ref': t.bank_ref, 'failure_reason': t.failure_reason, 'verified_via': t.verified_via,
         'created_at': iso(t.created_at), 'completed_at': iso(t.completed_at),
@@ -247,7 +255,8 @@ def _verify_and_save(user, body, replacing=None):
 
         acct_hash = blind_index(f'bank:{ifsc[:4]}:{number}')
         row = BankAccounts.query.filter_by(user_id=user.user_id, account_hash=acct_hash).first()
-        if row is not None and row.status == BankAccountStatus.VERIFIED and row is not replacing:
+        practice_only = row is not None and row.provider == PRACTICE and provider.name != PRACTICE   # re-check it for real
+        if row is not None and row.status == BankAccountStatus.VERIFIED and row is not replacing and not practice_only:
             return fail('This bank account is already added.', 409, code='DUPLICATE')
         if row is not None and row is replacing and holder == (replacing.holder_name or '') and ifsc == replacing.ifsc:
             return fail('Nothing changed — these are the saved details.', 400, code='NO_CHANGE')
@@ -326,6 +335,9 @@ def _validate(user, body):
                                         status=BankAccountStatus.VERIFIED).first()
     if bank is None:
         errors['bank_account_id'] = 'Choose one of your verified bank accounts.'
+    elif bank.provider == PRACTICE and getattr(registry.get_provider(), 'name', None) != PRACTICE:
+        # Added in test mode, where no bank checked it: never usable for a real transfer.
+        errors['bank_account_id'] = 'This account was added in test mode and was never checked by a bank. Remove it and add it again.'
     saved = None
     if body.get('saved_biller_id'):
         saved = SavedBillers.query.filter_by(public_id=str(body['saved_biller_id'])[:32], user_id=user.user_id).first()

@@ -110,6 +110,16 @@ def sync_bill(txn):
 
 
 def sync_transfer(t):
+    if t.provider == 'sandbox':
+        # Practice mode moved no money: nothing goes in the ledger, and the notice says so.
+        if t.status == TransferStatus.SUCCESS:
+            notify(t.user_id, 'PAYMENT', f'PAID:{t.txn_ref}', 'Test transfer finished – no money sent',
+                   f'This was a practice transfer of {_inr(t.amount)}. No card was charged and no bank was credited.',
+                   f'/dashboard/bill-pay/transfers/{t.public_id}')
+        elif t.status == TransferStatus.FAILED:
+            notify(t.user_id, 'PAYMENT', f'FAILED:{t.txn_ref}', 'Test transfer declined', t.failure_reason,
+                   f'/dashboard/bill-pay/transfers/{t.public_id}')
+        return
     if t.status == TransferStatus.SUCCESS:
         _post_collection(t.txn_ref, t, 'TRANSFER_PROVIDER')
         _post_settlement(t.txn_ref, t)

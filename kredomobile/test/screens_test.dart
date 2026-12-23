@@ -238,6 +238,7 @@ void main() {
       'press-self-transfer': ('/dashboard/self-transfer', ['Transfer to my bank']),
       'press-fetch-bill': ('/dashboard/bill-pay/electricity?saved=${ids['power']}', ['Fetch bill']),
       'press-choose-state': ('/dashboard/bill-pay/electricity', ['Select state']),
+      'press-choose-operator': ('/dashboard/bill-pay/mobile_prepaid', ['Select operator']),
       'press-edit-profile': ('/dashboard/settings', ['Edit profile']),
       'press-change-mobile': ('/dashboard/settings', ['Change']),
     }.entries) {

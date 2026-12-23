@@ -629,6 +629,50 @@ Color hexColor(dynamic hex, [Color fallback = const Color(0xFF00614B)]) {
 }
 
 /// The bank's logo, or its initials in its own colour.
+/// A badge for a telecom / DTH operator, in its brand colour. If a logo file the business may use is placed at
+/// frontend/public/operators/<code>.png (e.g. jio.png), that picture is shown instead.
+class OperatorLogo extends StatelessWidget {
+  final String code, name;
+  final double size;
+  const OperatorLogo(this.code, this.name, {super.key, this.size = 32});
+
+  static const _brands = <String, (int, String)>{
+    'JIO': (0xFF0A2885, 'Jio'), 'JIOFIBER': (0xFF0A2885, 'Jio'),
+    'AIRTEL': (0xFFE40000, 'A'), 'AIRTELDTH': (0xFFE40000, 'A'), 'AIRTELFIBER': (0xFFE40000, 'A'),
+    'VI': (0xFFEE2737, 'Vi'), 'BSNL': (0xFF1B75BC, 'B'), 'BSNLFTTH': (0xFF1B75BC, 'B'), 'MTNL': (0xFF005BAA, 'M'),
+    'TATAPLAY': (0xFFB5007A, 'TP'), 'DISHTV': (0xFFE5202E, 'D'), 'D2H': (0xFF6A2C91, 'd2h'), 'SUNDIRECT': (0xFFF26522, 'S'),
+    'ACT': (0xFFE2231A, 'ACT'),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final key = code.split(':').last.toUpperCase();
+    final b = _brands[key];
+    final words = name.replaceAll(RegExp('[^A-Za-z ]'), '').split(' ').where((w) => w.isNotEmpty);
+    final text = b?.$2 ?? words.map((w) => w[0]).take(2).join().toUpperCase();
+    final badge = Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: b == null ? context.c.accentSoft : Color(b.$1), shape: BoxShape.circle),
+      child: Padding(
+        padding: EdgeInsets.all(size * 0.12),
+        child: FittedBox(child: T(text, size: size * 0.38, w: 800, color: b == null ? context.c.accent : Colors.white)),
+      ),
+    );
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: ClipOval(
+          child: Image.network('${auth.client.server}/operators/${key.toLowerCase()}.png', fit: BoxFit.contain, cacheWidth: 128,
+              errorBuilder: (_, _, _) => badge, frameBuilder: (_, child, frame, sync) => frame == null && !sync ? badge : ColoredBox(color: Colors.white, child: child)),
+        ),
+      ),
+    );
+  }
+}
+
 class BankLogo extends StatelessWidget {
   final Json provider;
   final double size;

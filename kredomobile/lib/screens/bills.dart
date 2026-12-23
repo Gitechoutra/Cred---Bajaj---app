@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../core/api.dart';
 import '../core/bills.dart';
@@ -108,7 +109,7 @@ class BillsHome extends StatelessWidget {
         const Muted('Bills are unavailable right now.')
       else
         BillGrid([
-          if (catalogue == null) for (var i = 0; i < 8; i++) const Bone(104)
+          if (catalogue == null) for (var i = 0; i < 8; i++) const Bone(92)
           else ...[
             for (final t in tiles.take(7)) BillTile(emoji: '${t['emoji']}', label: '${t['short_name'] ?? t['name']}', status: _status(t['code']), onTap: () => _pick(context, t)),
             BillTile(icon: LucideIcons.layoutGrid, label: 'More', onTap: () => _all(context)),
@@ -165,7 +166,9 @@ class BillGrid extends StatelessWidget {
       ]);
 }
 
-class BillTile extends StatelessWidget {
+/// A bill type: a small icon over its name. Pressing (or hovering with a mouse) lifts the icon, lights the tile in mint and
+/// springs back on release; with "remove animations" on, only the colour changes.
+class BillTile extends StatefulWidget {
   final String? emoji;
   final IconData? icon;
   final String label;
@@ -173,20 +176,145 @@ class BillTile extends StatelessWidget {
   final VoidCallback onTap;
   const BillTile({super.key, this.emoji, this.icon, required this.label, this.status, required this.onTap});
   @override
+  State<BillTile> createState() => _BillTileState();
+}
+
+class _BillTileState extends State<BillTile> {
+  bool down = false, hover = false, focus = false;
+
+  void press(bool v) {
+    if (v && !down) HapticFeedback.selectionClick();
+    setState(() => down = v);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final c = context.c;
-    return KCard(
-      pad: const EdgeInsets.symmetric(horizontal: 5, vertical: 12),
-      border: status != null ? c.primary.withValues(alpha: 0.4) : null,
-      onTap: onTap,
-      child: Column(children: [
-        IconTile(icon, emoji: emoji, size: 44, bg: icon == null ? c.surface2 : null),
-        const Gap(8),
-        T(label, size: 12, w: 600, align: TextAlign.center, max: 2, h: 1.2),
-        if (status != null) Padding(padding: const EdgeInsets.only(top: 4), child: T(status!.$1, size: 11, w: 600, max: 1, color: status!.$2 == 'danger' ? c.dangerFg : status!.$2 == 'success' ? c.accent : c.warningFg)),
-      ]),
+    final c = context.c, calm = context.calm, status = widget.status, lit = down || hover || focus;
+    final quick = calm ? Duration.zero : const Duration(milliseconds: 160), spring = calm ? Duration.zero : const Duration(milliseconds: 420);
+    final more = widget.icon != null;
+    final tone = status == null ? null : status.$2 == 'danger' ? c.dangerFg : status.$2 == 'success' ? c.accent : c.warningFg;
+    return Semantics(
+      button: true,
+      label: '${widget.label}${status != null ? ' · ${status.$1}' : ''}',
+      excludeSemantics: true,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowHoverHighlight: (v) => setState(() => hover = v),
+        onShowFocusHighlight: (v) => setState(() => focus = v),
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap())},
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => press(true),
+          onTapUp: (_) => press(false),
+          onTapCancel: () => press(false),
+          onTap: widget.onTap,
+          child: AnimatedScale(
+            scale: down ? 0.94 : 1,
+            duration: down ? quick : spring,
+            curve: down ? Curves.easeOut : Curves.elasticOut,
+            child: AnimatedContainer(
+              duration: quick,
+              curve: Curves.easeOut,
+              padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: lit || status != null ? [c.accentSoft, c.surface] : [c.surface, c.surface],
+                ),
+                border: Border.all(
+                  color: lit ? c.primary.withValues(alpha: 0.75) : status != null ? c.primary.withValues(alpha: 0.4) : more ? c.lineStrong : c.line,
+                  width: lit ? 1.4 : 1,
+                ),
+                boxShadow: [
+                  if (lit) BoxShadow(color: c.primary.withValues(alpha: c.dark ? 0.28 : 0.22), blurRadius: 18, spreadRadius: -4, offset: const Offset(0, 6)),
+                  if (!lit && !c.dark) const BoxShadow(color: Color(0x140A0F0D), blurRadius: 14, offset: Offset(0, 4), spreadRadius: -8),
+                ],
+              ),
+              child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+                Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  AnimatedSlide(
+                    offset: lit && !calm ? const Offset(0, -0.08) : Offset.zero,
+                    duration: spring,
+                    curve: Curves.easeOutBack,
+                    child: AnimatedContainer(
+                      duration: quick,
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(11),
+                        gradient: lit || more
+                            ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.primary.withValues(alpha: lit ? 0.32 : 0.16), c.accentSoft])
+                            : null,
+                        color: lit || more ? null : c.surface2,
+                        border: Border.all(color: lit ? c.primary.withValues(alpha: 0.5) : Colors.transparent),
+                      ),
+                      child: ExcludeSemantics(
+                        child: AnimatedScale(
+                          scale: lit && !calm ? 1.12 : 1,
+                          duration: spring,
+                          curve: Curves.easeOutBack,
+                          child: more
+                              ? Icon(widget.icon, size: 18, color: c.accent)
+                              : Text(widget.emoji ?? '', textScaler: TextScaler.noScaling, style: kText(size: 18, height: 1.1)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Gap(8),
+                  T(widget.label, size: 12, w: lit ? 700 : 600, align: TextAlign.center, max: 2, h: 1.2, color: lit ? c.fg : null),
+                  if (status != null) Padding(padding: const EdgeInsets.only(top: 4), child: T(status.$1, size: 11, w: 600, max: 1, color: tone)),
+                  const SizedBox(width: double.infinity),
+                ]),
+                if (status != null && status.$2 != 'success')
+                  Positioned(top: -4, right: 2, child: _Dot(tone == c.dangerFg ? KColors.danger : KColors.gold300, pulse: !calm)),
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
+}
+
+/// A small status dot with a soft glow that breathes.
+class _Dot extends StatefulWidget {
+  final Color color;
+  final bool pulse;
+  const _Dot(this.color, {required this.pulse});
+  @override
+  State<_Dot> createState() => _DotState();
+}
+
+class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  @override
+  void initState() {
+    super.initState();
+    if (widget.pulse) a.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: a,
+        builder: (_, _) => Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: widget.color,
+            shape: BoxShape.circle,
+            boxShadow: [BoxShadow(color: widget.color.withValues(alpha: 0.55), blurRadius: 3 + 5 * a.value, spreadRadius: 1.5 * a.value)],
+          ),
+        ),
+      );
 }
 
 /// Every bill type, group by group. "Other Bills" (pay or transfer for your own saved bills) sits in the last group.
@@ -613,6 +741,7 @@ class _BillFormScreenState extends State<BillFormScreen> with FollowsPayment {
 
   bool get transfer => cat?['payee'] == true;
   String get code => '${cat?['code']}';
+  static const _operatorCategories = {'MOBILE_PREPAID', 'MOBILE_POSTPAID', 'DTH', 'BROADBAND'};
   Json? get bill => (fetched?['bill'] as Map?)?.cast<String, dynamic>();
 
   @override
@@ -954,12 +1083,13 @@ class _BillFormScreenState extends State<BillFormScreen> with FollowsPayment {
     final type = '${f['type']}', key = '${f['key']}', account = type == 'account';
     final label = account && biller?['account_label'] != null ? '${biller!['account_label']}' : '${f['label']}', hint = account ? '${biller?['account_hint'] ?? f['hint'] ?? ''}' : f['hint'] as String?;
     final optional = f['required'] != true && f['required_if'] == null && f['required_over'] == null, value = '${values[key] ?? ''}', error = errors[key];
-    Widget pick(List<Option> options, {String placeholder = 'Select', bool enabled = true}) => KSelect(label: label, hint: hint, error: error, optional: optional, value: value, options: options, placeholder: placeholder, enabled: enabled, onChanged: (v) => set(key, v));
+    Widget pick(List<Option> options, {String placeholder = 'Select', bool enabled = true, Widget Function(Option o)? leading}) => KSelect(label: label, hint: hint, error: error, optional: optional, value: value, options: options, placeholder: placeholder, enabled: enabled, leading: leading, onChanged: (v) => set(key, v));
     switch (type) {
       case 'biller':
         final wait = states.isNotEmpty && '${values['state'] ?? ''}'.isEmpty;
         final list = states.isNotEmpty ? billers!.where((b) => b['state'] == values['state']) : billers!;
-        return pick([for (final b in list) ('${b['code']}', '${b['name']}')], placeholder: wait ? 'Choose your state first' : 'Select ${label.toLowerCase()}', enabled: !wait);
+        return pick([for (final b in list) ('${b['code']}', '${b['name']}')], placeholder: wait ? 'Choose your state first' : 'Select ${label.toLowerCase()}', enabled: !wait,
+            leading: _operatorCategories.contains(code) ? (o) => OperatorLogo(o.$1, o.$2) : null);
       case 'state':
         return pick([for (final s in states) (s, s)], placeholder: 'Select state');
       case 'select':

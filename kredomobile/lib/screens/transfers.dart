@@ -32,6 +32,9 @@ Future<Json> _config() async {
   return r.ok ? r.data : {'available': false, 'reason': r.message.isEmpty ? 'Card transfers are unavailable right now.' : r.message};
 }
 
+/// Shown wherever transfers can be started while only practice mode is on.
+Widget practiceNote(Json? c) => c?['practice'] == true ? Note(tone: 'warn', title: 'Test – no money sent', text: '${c!['practice_note'] ?? ''}') : const SizedBox.shrink();
+
 class TransferRow extends StatelessWidget {
   final Json t;
   const TransferRow(this.t, {super.key});
@@ -42,7 +45,7 @@ class TransferRow extends StatelessWidget {
       leading: const IconTile(LucideIcons.arrowRightLeft, size: 42),
       title: '${fmtINR(t['amount'])}${bill == null ? '' : ' · $bill'}',
       sub: 'Card ${t['card']['masked_number']} → Bank ${t['bank_account']['masked_number']}',
-      below: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [Pill(st.$1, tone: st.$2), T(fmtDateTime(t['created_at']), size: 12, color: context.c.subtle)]),
+      below: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [if (t['test'] == true) const Pill('Test', tone: 'warning'), Pill(st.$1, tone: st.$2), T(fmtDateTime(t['created_at']), size: 12, color: context.c.subtle)]),
       arrow: true,
       onTap: () => context.push('/dashboard/bill-pay/transfers/${t['transfer_id']}'),
     );
@@ -144,13 +147,15 @@ class _TransferFormState extends State<_TransferForm> with FormKit {
     if (q != null) {
       final pct = toNum(q['fee_percent']) ?? 0;
       return form([
+        if (widget.config['practice'] == true) practiceNote(widget.config),
         DetailBox([
           if (q['for'] != null) KRow('For', '${q['for']}'),
           KRow('From card', '${q['card']['masked_number']}'),
           KRow('To your bank account', _bankName(q['bank_account'])),
           FeeLines(q, amountLabel: 'Amount to your account', feeLabel: pct > 0 ? 'Fee (${trimNum(pct)}%)' : 'Platform fee', totalLabel: 'Charged to your card'),
         ]),
-        const Muted("You'll authorise the charge on your card on the provider's secure page. Your card issuer may treat this as a cash-advance-type transaction and charge its own fees and interest.", size: 12),
+        Muted(widget.config['practice'] == true ? 'Test mode – no card is charged and no money is sent.'
+            : "You'll authorise the charge on your card on the provider's secure page. Your card issuer may treat this as a cash-advance-type transaction and charge its own fees and interest.", size: 12),
         SlideToPay(label: 'Slide to pay ${fmtINR(q['total'])}', loading: busy, onConfirm: send),
         KButton('Back', kind: 'ghost', full: true, onTap: () => setState(() => review = null)),
       ]);
@@ -175,7 +180,7 @@ class _TransferFormState extends State<_TransferForm> with FormKit {
         child: banks == null
             ? const Bone(56)
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final b in banks!) ChoiceTile(on: bank == '${b['id']}', leading: const IconTile(LucideIcons.landmark, size: 36), title: _bankName(b), sub: '${b['holder_name']} · Verified', onTap: () => setState(() => bank = '${b['id']}')),
+                for (final b in banks!) ChoiceTile(on: bank == '${b['id']}', leading: const IconTile(LucideIcons.landmark, size: 36), title: _bankName(b), sub: '${b['holder_name']} · ${b['test'] == true ? 'Test only – not checked by a bank' : 'Verified'}', onTap: () => setState(() => bank = '${b['id']}')),
                 if (adding)
                   BankAccountForm(onCancel: () => setState(() => adding = false), onSaved: (b) {
                     setState(() {
@@ -285,6 +290,7 @@ class _SelfTransferScreenState extends State<SelfTransferScreen> with Loads {
     final c = cfg, lim = c?['limits'] as Map?;
     return KPage(back: ('/dashboard', 'Home'), title: 'Transfer to self', text: 'Move money from your linked credit card to your own verified bank account.', onRefresh: load, children: [
       if (c != null && c['available'] != true) Note(tone: 'warn', title: "Transfer to self isn't available yet", text: '${c['reason'] ?? ''}'),
+      if (c?['practice'] == true) practiceNote(c),
       KButton('Transfer to my bank', icon: LucideIcons.arrowRightLeft, large: true, full: true, onTap: c == null ? null : () => startTransfer(context, config: c)),
       KCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -347,6 +353,7 @@ class _OtherBillsScreenState extends State<OtherBillsScreen> with Loads {
       onRefresh: load,
       children: [
         if (c != null && c['available'] != true) Note(tone: 'warn', title: "Credit card to bank transfers aren't available", text: '${c['reason'] ?? ''}'),
+        if (c?['practice'] == true) practiceNote(c),
         if (error.isNotEmpty) LoadError(error, load)
         else
           KCard(
@@ -408,7 +415,7 @@ class _CategoryTransferPanelState extends State<CategoryTransferPanel> with Load
         const Gap(12),
         if (c == null) const Bone(44)
         else if (!on) Note(tone: 'warn', title: 'Not available right now', text: '${c['reason'] ?? ''}')
-        else if (lim != null) Muted("${inr(lim['min'])} – ${inr(lim['max'])} per transfer · ${inr(lim['daily'])} a day${fee > 0 ? ' · ${trimNum(fee)}% fee' : ''}. You authorise every charge on the provider's secure page — your card number, CVV and PIN never reach Kredo.", size: 12),
+        else if (lim != null) Muted("${inr(lim['min'])} – ${inr(lim['max'])} per transfer · ${inr(lim['daily'])} a day${fee > 0 ? ' · ${trimNum(fee)}% fee' : ''}.${c['practice'] == true ? ' Test mode – no card is charged and no money is sent.' : " You authorise every charge on the provider's secure page — your card number, CVV and PIN never reach Kredo."}", size: 12),
         const Gap(14),
         twoUp(KButton('Bank accounts', kind: 'secondary', small: true, full: true, onTap: () => context.push(_accounts)), KButton('Transfer', small: true, full: true, icon: LucideIcons.arrowRightLeft, onTap: c == null ? null : () => startTransfer(context, config: c, bill: widget.bill, category: widget.bill == null ? widget.category : null))),
         if (recent.isNotEmpty) ...[const Gap(16), const Eyebrow('Recent transfers'), Lined([for (final t in recent) TransferRow(t)]), KButton('All transfers', kind: 'link', onTap: () => context.push('/dashboard/history?tab=transfers'))],
@@ -457,6 +464,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> with Loads {
     void cancel() => setState(() => mode = '');
     return KPage(back: ('/dashboard/bill-pay', 'Bills & Payments'), title: 'Saved bank accounts', text: 'Your own bank accounts that credit card transfers can be sent to. Each one is verified with the bank in your name.', onRefresh: load, children: [
       if (cfg != null && !on) Note(tone: 'warn', title: "Credit card to bank transfers aren't available", text: "${cfg!['reason'] ?? ''} Accounts can't be added or updated until then."),
+      if (cfg?['practice'] == true) practiceNote(cfg),
       if (error.isNotEmpty) LoadError(error, load)
       else if (data == null) const Bones(2, 80)
       else ...[
@@ -473,7 +481,7 @@ class _BankAccountsScreenState extends State<BankAccountsScreen> with Loads {
                     ]),
                     const Gap(10),
                     Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      Pill('Verified${b['verified_at'] == null ? '' : ' ${fmtDate(b['verified_at'])}'}', tone: 'success'),
+                      b['test'] == true ? const Pill('Test only – not checked by a bank', tone: 'warning') : Pill('Verified${b['verified_at'] == null ? '' : ' ${fmtDate(b['verified_at'])}'}', tone: 'success'),
                       Muted('${(toNum(b['transfers']) ?? 0) > 0 ? plural(toNum(b['transfers'])!, 'transfer') : 'Not used yet'}${b['last_used_at'] == null ? '' : ' · last ${fmtDate(b['last_used_at'])}'}', size: 12),
                     ]),
                     const Gap(12),
@@ -532,7 +540,11 @@ class _TransferScreenState extends State<TransferScreen> {
     Widget body() {
       if (x == null) return error.isNotEmpty ? LoadError(error, load) : const Bone(320);
       final s = '${x['status']}', st = _state[s] ?? _state['PROCESSING']!;
-      final message = switch (s) {
+      final message = x['test'] == true ? switch (s) {
+        'SUCCESS' => 'Test transfer finished. No card was charged and no money was sent to your bank.',
+        'FAILED' => '${x['failure_reason'] ?? 'Test transfer declined. No money was moved.'}',
+        _ => 'Test transfer in progress. No card is charged and no money is sent.',
+      } : switch (s) {
         'SUCCESS' => 'The provider confirmed the money was credited to your bank account.',
         'CREATED' => "Waiting for you to authorise the charge on the provider's secure page.",
         'FAILED' => '${x['failure_reason'] ?? "The transfer didn't go through. If your card was charged, the provider reverses it."}',
@@ -546,6 +558,7 @@ class _TransferScreenState extends State<TransferScreen> {
           Center(child: T(fmtINR(x['amount']), size: 30, w: 800)),
           const Gap(8),
           Center(child: Pill(st.$1, tone: st.$2)),
+          if (x['test'] == true) ...[const Gap(6), const Center(child: Pill('Test – no money sent', tone: 'warning'))],
           const Gap(12),
           Muted(message, align: TextAlign.center),
           const Gap(20),

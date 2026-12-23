@@ -28,25 +28,39 @@ function tileStatus(code, saved) {
   return { tone: "success", text: "Saved" };
 }
 
+/* Pointer/keyboard highlight shared by the bill tiles: the tile lifts and glows mint, the icon pops; a press squeezes it. */
+const TILE = "group relative w-full h-full flex flex-col items-center text-center gap-1.5 px-1.5 pt-3 pb-2.5 rounded-2xl border overflow-hidden outline-none "
+  + "transition-[border-color,box-shadow,background-color] duration-200 "
+  + "hover:border-mint-600/70 hover:shadow-[0_10px_24px_-10px_rgba(0,197,148,0.45)] "
+  + "active:border-mint-600/80 active:shadow-[0_6px_18px_-8px_rgba(0,197,148,0.55)] "
+  + "focus-visible:ring-2 focus-visible:ring-mint-600 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--le-page,transparent)]";
+const SHINE = "pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-300 "
+  + "bg-[radial-gradient(120%_80%_at_50%_0%,var(--le-accent-soft),transparent_70%)]";
+const ICON = "relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center leading-none "
+  + "transition-[background,box-shadow] duration-200 group-hover:shadow-[0_0_0_1px_rgba(0,197,148,0.45),0_6px_14px_-6px_rgba(0,197,148,0.6)] "
+  + "group-active:shadow-[0_0_0_1px_rgba(0,197,148,0.6)]";
+const tileMotion = { whileHover: "hover", whileFocus: "hover", whileTap: "tap", variants: { hover: { y: -3 }, tap: { scale: 0.94, y: 0 } }, transition: { type: "spring", stiffness: 420, damping: 20 } };
+const iconMotion = { variants: { hover: { scale: 1.14, y: -2, rotate: [0, -8, 6, 0] }, tap: { scale: 1.06, y: 0 } }, transition: { type: "spring", stiffness: 380, damping: 14 } };
+
 function CategoryTile({ cat, status, onOpen, className = "" }) {
   return (
     <motion.li variants={item} className={`min-w-0 ${className}`}>
-      <motion.button type="button" onClick={() => onOpen(cat)} whileHover="hover" whileTap={{ scale: 0.96 }}
-        variants={{ hover: { y: -3 } }} transition={{ type: "spring", stiffness: 340, damping: 22 }}
+      <motion.button type="button" onClick={() => onOpen(cat)} {...tileMotion}
         aria-label={`${cat.name}${status ? ` · ${status.text}` : ""}`}
-        className={`group relative w-full h-full flex flex-col items-center text-center gap-2 px-1.5 pt-3.5 pb-3 rounded-2xl border transition-[border-color,box-shadow] duration-200
-          ${status ? "bg-[linear-gradient(160deg,var(--le-accent-soft),var(--le-surface)_75%)] border-mint-600/40 shadow-[var(--shadow-card)]"
-            : "bg-surface border-line hover:border-mint-600/50 hover:shadow-[var(--shadow-card)]"}`}>
+        className={`${TILE} ${status ? "bg-[linear-gradient(160deg,var(--le-accent-soft),var(--le-surface)_75%)] border-mint-600/40 shadow-[var(--shadow-card)]" : "bg-surface border-line"}`}>
+        <span aria-hidden className={SHINE} />
         {status && status.tone !== "success" && (
-          <span className={`absolute top-2 right-2 w-2 h-2 rounded-full ${status.tone === "danger" ? "bg-danger" : "bg-gold-300"}`} aria-hidden />
+          <span className="absolute top-2 right-2 flex w-2 h-2" aria-hidden>
+            <span className={`motion-safe:animate-ping absolute inset-0 rounded-full opacity-60 ${status.tone === "danger" ? "bg-danger" : "bg-gold-300"}`} />
+            <span className={`relative w-2 h-2 rounded-full ${status.tone === "danger" ? "bg-danger" : "bg-gold-300"}`} />
+          </span>
         )}
-        <motion.span aria-hidden variants={{ hover: { scale: 1.12, rotate: [0, -8, 6, 0] } }} transition={{ duration: 0.45 }}
-          className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-[24px] sm:text-[26px] leading-none
-            ${status ? "bg-surface shadow-[var(--shadow-card)]" : "bg-surface-2"}`}>
+        <motion.span aria-hidden {...iconMotion}
+          className={`${ICON} text-[18px] sm:text-[20px] ${status ? "bg-surface shadow-[var(--shadow-card)]" : "bg-surface-2 group-hover:bg-accent-soft"}`}>
           {cat.emoji}
         </motion.span>
-        <span className="text-[12px] sm:text-[12.5px] font-semibold leading-tight text-fg line-clamp-2 min-h-[2lh]">{cat.short_name || cat.name}</span>
-        {status && <span className={`text-xs font-semibold leading-none ${status.tone === "danger" ? "text-danger-fg" : status.tone === "success" ? "text-mint-700" : "text-gold-fg"}`}>{status.text}</span>}
+        <span className="relative text-[12px] sm:text-[12.5px] font-semibold leading-tight text-fg line-clamp-2 min-h-[2lh]">{cat.short_name || cat.name}</span>
+        {status && <span className={`relative text-xs font-semibold leading-none ${status.tone === "danger" ? "text-danger-fg" : status.tone === "success" ? "text-mint-700" : "text-gold-fg"}`}>{status.text}</span>}
       </motion.button>
     </motion.li>
   );
@@ -210,18 +224,19 @@ export function BillsHomeSection() {
       </div>
 
       {error ? <p className="text-sm text-muted">Bills are unavailable right now.</p> : !data ? (
-        <div className={GRID}>{Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-[104px] !rounded-2xl" />)}</div>
+        <div className={GRID}>{Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-[92px] !rounded-2xl" />)}</div>
       ) : (
         <motion.ul data-motion="off" variants={list} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.05 }} className={GRID}>
           {tiles.slice(0, SHOWN).map((c, i) => (
             <CategoryTile key={c.code} cat={c} status={tileStatus(c.code, saved)} onOpen={open} className={i >= SHOWN_PHONE ? "hidden sm:block" : ""} />
           ))}
           <motion.li variants={item} className="min-w-0">
-            <button type="button" onClick={() => setMore(true)} aria-label={`More — all ${tiles.length} bills and payments`}
-              className="w-full h-full flex flex-col items-center text-center gap-2 px-1.5 pt-3.5 pb-3 rounded-2xl border border-dashed border-line-strong bg-surface hover:border-mint-600/60 hover:shadow-[var(--shadow-card)] transition-[border-color,box-shadow]">
-              <span aria-hidden className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-accent-soft text-accent flex items-center justify-center"><LayoutGrid className="w-6 h-6" /></span>
-              <span className="text-[12px] sm:text-[12.5px] font-semibold leading-tight text-fg min-h-[2lh]">More</span>
-            </button>
+            <motion.button type="button" onClick={() => setMore(true)} aria-label={`More — all ${tiles.length} bills and payments`} {...tileMotion}
+              className={`${TILE} border-dashed border-line-strong bg-surface`}>
+              <span aria-hidden className={SHINE} />
+              <motion.span aria-hidden {...iconMotion} className={`${ICON} bg-accent-soft text-accent`}><LayoutGrid className="w-[18px] h-[18px] sm:w-5 sm:h-5" /></motion.span>
+              <span className="relative text-[12px] sm:text-[12.5px] font-semibold leading-tight text-fg min-h-[2lh]">More</span>
+            </motion.button>
           </motion.li>
         </motion.ul>
       )}

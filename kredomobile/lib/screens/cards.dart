@@ -147,6 +147,9 @@ class _CardsScreenState extends State<CardsScreen> with Loads {
             Row(children: [const Expanded(child: Muted('Used of limit')), T('${top['utilization'] != null ? '${top['utilization']}% of ' : ''}${inr(top['credit_limit'])}', w: 700)]),
             Utilization(top['utilization']),
             const Gap(8),
+          ] else ...[
+            _addLimit(top),
+            const Gap(10),
           ],
           KRow(name, b != null ? fmtINR(b['remaining']) : top['bill'] != null ? 'All paid' : 'No bill added', strong: true),
           if (b != null) ...[
@@ -180,6 +183,35 @@ class _CardsScreenState extends State<CardsScreen> with Loads {
     ];
   }
 
+  /// Banks don't share a card's limit, so the customer adds it once; until then say so plainly and make adding it one tap.
+  Widget _addLimit(Json c) {
+    final col = context.c;
+    return Material(
+      color: col.accentSoft,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => details(c),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+          child: Row(children: [
+            Icon(LucideIcons.gauge, size: 18, color: col.accent),
+            const Gap(10),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                T('Credit limit not added', w: 700, size: 14),
+                Muted('Add it to see available credit and how much you have used', size: 12),
+              ]),
+            ),
+            const Gap(8),
+            T('Add', w: 700, size: 14, color: col.accent),
+            Icon(LucideIcons.chevronRight, size: 16, color: col.accent),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _cardPanel(Json c) {
     final col = context.c, bank = _bank(c), id = '${c['card_id']}', owed = toNum(c['outstanding']), nick = '${c['nickname'] ?? ''}';
     return KCard(
@@ -209,6 +241,9 @@ class _CardsScreenState extends State<CardsScreen> with Loads {
           const Gap(12),
           Mixed([if (c['available_credit'] != null) ...[B(inr(c['available_credit'])), ' available of '], '${inr(c['credit_limit'])} limit', if (c['utilization'] != null) ' · ${c['utilization']}% used'], size: 12),
           Utilization(c['utilization']),
+        ] else ...[
+          const Gap(10),
+          _addLimit(c),
         ],
         Wrap(spacing: 16, children: [
           KButton(c['credit_limit'] != null ? 'Card details' : 'Add limit and details', kind: 'link', onTap: () => details(c)),

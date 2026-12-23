@@ -786,7 +786,7 @@ def apply_gateway_payment(txn, entity, via):
             raise ValueError('payment id already used')
         txn.status, txn.provider_payment_id, txn.payment_method = PaymentStatus.SUCCESS, pid, method
         txn.completed_at, txn.failure_reason = utcnow(), None
-        if txn.card is not None and _paid_with_chosen_card(txn) and txn.card.confirmed_at is None:
+        if txn.card is not None and _same_card(txn) and txn.card.confirmed_at is None:
             txn.card.confirmed_at = utcnow()                # the customer really has this card
     elif status == gb.PENDING:
         txn.status = PaymentStatus.PENDING
@@ -814,15 +814,29 @@ def _charged_last4(entity):
     return digits[-4:] if len(digits) >= 4 else None
 
 
+def _same_card(txn):
+    """The gateway charged a credit card ending in the same 4 digits as the card the customer chose."""
+    return (txn.payment_method or '').startswith('credit_card') and txn.card is not None \
+        and txn.card_last4_used == txn.card.last4
+
+
+def _gateway_test_mode(txn):
+    """Razorpay TEST mode: only rzp_test_ keys are accepted, no real money moves, and checkout only takes
+    Razorpay's published test cards, whose last 4 digits can never be those of the customer's real card."""
+    return txn.provider == 'RAZORPAY' and gateways.rz.mode() == 'test'
+
+
 def _paid_with_chosen_card(txn):
     """The biller is paid only if the money came from the credit card the customer chose — and, for a credit
-    card bill, from a bank account."""
+    card bill, from a bank account. In gateway test mode any credit card counts as the chosen one (see above);
+    in live mode the last 4 digits must match."""
     if txn.pay_from == 'BANK':
         return txn.category_code != 'CREDIT_CARD' or (txn.payment_method or '') in BANK_GROUPS
     if txn.card_id is None:
         return True                                    # payments started before card choice existed
-    return (txn.payment_method or '').startswith('credit_card') and txn.card is not None \
-        and txn.card_last4_used == txn.card.last4
+    if _same_card(txn):
+        return True
+    return _gateway_test_mode(txn) and (txn.payment_method or '').startswith('credit_card') and txn.card is not None
 
 
 def _pick(items):

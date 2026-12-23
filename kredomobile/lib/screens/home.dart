@@ -308,12 +308,13 @@ class _Tile extends StatelessWidget {
       );
 }
 
-/// What you owe, on a paper slip in a dark wallet. One button pays the soonest.
+/// What you owe: one dark card with the total, each due as its own tile, and one button that pays the soonest.
 class DueSlip extends StatelessWidget {
   final Json? money;
   final List<Json>? cards;
   const DueSlip({super.key, required this.money, required this.cards});
-  static const _ink = Color(0xFF15201A), _soft = Color(0xFF5D665F), _late = Color(0xFFB23A08);
+  static const _mint = Color(0xFF00D9A3), _ink = Color(0xFF04120C), _soft = Color(0xB3E6F2EC), _faint = Color(0x80E6F2EC);
+  static const _late = Color(0xFFFF7A59), _soon = Color(0xFFFFC266), _calm = Color(0xFF7FE3C4);
 
   /// Where a due is paid. A card bill opens the pay form for that card; loan EMIs are recorded, not paid, in Kredo.
   String _target(Json x) {
@@ -326,6 +327,69 @@ class DueSlip extends StatelessWidget {
   }
 
   static String _amount(dynamic v) => fmtINR(v, decimals: (toNum(v) ?? 0) % 1 == 0 ? 0 : 2);
+  static Color _tone(int d) => d <= 1 ? _late : d <= 7 ? _soon : _calm;
+  static IconData _icon(Json x) => switch (x['type']) {
+        'CARD_BILL' => LucideIcons.creditCard,
+        'TRACKED_LOAN' => LucideIcons.landmark,
+        _ => LucideIcons.receipt,
+      };
+
+  Widget _tile(BuildContext context, Json x) {
+    final d = (toNum(x['days_left']) ?? 0).toInt(), tone = _tone(d);
+    // Small phones or large text: drop the icon so the name, due date and amount keep their room.
+    final narrow = MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1) < 340;
+    final title = '${x['title']}'.replaceAll(' card ••••', ' ••');
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: const Color(0x0FFFFFFF),
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push(_target(x)),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 66),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x1AFFFFFF))),
+            child: Row(children: [
+              Container(width: 4, height: 66, color: tone),
+              const Gap(12),
+              if (!narrow) ...[
+                Container(
+                  width: 40, height: 40,
+                  decoration: BoxDecoration(color: tone.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                  child: Icon(_icon(x), size: 19, color: tone),
+                ),
+                const Gap(12),
+              ],
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    T(title, size: 15, w: 700, color: Colors.white, max: 1),
+                    const Gap(5),
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(color: tone.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
+                          child: T(narrow ? (d < 0 ? 'Overdue' : d == 0 ? 'Due today' : 'In ${d}d') : dueLabel(d), size: 11.5, w: 700, color: tone, max: 1),
+                        ),
+                      ),
+                      const Gap(8),
+                      T(x['amount'] == null ? '—' : _amount(x['amount']), size: 15.5, w: 800, color: Colors.white),
+                    ]),
+                  ]),
+                ),
+              ),
+              const Gap(6),
+              const Icon(LucideIcons.chevronRight, size: 16, color: _faint),
+              const Gap(10),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -335,85 +399,89 @@ class DueSlip extends StatelessWidget {
     final known = dues.where((x) => x['amount'] != null).toList(), blank = dues.length - known.length;
     final total = known.fold<num>(0, (n, x) => n + (toNum(x['amount']) ?? 0));
     final next = dues.where((x) => x['type'] != 'TRACKED_LOAN').firstOrNull ?? dues.firstOrNull;
-    Widget soft(String s) => T(s, size: 13, color: _soft, h: 1.4);
-    final big = kText(size: 42, w: 900, color: _ink, spacing: -1.6, height: 1.1);
-    final slip = Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      padding: const EdgeInsets.fromLTRB(18, 20, 18, 34),
-      decoration: const BoxDecoration(color: Color(0xFFF0EDE2), borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (dues.isEmpty) ...[
-          soft('Total due'),
-          Text('Nothing due', style: big.copyWith(fontSize: 33)),
-          const Gap(4),
-          soft('Add your card bills and billers to see everything you owe here.'),
-        ] else ...[
-          Text.rich(TextSpan(text: count > dues.length ? 'Next ${dues.length} bills due' : 'Total due', children: [if (late > 0) TextSpan(text: ' · $late overdue', style: kText(size: 13, w: 700, color: _late))]), style: kText(size: 13, color: _soft)),
-          if (known.isEmpty) Text('Amount not added', style: big.copyWith(fontSize: 30)) else CountUp(total, format: (v) => v == total ? _amount(total) : inr(v), style: big),
-          if (blank > 0 && known.isNotEmpty) soft('${blank == 1 ? '1 bill has' : '$blank bills have'} no amount yet'),
-          const Gap(10),
-          for (final x in dues.take(4))
-            InkWell(
-              onTap: () => context.push(_target(x)),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 54),
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFCFCAB8)))),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      T('${x['title']}'.replaceAll(' card ••••', ' ••'), size: 15, w: 600, color: _ink, max: 1),
-                      T(dueLabel((toNum(x['days_left']) ?? 0).toInt()), size: 13, w: (toNum(x['days_left']) ?? 0) <= 1 ? 700 : 400, color: (toNum(x['days_left']) ?? 0) <= 1 ? _late : _soft),
-                    ]),
+    final soonest = dues.isEmpty ? null : (toNum(dues.first['days_left']) ?? 0).toInt();
+    final big = kText(size: 40, w: 900, color: Colors.white, spacing: -1.4, height: 1.1);
+    final label = next == null ? 'Add or pay a bill' : '${next['type'] == 'TRACKED_LOAN' ? 'Open' : 'Pay'} ${'${next['title']}'.replaceAll(RegExp(r' card •••• \d{4}$'), '')}';
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0B1A14), Color(0xFF10261D), Color(0xFF053A2B)]),
+        border: Border.all(color: const Color(0x2600D9A3)),
+        boxShadow: const [BoxShadow(color: Color(0x5900110A), blurRadius: 30, offset: Offset(0, 16), spreadRadius: -10)],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(children: [
+        Positioned(right: -70, top: -80, child: Container(width: 220, height: 220, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0x3300D9A3), Color(0x0000D9A3)])))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const Icon(LucideIcons.wallet, size: 15, color: _calm),
+              const Gap(7),
+              Expanded(child: T(dues.isNotEmpty && count > dues.length ? 'NEXT ${dues.length} BILLS DUE' : 'TOTAL DUE', size: 12, w: 700, ls: 1.4, color: _calm)),
+              if (late > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(color: _late.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(99), border: Border.all(color: _late.withValues(alpha: 0.4))),
+                  child: T('$late overdue', size: 11.5, w: 700, color: _late),
+                ),
+            ]),
+            const Gap(8),
+            if (dues.isEmpty) ...[
+              Text('Nothing due', style: big.copyWith(fontSize: 32)),
+              const Gap(6),
+              const T('Add your card bills and billers to see everything you owe here.', size: 13, color: _soft, h: 1.4),
+            ] else ...[
+              if (known.isEmpty) Text('Amount not added', style: big.copyWith(fontSize: 28)) else CountUp(total, format: (v) => v == total ? _amount(total) : inr(v), style: big),
+              const Gap(4),
+              T(
+                [
+                  plural(count, 'bill'),
+                  if (soonest != null) soonest < 0 ? 'oldest ${plural(-soonest, 'day')} overdue' : soonest == 0 ? 'next due today' : 'next in ${plural(soonest, 'day')}',
+                  if (blank > 0 && known.isNotEmpty) '${blank == 1 ? '1 has' : '$blank have'} no amount yet',
+                ].join(' · '),
+                size: 13, color: _soft,
+              ),
+              const Gap(6),
+              for (final x in dues.take(4)) _tile(context, x),
+              if (count > min(4, dues.length))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => context.push('/dashboard/insights'),
+                    style: TextButton.styleFrom(padding: const EdgeInsets.only(top: 12), minimumSize: const Size(44, 44), tapTargetSize: MaterialTapTargetSize.padded),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [T('See all $count', w: 700, color: _mint), const Gap(4), const Icon(LucideIcons.arrowRight, size: 15, color: _mint)]),
                   ),
-                  T(x['amount'] == null ? '—' : _amount(x['amount']), size: 15, w: 800, color: _ink),
-                  const Gap(6),
-                  const Icon(LucideIcons.chevronRight, size: 16, color: _soft),
-                ]),
+                ),
+            ],
+            const Gap(16),
+            Material(
+              color: _mint,
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => context.push(next == null ? '/dashboard/bill-pay' : _target(next)),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFF00A67D), width: 3))),
+                  child: Row(children: [
+                    Expanded(child: T(label, size: 16, w: 800, color: _ink, max: 1)),
+                    if (next?['amount'] != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: T(_amount(next!['amount']), size: 16, w: 800, color: _ink)),
+                    Container(
+                      width: 30, height: 30,
+                      decoration: const BoxDecoration(color: Color(0x2604120C), shape: BoxShape.circle),
+                      child: Icon(next == null ? LucideIcons.plus : LucideIcons.arrowRight, size: 17, color: _ink),
+                    ),
+                  ]),
+                ),
               ),
             ),
-          if (count > min(4, dues.length))
-            GestureDetector(
-              onTap: () => context.push('/dashboard/insights'),
-              child: Padding(padding: const EdgeInsets.only(top: 12), child: Text('See all $count', style: kText(w: 700, color: _ink, deco: TextDecoration.underline))),
-            ),
-        ],
+          ]),
+        ),
       ]),
     );
-    final label = next == null ? 'Add or pay a bill' : '${next['type'] == 'TRACKED_LOAN' ? 'Open' : 'Pay'} ${'${next['title']}'.replaceAll(RegExp(r' card •••• \d{4}$'), '')}';
-    return Column(children: [
-      slip,
-      Transform.translate(
-        offset: const Offset(0, -18),
-        child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1C2E25), Color(0xFF132019)]),
-            border: Border.all(color: const Color(0xFF30473B)),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(12), bottom: Radius.circular(26)),
-            boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 18, offset: Offset(0, -8), spreadRadius: -8)],
-          ),
-          child: Material(
-            color: const Color(0xFF00D9A3),
-            borderRadius: BorderRadius.circular(16),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => context.push(next == null ? '/dashboard/bill-pay' : _target(next)),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 54),
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFF00A67D), width: 3))),
-                child: Row(children: [
-                  Expanded(child: T(label, size: 16, w: 800, color: const Color(0xFF04120C), max: 1)),
-                  if (next?['amount'] != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: T(_amount(next!['amount']), size: 16, w: 800, color: const Color(0xFF04120C))),
-                  Icon(next == null ? LucideIcons.plus : LucideIcons.arrowRight, size: 20, color: const Color(0xFF04120C)),
-                ]),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ]);
   }
 }
 

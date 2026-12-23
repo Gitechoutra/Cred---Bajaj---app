@@ -5,6 +5,15 @@ the customer's **own, verified** bank account. No adapter is integrated, so the 
 *not available*. The server refuses every transfer with `503 CARD_TRANSFER_NOT_SUPPORTED`. Nothing is
 stored and nothing is charged.
 
+## Practice mode (`CARD_TRANSFER_PROVIDER=sandbox`)
+
+For trying the journey before an authorised provider exists. It works only while payments are in test mode
+and never when `APP_ENV=PROD`. It **moves no money**: no card is charged, no bank is credited and no bank checks
+the account (the name you type is accepted, the bank is shown as "TEST BANK – not checked"). References start
+with `TEST-`, nothing is written to the ledger, and the app labels accounts and transfers "Test – no money sent".
+Accounts added in practice mode can never be used with a real provider; they must be added again.
+Account numbers ending `0000` are refused; amounts ending `.11` are declined; `.22` stays processing for a minute.
+
 ## Why there is no adapter
 
 | Service | Why it can't be used |

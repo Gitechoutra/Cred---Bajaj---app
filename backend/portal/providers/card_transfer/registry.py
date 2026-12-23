@@ -22,7 +22,10 @@ def register(cls):
 def _load_builtin():
     """Register real adapters here (see README.md). None is integrated: no provider available to this
     app is authorised for consumer credit-card-funded transfers to the customer's own bank account,
-    so the feature reports 'not available' and refuses every transfer."""
+    so the feature reports 'not available' and refuses every transfer — unless CARD_TRANSFER_PROVIDER=sandbox,
+    a practice mode that works only in payment test mode and moves no money."""
+    from .sandbox import SandboxCardTransfer
+    _ADAPTERS.setdefault(SandboxCardTransfer.name, SandboxCardTransfer)
 
 
 def get_provider():
@@ -81,7 +84,9 @@ def valid_init(i):
     ref, url = _text(i.provider_ref, 80), _text(i.checkout_url, 2000)
     if not ref:
         raise InvalidTransferResponse('missing provider_ref')
-    if i.status != 'FAILED' and not (url and url.startswith('https://')):
+    if i.status == 'CREATED' and not (url and url.startswith('https://')):
+        raise InvalidTransferResponse('checkout_url must be https')
+    if url and not url.startswith('https://'):
         raise InvalidTransferResponse('checkout_url must be https')
     return TransferInit(provider_ref=ref, checkout_url=url or '', status=i.status)
 

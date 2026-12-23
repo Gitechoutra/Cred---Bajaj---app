@@ -200,15 +200,33 @@ def test_successful_payment(app, sent_otps, rzp, provider):  # noqa: F811
     assert len(provider.paid) == 1
 
 
-def test_chosen_credit_card_must_be_the_one_charged(app, sent_otps, rzp, provider):  # noqa: F811
+def _start_account(c, token, account, **kw):
+    body = {**ELEC, 'details': {**ELEC['details'], 'account': account}}
+    f = _ok(c.post('/v1/bills/fetch', json=body, headers=auth(token)))
+    r = _ok(_session(c, token, body, amount=f['bill']['amount'], bill_token=f['bill_token'], **{'pay_from': 'BANK', **kw}), 201)
+    return r['payment'], r['checkout']
+
+
+def test_chosen_credit_card_must_be_the_one_charged(app, sent_otps, rzp, provider, monkeypatch):  # noqa: F811
+    from portal.routes.bills import routes as bill_routes
     c, token = onboarded(app, sent_otps)
     _, co = start(c, token, pay_from='CARD')
     v = _ok(verify(c, token, co['order_id'], rzp.pay(co['order_id'], method='card', last4='4321')))['payment']
     assert (v['state'], v['payment_method'], v['card_used']) == ('PAID', 'credit_card', '•••• 4321')
+    # TEST mode: Razorpay's test cards can never end in the customer's real card digits, so any credit card counts.
     _, co = start_other(c, token, pay_from='CARD')
+    v = _ok(verify(c, token, co['order_id'], rzp.pay(co['order_id'], method='card', last4='1111')))['payment']
+    assert (v['state'], v['card_used']) == ('PAID', '•••• 1111')
+    # ...but never a debit card.
+    _, co = _start_account(c, token, '1234567801', pay_from='CARD')
+    v = _ok(verify(c, token, co['order_id'], rzp.pay(co['order_id'], method='card', last4='1111', kind='debit')))['payment']
+    assert v['state'] == 'FAILED' and v['refund_status'] == 'REFUNDED' and 'different card' in v['fulfilment_message']
+    # LIVE mode: the card charged must be the one chosen.
+    monkeypatch.setattr(bill_routes, '_gateway_test_mode', lambda txn: False)
+    _, co = _start_account(c, token, '1234567802', pay_from='CARD')
     v = _ok(verify(c, token, co['order_id'], rzp.pay(co['order_id'], method='card', last4='1005')))['payment']
     assert v['state'] == 'FAILED' and v['refund_status'] == 'REFUNDED' and 'different card' in v['fulfilment_message']
-    assert len(provider.paid) == 1 and [r['amount'] for r in rzp.refunds.values()] == [145000]
+    assert len(provider.paid) == 2 and [r['amount'] for r in rzp.refunds.values()] == [145000, 145000]
 
 
 def test_failed_payment_then_retry(app, sent_otps, rzp, provider):  # noqa: F811
