@@ -59,8 +59,8 @@ export function PageTitle({ title, text, actions, eyebrow }) {
   return (
     <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-6">
       <div className="min-w-0">
-        {eyebrow && <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-fg mb-1.5">{eyebrow}</p>}
-        <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-fg">{title}</h1>
+        {eyebrow && <p className="t-eyebrow !text-accent mb-1.5">{eyebrow}</p>}
+        <h1 className="t-page">{title}</h1>
         {text && <p className="text-sm text-muted mt-1 max-w-2xl">{text}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -70,11 +70,11 @@ export function PageTitle({ title, text, actions, eyebrow }) {
 
 export function Panel({ title, subtitle, actions, children, className = "", bodyClass = "p-5", as: Tag = "section" }) {
   return (
-    <Tag className={`rounded-[22px] border border-line bg-surface/90 backdrop-blur shadow-[var(--shadow-card)] overflow-hidden ${className}`}>
+    <Tag className={`rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)] overflow-hidden ${className}`}>
       {(title || actions) && (
         <div className="px-5 pt-4 pb-3 flex flex-wrap items-start justify-between gap-3 border-b border-line/70">
           <div className="min-w-0">
-            {title && <h2 className="text-[15px] font-bold text-fg">{title}</h2>}
+            {title && <h2 className="text-[15px] font-bold tracking-[-0.01em] text-fg">{title}</h2>}
             {subtitle && <p className="text-xs text-muted mt-0.5">{subtitle}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -100,15 +100,14 @@ export function Delta({ value, points, invert = false }) {
 }
 
 export function Kpi({ label, value, delta, points, hint, icon: Icon, tone = "mint", loading }) {
-  const ring = { mint: "from-mint-500/20 text-mint-300", gold: "from-gold-300/20 text-gold-150", red: "from-danger/20 text-danger-fg", blue: "from-navy-700/40 text-neutral-200" }[tone];
+  const ring = { mint: "bg-accent-soft text-accent", gold: "bg-gold-soft text-gold-fg", red: "bg-danger-soft text-danger-fg", blue: "bg-surface-2 text-muted" }[tone];
   return (
-    <div data-spot className="lift relative h-full rounded-[22px] border border-line bg-surface p-5 shadow-[var(--shadow-card)] overflow-hidden">
-      <div aria-hidden className="absolute -top-16 -right-16 w-40 h-40 rounded-full bg-mint-500/[0.04] blur-2xl" />
+    <div className="lift relative h-full rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
-        {Icon && <span className={`w-9 h-9 rounded-xl bg-gradient-to-br ${ring} to-transparent border border-line flex items-center justify-center`}><Icon className="w-4 h-4" aria-hidden /></span>}
+        <p className="t-eyebrow">{label}</p>
+        {Icon && <span className={`w-8 h-8 rounded-lg ${ring} flex items-center justify-center`}><Icon className="w-4 h-4" aria-hidden /></span>}
       </div>
-      {loading ? <Skeleton className="h-8 w-32 mt-3" /> : <p className="mt-2 text-[26px] leading-tight font-extrabold tabular text-fg"><Num>{value}</Num></p>}
+      {loading ? <Skeleton className="h-8 w-32 mt-3" /> : <p className="t-amount mt-2 text-[28px] leading-tight text-fg"><Num>{value}</Num></p>}
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-h-5">
         {delta !== undefined && !loading && <Delta value={delta} points={points} />}
         {hint && <span className="text-xs text-muted">{hint}</span>}

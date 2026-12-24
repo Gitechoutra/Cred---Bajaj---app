@@ -20,8 +20,9 @@ class KColors extends ThemeExtension<KColors> {
   static const mint400 = Color(0xFF1FF7C0), mint500 = Color(0xFF00F5B8), gold300 = Color(0xFFD9BE7A), cream = Color(0xFFF0ECE1);
 
   static const light = KColors(
-    page: Color(0xFFF4F6F5), surface: Color(0xFFFFFFFF), surface2: Color(0xFFF4F6F5), line: Color(0xFFE6EAE8), lineStrong: Color(0xFFC9D1DA),
-    fg: Color(0xFF141A18), muted: Color(0xFF6B7674), subtle: Color(0xFF94A3A0), accent: Color(0xFF00614B), accentSoft: Color(0xFFEAFFF9),
+    // Warm off-white page, white surfaces, warm hairlines and a near-black forest ink (same values as the website).
+    page: Color(0xFFF5F4EF), surface: Color(0xFFFFFFFF), surface2: Color(0xFFF2F1EB), line: Color(0xFFE7E5DD), lineStrong: Color(0xFFD3D0C5),
+    fg: Color(0xFF0F1A16), muted: Color(0xFF5C6863), subtle: Color(0xFF8C958F), accent: Color(0xFF00614B), accentSoft: Color(0xFFEAFFF9),
     onPrimary: Color(0xFF0A0F0D), primary: Color(0xFF00C594), primaryDark: Color(0xFF009170), dangerFg: Color(0xFFB91C1C), dangerSoft: Color(0xFFFEF2F2),
     warningFg: Color(0xFF92400E), warningSoft: Color(0xFFFFFBEB), successFg: Color(0xFF00614B), successSoft: Color(0xFFEAFFF9),
     goldFg: Color(0xFF9C8650), goldSoft: Color(0xFFF6E7B4), dark: false,

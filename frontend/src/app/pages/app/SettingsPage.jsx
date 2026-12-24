@@ -70,7 +70,7 @@ export function SettingsPage() {
 function Section({ id, title, text, children }) {
   return (
     <Card as="section" id={id} aria-labelledby={`${id}-h`} className="p-5 sm:p-6 scroll-mt-24">
-      <h2 id={`${id}-h`} className="text-lg font-bold text-fg">{title}</h2>
+      <h2 id={`${id}-h`} className="t-section">{title}</h2>
       {text && <p className="text-sm text-muted mt-0.5">{text}</p>}
       <div className="mt-5">{children}</div>
     </Card>

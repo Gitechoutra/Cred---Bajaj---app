@@ -45,7 +45,7 @@ export function HomePage() {
       <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
         <div>
           <p className="text-sm text-muted">{greeting()},</p>
-          <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-fg">{first || "Welcome back"}</h1>
+          <h1 className="t-page">{first || "Welcome back"}</h1>
           <MemberLine createdOn={user.created_on} rewards={money === null ? (moneyFailed ? null : undefined) : money.rewards} />
         </div>
         <p className="text-sm text-muted">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
@@ -60,7 +60,7 @@ export function HomePage() {
 
       {/* Money transfer */}
       <section aria-labelledby="mt-h" className="mb-10 min-w-0 lg:order-4 lg:col-span-2">
-        <h2 id="mt-h" className="text-lg font-bold text-fg mb-4">Money transfer</h2>
+        <h2 id="mt-h" className="t-section mb-4">Money transfer</h2>
         <motion.div data-motion="off" variants={list} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.2 }} className="grid grid-cols-1 xs:grid-cols-2 gap-3 sm:gap-4">
           <CardsTile cards={cards} />
           <TransferTile />
@@ -74,7 +74,7 @@ export function HomePage() {
 
       <Card className="p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3 mb-3">
-          <h2 className="text-lg font-bold text-fg">Recent activity</h2>
+          <h2 className="t-section">Recent activity</h2>
           <Link to="/dashboard/history" className="text-sm font-semibold text-accent hover:underline underline-offset-4 inline-flex items-center gap-1">
             History <ArrowRight className="w-3.5 h-3.5" aria-hidden />
           </Link>

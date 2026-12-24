@@ -188,7 +188,7 @@ class _Face extends StatelessWidget {
         Muted('added to your balance', size: 12),
       ]);
     }
-    return Muted('No points on this card.\nBetter luck next time.', align: TextAlign.center);
+    return Muted('No coins on this card.\nBetter luck next time.', align: TextAlign.center);
   }
 }
 

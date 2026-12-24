@@ -576,9 +576,17 @@ def add_platform_routes(router):
         s = rewards.settings()
         live = int(db.session.query(func.coalesce(func.sum(RewardLedger.points), 0)).scalar() or 0)
         given = db.session.query(func.coalesce(func.sum(OfferRedemptions.discount), 0)).filter(OfferRedemptions.status == 'REDEEMED').scalar()
-        return ok({'settings': s, 'totals': {
+        since = rewards.month_start()
+        this_month = int(db.session.query(func.coalesce(func.sum(RewardLedger.points), 0))
+                         .filter(RewardLedger.kind.in_(('EARN', 'CLAWBACK')), RewardLedger.created_at >= since).scalar() or 0)
+        holders = db.session.query(func.count(func.distinct(RewardLedger.user_id))).scalar() or 0
+        return ok({'settings': s, 'categories': [{'code': c, 'label': fees.FEE_CATEGORIES[c]} for c in rewards.EARN_CATEGORIES],
+                   'never_earn': [fees.FEE_CATEGORIES[c] for c in rewards.NEVER_EARN], 'redemption_types': rewards.REDEMPTION_TYPES,
+                   'totals': {
             'outstanding_points': live, 'outstanding_value': money(max(0, live) * Decimal(str(s['point_value_inr']))),
             'earned': pts('EARN', 'PROMO', 'REFERRAL', 'SCRATCH'), 'used': -(pts('REDEEM') + pts('RETURN')), 'expired': -pts('EXPIRE'),
+            'issued': pts('EARN', 'PROMO', 'REFERRAL', 'SCRATCH', 'ADJUST'), 'from_payments': pts('EARN'), 'taken_back': -pts('CLAWBACK'),
+            'issued_this_month': this_month, 'customers': holders,
             'coupon_discounts': money(given or 0),
             'referrals': Referrals.query.count(), 'referrals_rewarded': Referrals.query.filter_by(status='REWARDED').count()}})
 
@@ -589,13 +597,20 @@ def add_platform_routes(router):
             f = Form(body)
             cur = rewards.settings()
             new = dict(cur)
-            for k in ('enabled', 'referral_enabled'):
+            for k in ('enabled', 'referral_enabled', 'redemption_enabled'):
                 if k in body:
                     if isinstance(body[k], bool):
                         new[k] = body[k]
                     else:
                         f.errors[k] = 'Use true or false.'
-            for k, lo, hi in (('max_points_per_payment', 0, 1_000_000), ('min_redeem_points', 0, 1_000_000), ('expiry_days', 0, 3650),
+            if 'eligible_categories' in body:
+                cats = body['eligible_categories']
+                if not isinstance(cats, list) or any(c not in rewards.EARN_CATEGORIES for c in cats):
+                    f.errors['eligible_categories'] = 'Pick from the listed payment types.'
+                else:
+                    new['eligible_categories'] = [c for c in rewards.EARN_CATEGORIES if c in cats]
+            for k, lo, hi in (('max_points_per_payment', 0, 1_000_000), ('max_points_per_month', 0, 10_000_000),
+                              ('min_redeem_points', 0, 1_000_000), ('expiry_days', 0, 3650),
                               ('referrer_points', 0, 1_000_000), ('referee_points', 0, 1_000_000), ('referral_window_days', 1, 365)):
                 new[k] = f.whole(k, lo, hi, cur[k])
             new['points_per_100'] = float(f.number('points_per_100', 0, 100, 2, Decimal(str(cur['points_per_100']))))
@@ -655,6 +670,23 @@ def add_platform_routes(router):
             return ok({'campaign': _campaign_row(c, _campaign_stats())})
         return _save_campaign(c, body, auth, 'SCRATCH_CAMPAIGN_CHANGED')
 
+    @router.get('/customers/{user_id}/coins', summary="A customer's Kredo Coins", description='Balance, totals and the ledger, newest first. Query: page.')
+    def customer_coins(user_id: str, request: Request):
+        u = find_customer(user_id)
+        if u is None:
+            return fail('Customer not found.', 404, code='NOT_FOUND')
+        from portal.routes.money.rewards import payments_for, serialize_entry
+
+        def total(*cond):
+            return int(db.session.query(func.coalesce(func.sum(RewardLedger.points), 0)).filter(RewardLedger.user_id == u.user_id, *cond).scalar() or 0)
+        items, count, pages = paginate(RewardLedger.query.filter_by(user_id=u.user_id).order_by(RewardLedger.reward_id.desc()),
+                                       max(int_arg(request, 'page', 1), 1), 20)
+        pays = payments_for(items, u.user_id)
+        return ok({'customer': {'user_id': u.public_id, 'full_name': u.full_name}, 'balance': total(),
+                   'earned': total(RewardLedger.points > 0, RewardLedger.kind != 'RETURN'), 'used': -total(RewardLedger.kind.in_(('REDEEM', 'RETURN'))),
+                   'taken_back': -total(RewardLedger.kind == 'CLAWBACK'), 'this_month': rewards.earned_this_month(u.user_id),
+                   'total': count, 'pages': pages, 'items': [serialize_entry(r, pays) for r in items]})
+
     @router.post('/customers/{user_id}/points', summary='Give or take back points', status_code=201, dependencies=write)
     def adjust(user_id: str, payload: Optional[PointsAdjustIn] = None, auth: Auth = Depends(admin)):
         try:
@@ -678,7 +710,8 @@ def add_platform_routes(router):
                             errors={'points': 'The customer does not have that many points.'})
             done = rewards.post(u.user_id, 'ADJUST', pts, f'ADJUST:{key}', why, expires_at=rewards._expiry() if pts > 0 else None)
             if done:
-                settlement.notify(u.user_id, 'REWARD', f'ADJUST:{key}', f"{abs(pts)} points {'added' if pts > 0 else 'taken back'}", why, '/dashboard/rewards')
+                settlement.notify(u.user_id, 'REWARD', f'ADJUST:{key}', f"{rewards.coins_label(pts)} {'added' if pts > 0 else 'taken back'}", why,
+                                  '/dashboard/rewards?tab=history')
             db.session.commit()
             if done:
                 audit('POINTS_ADJUSTED', auth.user.user_id, 'USER', u.public_id, details={'points': pts, 'reason': why})

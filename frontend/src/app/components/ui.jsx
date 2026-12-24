@@ -26,7 +26,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="fixed z-[90] bottom-24 sm:bottom-28 inset-x-4 sm:inset-x-auto sm:right-6 flex flex-col gap-2 items-stretch sm:items-end pointer-events-none"
+      <div className="fixed z-[90] bottom-24 sm:bottom-28 lg:bottom-8 inset-x-4 sm:inset-x-auto sm:right-6 flex flex-col gap-2 items-stretch sm:items-end pointer-events-none"
         role="status" aria-live="polite">
         <AnimatePresence>
           {toasts.map((t) => {
@@ -58,7 +58,7 @@ export function Card({ className = "", children, as: Tag = "div", ...props }) {
 
 /* ── Buttons ────────────────────────────────────────────────────────────── */
 const VARIANTS = {
-  primary: "btn-shine bg-mint-600 text-on-primary font-semibold hover:bg-mint-500 active:bg-mint-700 active:translate-y-px shadow-[inset_0_-3px_0_rgb(0_0_0/0.16)]",
+  primary: "btn-shine bg-mint-600 text-on-primary font-semibold hover:bg-mint-700 active:translate-y-px shadow-[inset_0_-2px_0_rgb(0_0_0/0.12)]",
   secondary: "bg-surface border border-line-strong text-fg font-semibold hover:bg-surface-2",
   ghost: "text-muted hover:text-fg hover:bg-surface-2 font-medium",
   danger: "bg-danger text-white font-semibold hover:opacity-90",

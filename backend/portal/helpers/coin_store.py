@@ -100,6 +100,8 @@ def redeem(user, key, request_id):
     s = rewards.settings()
     if not s['enabled']:
         raise StoreError('Kredo Coins are switched off right now.', 'DISABLED')
+    if not rewards.can_redeem(s):
+        raise StoreError('Redeeming Kredo Coins is not open yet. Your coins are safe.', 'DISABLED')
     item = find(key)
     if not item:
         raise StoreError('This reward is no longer available.', 'EXPIRED')

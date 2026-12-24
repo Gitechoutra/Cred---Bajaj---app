@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
-import { BadgePercent, Copy, Gift, Share2, Sparkles, Users } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { BadgePercent, BadgeIndianRupee, ChevronRight, Copy, Gift, Lock, ReceiptText, Share2, ShieldCheck, Sparkles, Star, TicketPercent, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDate, fmtINR } from "../../utils/format";
 import { Badge, Banner, Button, Card, EmptyState, Field, Skeleton, inputCls, useToast } from "../../components/ui";
-import { Num } from "../../motion/Num";
 import { PageHeader } from "./AppShell";
 import { Segmented } from "./Segmented";
 import { ScratchCards } from "./ScratchCards";
 import { CoinStore, coins as pts } from "./CoinStore";
+import { KredoCoin } from "./KredoCoin";
 
-/** Rewards: the Kredo Coins balance and history, the coins store, offers and coupons, and inviting friends. */
+const TABS = ["store", "earn", "history", "offers", "cards", "invite"];
+const n = (v) => Number(v || 0).toLocaleString("en-IN");
+
+/** Kredo Coins: balance, how to earn, redeeming (with what is coming soon), rewards history, offers, scratch cards and invites. */
 export function RewardsPage() {
   const { api } = useAuth();
   const [params] = useSearchParams();
-  const [tab, setTab] = useState(["cards", "offers", "history", "invite"].includes(params.get("tab")) ? params.get("tab") : "store");
+  const [tab, setTab] = useState(TABS.includes(params.get("tab")) ? params.get("tab") : "store");
   const [r, setR] = useState(null);
   const [offers, setOffers] = useState(null);
   const [error, setError] = useState("");
@@ -26,32 +29,113 @@ export function RewardsPage() {
   }, [api]);
   useEffect(() => { load(); }, [load]);
 
-  const worthKnown = r && Number(r.rules.point_value_inr) > 0;
   return (
     <>
-      <PageHeader back={{ to: "/dashboard", label: "Home" }} title="Rewards & offers" text="Kredo Coins from your payments, rewards to spend them on, and friends you invite." />
+      <PageHeader back={{ to: "/dashboard", label: "Home" }} title="Kredo Coins" text="Earn coins on the bills you pay, track every coin, and redeem them for rewards." />
       {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner>
-        : !r ? <div className="space-y-4"><Skeleton className="h-40" /><Skeleton className="h-48" /></div> : (
+        : !r ? <div className="space-y-4"><Skeleton className="h-44" /><Skeleton className="h-48" /></div> : (
           <>
-            <div data-tilt className="relative overflow-hidden rounded-[26px] p-6 sm:p-7 mb-6 text-white bg-[linear-gradient(140deg,#0A0F0D_0%,#14211D_55%,#023D2E_100%)] shadow-[0_24px_50px_-28px_rgb(0_58_45/0.85)]">
-              <div aria-hidden className="absolute -right-20 -top-24 w-64 h-64 rounded-full bg-mint-500/15 blur-3xl" />
-              <p className="relative flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-mint-200/80"><Sparkles className="w-4 h-4" aria-hidden />Your Kredo Coins</p>
-              <p className="relative text-4xl font-extrabold tracking-tight tabular mt-1"><Num>{Number(r.balance).toLocaleString("en-IN")}</Num></p>
-              {worthKnown && <p className="relative text-sm text-white/70 mt-1">Worth {fmtINR(r.worth)} off your fees</p>}
-              <p className="relative text-sm text-white/70 mt-4 max-w-md">
-                {!r.enabled ? "Rewards are paused right now. Your coins are safe."
-                  : `Earn ${r.rules.points_per_100} per ₹100 of bills paid${r.rules.max_points_per_payment ? `, up to ${r.rules.max_points_per_payment} a payment` : ""}. Spend them in the store, or use ${r.rules.min_redeem_points > 1 ? `${r.rules.min_redeem_points} or more ` : "them "}when you review a payment.`}
-              </p>
-              {r.expiring.points > 0 && <p className="relative text-sm text-gold-100 mt-2">{pts(r.expiring.points)} expire from {fmtDate(r.expiring.on.slice(0, 10))}</p>}
-            </div>
-            <div className="mb-5"><Segmented id="rewards" label="Rewards" value={tab} onChange={setTab} tabs={[
-              { key: "store", label: "For you" }, { key: "offers", label: "Offers", count: offers.offers.length },
-              { key: "cards", label: "Scratch cards", count: r.scratch_cards || undefined },
-              { key: "history", label: "Coins history" }, { key: "invite", label: "Invite" }]} /></div>
-            {tab === "store" ? <CoinStore onChange={load} /> : tab === "offers" ? <Offers data={offers} /> : tab === "cards" ? <ScratchCards onChange={load} /> : tab === "history" ? <History /> : <Invite r={r.referral} onDone={load} />}
+            <CoinHero r={r} />
+            <div className="mb-5"><Segmented id="rewards" label="Kredo Coins" value={tab} onChange={setTab} tabs={[
+              { key: "store", label: "Redeem Coins" }, { key: "earn", label: "Earn Coins" }, { key: "history", label: "Rewards history" },
+              { key: "offers", label: "Offers", count: offers.offers.length || undefined },
+              { key: "cards", label: "Scratch cards", count: r.scratch_cards || undefined }, { key: "invite", label: "Invite" }]} /></div>
+            {tab === "store" ? <Redeem r={r} onChange={load} /> : tab === "earn" ? <Earn r={r} /> : tab === "offers" ? <Offers data={offers} />
+              : tab === "cards" ? <ScratchCards onChange={load} /> : tab === "history" ? <History /> : <Invite r={r.referral} onDone={load} />}
           </>
         )}
     </>
+  );
+}
+
+/** Coin Balance with total earned and this month. Static numbers: money-like values do not count up. */
+function CoinHero({ r }) {
+  const worthKnown = Number(r.rules.point_value_inr) > 0 && r.redeem.enabled;
+  return (
+    <section aria-label="Coin Balance" className="statement relative overflow-hidden rounded-[var(--radius-card)] p-5 sm:p-7 mb-6 text-white">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="t-eyebrow !text-mint-200/80">Coin Balance</p>
+          <p className="t-amount text-[40px] sm:text-5xl leading-none mt-2 tabular">{n(r.balance)}</p>
+          <p className="text-sm text-white/65 mt-2">{!r.enabled ? "Kredo Coins are paused right now. Your coins are safe."
+            : worthKnown ? `Worth ${fmtINR(r.worth)} off Kredo's fees` : "Kredo Coins"}</p>
+        </div>
+        <KredoCoin className="w-14 h-14 sm:w-16 sm:h-16 shrink-0" />
+      </div>
+      <dl className="grid grid-cols-2 gap-4 mt-6 pt-5 border-t border-white/10 max-w-md">
+        <div><dt className="text-xs text-white/55">Total coins earned</dt><dd className="text-lg font-bold tabular mt-0.5">{n(r.earned_total)}</dd></div>
+        <div><dt className="text-xs text-white/55">Earned this month</dt><dd className="text-lg font-bold tabular mt-0.5">{n(r.earned_this_month)}</dd></div>
+      </dl>
+      {r.expiring.points > 0 && <p className="text-sm text-gold-100 mt-4">{pts(r.expiring.points)} expire from {fmtDate(r.expiring.on.slice(0, 10))}</p>}
+    </section>
+  );
+}
+
+const REDEEM_ICON = { FEE_COUPON: TicketPercent, CASHBACK: BadgeIndianRupee, BILL_DISCOUNT: ReceiptText, GIFT_VOUCHER: Gift, EXCLUSIVE_OFFER: Star };
+
+/** Redeem Coins: the live store (when redeeming is open) and the ways to redeem that are coming soon. */
+function Redeem({ r, onChange }) {
+  const soon = r.redeem.options.filter((o) => o.status !== "LIVE");
+  return (
+    <div className="space-y-6">
+      {r.redeem.enabled ? <CoinStore onChange={onChange} />
+        : <Banner tone="info">Redeeming coins is not open yet. You keep earning, and your coins are safe until it opens.</Banner>}
+      <section aria-labelledby="soon-h">
+        <h2 id="soon-h" className="t-section mb-1">{r.redeem.enabled ? "More ways to redeem" : "Ways to redeem"}</h2>
+        <p className="text-sm text-muted mb-3">These open once their value and rules are final. Nothing is charged or converted until then.</p>
+        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {soon.map((o) => {
+            const Icon = REDEEM_ICON[o.key] || Gift;
+            return (
+              <li key={o.key} className="p-4 rounded-[var(--radius-card)] border border-line bg-surface">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="w-9 h-9 rounded-lg bg-surface-2 text-muted flex items-center justify-center" aria-hidden><Icon className="w-[18px] h-[18px]" /></span>
+                  <Badge tone="neutral"><Lock className="w-3 h-3" aria-hidden />{o.status === "PAUSED" ? "Paused" : "Coming soon"}</Badge>
+                </span>
+                <p className="font-semibold text-fg mt-3">{o.title}</p>
+                <p className="text-xs text-muted mt-0.5">{o.text}</p>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+/** Earn Coins: the rules as the server applies them. */
+function Earn({ r }) {
+  const x = r.rules;
+  const rows = [
+    ["Rate", `${x.points_per_100} ${x.points_per_100 === 1 ? "coin" : "coins"} for every ₹100 of the bill amount`],
+    ["Per payment", x.max_points_per_payment ? `Up to ${n(x.max_points_per_payment)} coins` : "No coins per payment right now"],
+    ["Per month", x.max_points_per_month ? `Up to ${n(x.max_points_per_month)} coins from payments` : "No monthly limit"],
+    ["Expiry", x.expiry_days ? `Coins expire ${n(x.expiry_days)} days after they are added` : "Coins do not expire"],
+  ];
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-5 items-start">
+      <Card className="p-5 sm:p-6">
+        <h2 className="t-section">Payments that earn coins</h2>
+        {x.eligible.length === 0 ? <p className="text-sm text-muted mt-2">No payment types earn coins right now.</p> : (
+          <ul className="flex flex-wrap gap-2 mt-3">{x.eligible.map((e) => <li key={e} className="px-3 h-8 inline-flex items-center rounded-full bg-accent-soft text-sm font-medium text-fg">{e}</li>)}</ul>
+        )}
+        <p className="t-eyebrow mt-5">Never earns coins</p>
+        <ul className="flex flex-wrap gap-2 mt-2">{x.excluded.map((e) => <li key={e} className="px-3 h-8 inline-flex items-center rounded-full border border-line text-sm text-muted">{e}</li>)}</ul>
+        <dl className="mt-5 divide-y divide-line border-t border-line">
+          {rows.map(([k, v]) => <div key={k} className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 py-2.5 text-sm"><dt className="text-muted">{k}</dt><dd className="font-medium text-fg">{v}</dd></div>)}
+        </dl>
+      </Card>
+      <Card className="p-5 sm:p-6">
+        <h2 className="flex items-center gap-2 t-section"><ShieldCheck className="w-5 h-5 text-accent" aria-hidden />How coins are added</h2>
+        <ul className="mt-3 space-y-2.5 text-sm text-muted list-disc pl-5">
+          <li>Coins are added only after Kredo confirms with the payment gateway that your payment went through and the biller was paid.</li>
+          <li>Failed, pending and cancelled payments do not earn coins.</li>
+          <li>Each payment earns coins once, however many times it is checked.</li>
+          <li>If a payment is refunded in full, the coins it earned are taken back.</li>
+          <li>You get a notification every time coins are added or taken back.</li>
+        </ul>
+      </Card>
+    </div>
   );
 }
 
@@ -94,7 +178,7 @@ function Offers({ data }) {
       )}
       {data.used.length > 0 && (
         <Card className="p-5">
-          <h2 className="text-lg font-bold text-fg mb-2">Used offers</h2>
+          <h2 className="t-section mb-2">Used offers</h2>
           <ul className="divide-y divide-line">
             {data.used.map((u) => (
               <li key={u.transaction_id + u.code} className="flex items-center justify-between gap-3 py-3 text-sm">
@@ -110,34 +194,64 @@ function Offers({ data }) {
   );
 }
 
+/** Rewards history: every coin added or taken away, with the payment it came from. */
+export function CoinHistoryList({ rows, admin = false }) {
+  return (
+    <ul className="divide-y divide-line">
+      {rows.map((h) => {
+        const body = (
+          <>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-fg">{h.payment ? h.payment.name : h.label}</span>
+              <span className="block text-xs text-muted truncate">
+                {h.payment ? `${h.label} · ${fmtINR(h.payment.amount)} payment` : h.description}
+              </span>
+              <span className="block text-xs text-subtle">{fmtDate(h.created_at.slice(0, 10))}{h.transaction_id ? ` · ${h.transaction_id}` : ""}
+                {h.points > 0 && h.expires_at ? ` · expires ${fmtDate(h.expires_at.slice(0, 10))}` : ""}</span>
+            </span>
+            <span className="flex items-center gap-1 shrink-0">
+              <span className={`text-sm font-bold tabular ${h.points > 0 ? "text-success-fg" : "text-fg"}`}>{h.points > 0 ? "+" : "−"}{Math.abs(h.points).toLocaleString("en-IN")}</span>
+              {h.payment && !admin && <ChevronRight className="w-4 h-4 text-subtle" aria-hidden />}
+            </span>
+          </>
+        );
+        return (
+          <li key={h.id}>
+            {h.payment && !admin
+              ? <Link to={`/dashboard/bill-pay/payments/${h.payment.id}`} className="flex items-center justify-between gap-3 py-3 -mx-2 px-2 rounded-lg hover:bg-surface-2">{body}</Link>
+              : <div className="flex items-center justify-between gap-3 py-3">{body}</div>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function History() {
   const { api } = useAuth();
+  const [show, setShow] = useState("all");
   const [d, setD] = useState(null);
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
   const load = useCallback(async (page) => {
-    const r = await api(`/rewards/history?page=${page}`);
+    const r = await api(`/rewards/history?page=${page}&show=${show}`);
     if (!r.ok) { setError(r.message); return; }
-    setD(r.data); setRows((x) => (page === 1 ? r.data.items : [...x, ...r.data.items]));
-  }, [api]);
-  useEffect(() => { load(1); }, [load]);
-  if (error) return <Banner tone="error">{error}</Banner>;
-  if (!d) return <Skeleton className="h-40" />;
-  if (!rows.length) return <EmptyState icon={Sparkles} title="No Kredo Coins yet" text="Pay a bill to start earning." />;
+    setError(""); setD(r.data); setRows((x) => (page === 1 ? r.data.items : [...x, ...r.data.items]));
+  }, [api, show]);
+  useEffect(() => { setD(null); load(1); }, [load]);
   return (
-    <Card className="p-4 sm:p-6">
-      <ul className="divide-y divide-line">
-        {rows.map((h) => (
-          <li key={h.id} className="flex items-center justify-between gap-3 py-3">
-            <span className="min-w-0"><span className="block text-sm font-semibold text-fg">{h.label}</span>
-              <span className="block text-xs text-muted truncate">{h.description}</span>
-              <span className="block text-xs text-subtle">{fmtDate(h.created_at.slice(0, 10))}{h.points > 0 && h.expires_at ? ` · expires ${fmtDate(h.expires_at.slice(0, 10))}` : ""}</span></span>
-            <span className={`text-sm font-bold tabular shrink-0 ${h.points > 0 ? "text-success-fg" : "text-fg"}`}>{h.points > 0 ? "+" : "−"}{Math.abs(h.points).toLocaleString("en-IN")}</span>
-          </li>
-        ))}
-      </ul>
-      {d.page < d.pages && <div className="flex justify-center mt-3"><Button size="sm" variant="secondary" onClick={() => load(d.page + 1)}>Load more</Button></div>}
-    </Card>
+    <div className="space-y-4">
+      <Segmented id="coin-history" label="Show" value={show} onChange={setShow} tabs={[{ key: "all", label: "All" }, { key: "earned", label: "Earned" }, { key: "used", label: "Used or taken back" }]} />
+      {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={() => load(1)}>Retry</Button>}>{error}</Banner>
+        : !d ? <Skeleton className="h-40" />
+        : !rows.length ? <EmptyState icon={Sparkles} title={show === "all" ? "No Kredo Coins yet" : "Nothing here yet"} text={show === "used" ? "Coins you redeem, or that expire or are taken back, show here." : "Pay an eligible bill to start earning."} />
+        : (
+          <Card className="p-4 sm:p-6">
+            <CoinHistoryList rows={rows} />
+            {d.page < d.pages && <div className="flex justify-center mt-3"><Button size="sm" variant="secondary" onClick={() => load(d.page + 1)}>Load more</Button></div>}
+          </Card>
+        )}
+    </div>
   );
 }
 
@@ -179,7 +293,7 @@ function Invite({ r, onDone }) {
           </Card>
         )}
         <Card className="p-5">
-          <h2 className="text-lg font-bold text-fg mb-1">Friends who joined</h2>
+          <h2 className="t-section mb-1">Friends who joined</h2>
           {r.friends.length === 0 ? <p className="text-sm text-muted">No one yet.</p> : (
             <ul className="divide-y divide-line">
               {r.friends.map((f, i) => (

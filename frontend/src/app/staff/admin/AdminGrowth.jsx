@@ -1,22 +1,22 @@
 import { useState } from "react";
-import { BadgePercent, Gift, Megaphone, Plus, Sparkles, Ticket, Users } from "lucide-react";
+import { BadgePercent, CalendarDays, Gift, History, Lock, Megaphone, Plus, RotateCcw, Sparkles, Users } from "lucide-react";
 import { Badge, Button, Field, ModalShell, Skeleton, inputCls } from "../../components/ui";
 import { fmtDate, fmtDateTime, fmtINR } from "../../utils/format";
 import { Empty, ErrorState, Kpi, PageTitle, Panel, Pill, TableSkeleton, Tabs, useAdmin, useFilters } from "./kit";
 import { FormDialog, STATE, Table, toLocalInput, useAction } from "./platformKit";
 import { newIdempotencyKey } from "../../utils/validation";
 
-const KINDS = [["FEE_PERCENT", "Percent off the fee"], ["FEE_FLAT", "Amount off the fee"], ["BONUS_POINTS", "Bonus points"], ["INFO", "Information only (no code)"]];
+const KINDS = [["FEE_PERCENT", "Percent off the fee"], ["FEE_FLAT", "Amount off the fee"], ["BONUS_POINTS", "Bonus Kredo Coins"], ["INFO", "Information only (no code)"]];
 const trim = (v) => (v === null || v === undefined ? "" : String(Number(v)));
-const worth = (o) => ({ FEE_PERCENT: `${Number(o.value)}% off the fee`, FEE_FLAT: `${fmtINR(o.value, { decimals: 0 })} off the fee`, BONUS_POINTS: `${Number(o.value)} points`, INFO: "Information" }[o.kind]);
+const worth = (o) => ({ FEE_PERCENT: `${Number(o.value)}% off the fee`, FEE_FLAT: `${fmtINR(o.value, { decimals: 0 })} off the fee`, BONUS_POINTS: `${Number(o.value)} Kredo Coins`, INFO: "Information" }[o.kind]);
 
-/** Offers & rewards: coupons, reward points and referrals. */
+/** Offers & rewards: coupons, Kredo Coins and referrals. */
 export function AdminGrowth() {
   const [f, setF] = useFilters({ tab: "offers" });
   return (
     <>
-      <PageTitle eyebrow="Growth" title="Offers & rewards" text="Coupons and points reduce Kredo's own fee. They never reduce what a biller receives." />
-      <div className="mb-4"><Tabs id="growth" label="Section" value={f.tab} onChange={(tab) => setF({ tab })} tabs={[{ key: "offers", label: "Offers" }, { key: "scratch", label: "Scratch cards" }, { key: "rewards", label: "Points & referrals" }]} /></div>
+      <PageTitle eyebrow="Growth" title="Offers & rewards" text="Coupons and Kredo Coins reduce Kredo's own fee. They never reduce what a biller receives." />
+      <div className="mb-4"><Tabs id="growth" label="Section" value={f.tab} onChange={(tab) => setF({ tab })} tabs={[{ key: "offers", label: "Offers" }, { key: "scratch", label: "Scratch cards" }, { key: "rewards", label: "Kredo Coins & referrals" }]} /></div>
       {f.tab === "rewards" ? <Rewards /> : f.tab === "scratch" ? <ScratchCampaigns /> : <Offers />}
     </>
   );
@@ -116,15 +116,17 @@ function Redemptions({ o, onClose }) {
         <>
           <ul className="divide-y divide-line">{data.redemptions.map((r) => (
             <li key={r.transaction_id} className="flex justify-between gap-3 py-2.5 text-sm"><span className="min-w-0"><span className="block text-fg font-semibold truncate">{r.customer.full_name || r.customer.email}</span><span className="block text-xs text-muted font-mono">{r.transaction_id}</span></span>
-              <span className="text-right shrink-0"><span className="block text-fg tabular">{r.points ? `${r.points} points` : fmtINR(r.discount)}</span><span className="block text-xs text-muted">{fmtDateTime(r.used_at)}</span></span></li>))}</ul>
+              <span className="text-right shrink-0"><span className="block text-fg tabular">{r.points ? `${r.points} Kredo Coins` : fmtINR(r.discount)}</span><span className="block text-xs text-muted">{fmtDateTime(r.used_at)}</span></span></li>))}</ul>
           {data.pages > 1 && <div className="flex justify-between mt-3"><Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button><Button size="sm" variant="secondary" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Next</Button></div>}
         </>)}
     </ModalShell>
   );
 }
 
-const REWARD_FIELDS = [["points_per_100", "Points per ₹100"], ["max_points_per_payment", "Most points per payment"], ["point_value_inr", "Value of one point (₹)"], ["min_redeem_points", "Fewest points to use"], ["expiry_days", "Days until points expire", "0 means never"]];
-const REFERRAL_FIELDS = [["referrer_points", "Points for the inviter"], ["referee_points", "Points for the friend"], ["referral_min_amount", "Smallest first payment (₹)"], ["referral_window_days", "Days a new customer can add a code"]];
+const REWARD_FIELDS = [["points_per_100", "Coins per ₹100 paid"], ["max_points_per_payment", "Most coins per payment"],
+  ["max_points_per_month", "Most coins per customer a month", "From payments. 0 means no limit"], ["expiry_days", "Days until coins expire", "0 means never"]];
+const REDEEM_FIELDS = [["point_value_inr", "Value of one coin (₹)"], ["min_redeem_points", "Fewest coins to use at checkout"]];
+const REFERRAL_FIELDS = [["referrer_points", "Coins for the inviter"], ["referee_points", "Coins for the friend"], ["referral_min_amount", "Smallest first payment (₹)"], ["referral_window_days", "Days a new customer can add a code"]];
 
 function Rewards() {
   const { data, error, reload } = useAdmin("/admin/rewards");
@@ -133,18 +135,22 @@ function Rewards() {
   const t = data.totals;
   return (
     <>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
+        <Kpi label="Coins issued" icon={Sparkles} value={t.issued.toLocaleString("en-IN")} hint={`${t.from_payments.toLocaleString("en-IN")} from payments · ${t.customers} customer${t.customers === 1 ? "" : "s"}`} />
+        <Kpi label="Coins held" icon={Gift} value={t.outstanding_points.toLocaleString("en-IN")} hint={`Worth ${fmtINR(t.outstanding_value)} in fee discounts`} />
+        <Kpi label="Issued this month" icon={CalendarDays} value={t.issued_this_month.toLocaleString("en-IN")} hint="From payments, after refunds" />
+        <Kpi label="Taken back" icon={RotateCcw} value={t.taken_back.toLocaleString("en-IN")} hint={`${t.used.toLocaleString("en-IN")} used · ${t.expired.toLocaleString("en-IN")} expired`} />
+      </div>
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
-        <Kpi label="Points held" icon={Sparkles} value={t.outstanding_points.toLocaleString("en-IN")} hint={`Worth ${fmtINR(t.outstanding_value)}`} />
-        <Kpi label="Points used" icon={Ticket} value={t.used.toLocaleString("en-IN")} hint={`${t.earned.toLocaleString("en-IN")} earned`} />
         <Kpi label="Coupon discounts" icon={BadgePercent} tone="gold" value={fmtINR(t.coupon_discounts, { decimals: 0 })} />
         <Kpi label="Referrals" icon={Users} value={t.referrals} hint={`${t.referrals_rewarded} rewarded`} />
       </div>
-      <RewardSettings key={JSON.stringify(data.settings)} s={data.settings} onSaved={reload} />
+      <RewardSettings key={JSON.stringify(data.settings)} s={data.settings} categories={data.categories} never={data.never_earn} types={data.redemption_types} onSaved={reload} />
     </>
   );
 }
 
-function RewardSettings({ s, onSaved }) {
+function RewardSettings({ s, categories, never, types, onSaved }) {
   const [v, setV] = useState(s);
   const [errors, setErrors] = useState({});
   const [run, busy] = useAction();
@@ -153,28 +159,83 @@ function RewardSettings({ s, onSaved }) {
     const r = await run("/rewards", { method: "PUT", body: v, done: "Reward settings saved." });
     if (r.ok) onSaved(); else setErrors(r.errors);
   };
+  const cats = v.eligible_categories || [];
+  const toggleCat = (code) => setV({ ...v, eligible_categories: cats.includes(code) ? cats.filter((c) => c !== code) : [...cats, code] });
   const check = (k, label) => <label className="flex items-center gap-3 text-sm font-semibold text-fg mb-4 cursor-pointer"><input type="checkbox" className="w-4 h-4 accent-[var(--le-accent)]" checked={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.checked })} />{label}</label>;
   const grid = (fields) => <div className="grid sm:grid-cols-2 gap-4">{fields.map(([k, label, hint]) => <Field key={k} label={label} hint={hint} error={errors[k]}>{(p) => <input {...p} inputMode="decimal" className={inputCls(errors[k])} value={v[k]} onChange={(e) => { setV({ ...v, [k]: e.target.value.replace(/[^\d.]/g, "") }); setErrors({ ...errors, [k]: "" }); }} />}</Field>)}</div>;
   return (
     <form onSubmit={save} noValidate className="grid lg:grid-cols-2 gap-4 items-start">
-      <Panel title="Points" subtitle="Applies to payments from now on.">{check("enabled", "Customers earn and use points")}{grid(REWARD_FIELDS)}</Panel>
-      <Panel title="Referrals">{check("referral_enabled", "Customers can invite friends")}{grid(REFERRAL_FIELDS)}</Panel>
+      <Panel title="Earning Kredo Coins" subtitle="Applies to payments confirmed from now on. Coins are added only after the server verifies the payment.">
+        {check("enabled", "Kredo Coins are on")}{grid(REWARD_FIELDS)}
+        <fieldset className="mt-5">
+          <legend className="text-sm font-semibold text-fg">Payments that earn coins</legend>
+          <div className="grid sm:grid-cols-2 gap-x-4 gap-y-2 mt-2">
+            {categories.map((c) => (
+              <label key={c.code} className="flex items-center gap-2.5 text-sm text-fg cursor-pointer">
+                <input type="checkbox" className="w-4 h-4 accent-[var(--le-accent)]" checked={cats.includes(c.code)} onChange={() => toggleCat(c.code)} />{c.label}
+              </label>
+            ))}
+          </div>
+          {errors.eligible_categories && <p className="text-[13px] text-danger-fg mt-2" role="alert">{errors.eligible_categories}</p>}
+          <p className="text-xs text-muted mt-2">Never earn coins: {never.join(", ")}.</p>
+        </fieldset>
+      </Panel>
+      <div className="space-y-4">
+        <Panel title="Redeeming coins" subtitle="Switching this off stops spending everywhere (store and checkout). Balances are kept.">
+          {check("redemption_enabled", "Customers can redeem coins for fee coupons")}{grid(REDEEM_FIELDS)}
+          <p className="text-sm font-semibold text-fg mt-5">Planned</p>
+          <ul className="mt-2 space-y-1.5">{types.filter((x) => x.status !== "LIVE").map((x) => (
+            <li key={x.key} className="flex items-center justify-between gap-3 text-sm"><span className="text-fg">{x.title}</span><Badge tone="neutral"><Lock className="w-3 h-3" aria-hidden />Needs approval</Badge></li>))}</ul>
+        </Panel>
+        <Panel title="Referrals">{check("referral_enabled", "Customers can invite friends")}{grid(REFERRAL_FIELDS)}</Panel>
+      </div>
       <div className="lg:col-span-2"><Button type="submit" loading={!!busy}>Save settings</Button></div>
     </form>
   );
 }
 
-/** Give or take back points, from a customer's page. */
+/** A customer's Kredo Coins (history and adjustments), from their page. */
 export function PointsButton({ customer }) {
   const [key, setKey] = useState("");                 // also makes a double click or a retry count once
+  const [history, setHistory] = useState(false);
   const [run] = useAction();
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => setKey(newIdempotencyKey())}><Sparkles className="w-4 h-4" aria-hidden />Adjust points</Button>
-      {key && <FormDialog wide={false} title="Adjust points" subtitle={customer.full_name} initial={{ points: "", reason: "" }} onClose={() => setKey("")}
-        save={(v) => run(`/customers/${customer.user_id}/points`, { body: { ...v, idempotency_key: key }, done: "Points updated." })} onSaved={() => setKey("")}
-        fields={[{ key: "points", label: "Points", full: true, hint: "Use a minus sign to take points back." }, { key: "reason", label: "Reason", full: true, max: 120, hint: "The customer sees this." }]} />}
+      <Button size="sm" variant="secondary" onClick={() => setHistory(true)}><History className="w-4 h-4" aria-hidden />Kredo Coins</Button>
+      <Button size="sm" variant="secondary" onClick={() => setKey(newIdempotencyKey())}><Sparkles className="w-4 h-4" aria-hidden />Adjust coins</Button>
+      {history && <CoinHistory customer={customer} onClose={() => setHistory(false)} />}
+      {key && <FormDialog wide={false} title="Adjust Kredo Coins" subtitle={customer.full_name} initial={{ points: "", reason: "" }} onClose={() => setKey("")}
+        save={(v) => run(`/customers/${customer.user_id}/points`, { body: { ...v, idempotency_key: key }, done: "Kredo Coins updated." })} onSaved={() => setKey("")}
+        fields={[{ key: "points", label: "Coins", full: true, hint: "Use a minus sign to take coins back." }, { key: "reason", label: "Reason", full: true, max: 120, hint: "The customer sees this, and it is kept in the audit log." }]} />}
     </>
+  );
+}
+
+function CoinHistory({ customer, onClose }) {
+  const [page, setPage] = useState(1);
+  const { data, error } = useAdmin(`/admin/customers/${customer.user_id}/coins?page=${page}`);
+  const n = (x) => Number(x).toLocaleString("en-IN");
+  return (
+    <ModalShell wide title="Kredo Coins" subtitle={customer.full_name || customer.email} onClose={onClose}>
+      {error ? <ErrorState error={error} /> : !data ? <Skeleton className="h-40" /> : (
+        <>
+          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+            {[["Balance", data.balance], ["Earned", data.earned], ["This month", data.this_month], ["Taken back", data.taken_back]].map(([k, x]) => (
+              <div key={k} className="rounded-xl bg-surface-2 px-3 py-2.5"><dt className="t-eyebrow">{k}</dt><dd className="text-lg font-bold text-fg tabular">{n(x)}</dd></div>))}
+          </dl>
+          {data.items.length === 0 ? <Empty title="No coins yet" text="Coins appear after a verified eligible payment." /> : (
+            <ul className="divide-y divide-line">{data.items.map((h) => (
+              <li key={h.id} className="flex justify-between gap-3 py-2.5 text-sm">
+                <span className="min-w-0"><span className="block text-fg font-semibold truncate">{h.label}{h.payment ? ` · ${h.payment.name}` : ""}</span>
+                  <span className="block text-xs text-muted truncate">{h.payment ? `${fmtINR(h.payment.amount)} · ` : ""}{h.description}{h.transaction_id ? <> · <span className="font-mono">{h.transaction_id}</span></> : ""}</span></span>
+                <span className="text-right shrink-0"><span className={`block font-bold tabular ${h.points > 0 ? "text-success-fg" : "text-fg"}`}>{h.points > 0 ? "+" : "−"}{n(Math.abs(h.points))}</span>
+                  <span className="block text-xs text-muted">{fmtDateTime(h.created_at)}</span></span>
+              </li>))}</ul>
+          )}
+          {data.pages > 1 && <div className="flex justify-between mt-3"><Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button><Button size="sm" variant="secondary" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Next</Button></div>}
+        </>
+      )}
+    </ModalShell>
   );
 }
 

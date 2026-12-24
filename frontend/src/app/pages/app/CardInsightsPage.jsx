@@ -82,7 +82,7 @@ export function CardInsightsPage() {
 
             {tab === "overview" && (
               <Card className="p-5 sm:p-6">
-                <h2 className="text-lg font-bold text-fg mb-3">Manage this card</h2>
+                <h2 className="t-section mb-3">Manage this card</h2>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={() => setEditing(true)}><Pencil className="w-4 h-4" aria-hidden />Edit details</Button>
                   {!c.is_primary && <Button variant="secondary" loading={busy === "primary"} onClick={makePrimary}><Star className="w-4 h-4" aria-hidden />Set as primary</Button>}
@@ -121,8 +121,8 @@ function Summary({ c, onAddLimit }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm text-muted">Current bill</p>
-          <p className="text-3xl font-extrabold tabular text-fg mt-0.5">{bill ? fmtINR(bill.remaining) : c.bill ? "Paid" : "—"}</p>
-          <p className="text-sm text-muted mt-1">{bill ? <>Due {fmtDate(bill.due_date)}</> : c.bill ? "Your latest bill is paid." : "No bill added yet."}</p>
+          {bill || c.bill ? <p className="t-amount text-3xl text-fg mt-0.5">{bill ? fmtINR(bill.remaining) : "Paid"}</p> : <p className="text-lg font-semibold text-subtle mt-1">No bill added</p>}
+          <p className="text-sm text-muted mt-1">{bill ? <>Due {fmtDate(bill.due_date)}</> : c.bill ? "Your latest bill is paid." : "Add it from your card statement to track the due date."}</p>
         </div>
         <div className="flex flex-col items-end gap-2">
           {bill && <DueBadge days={bill.days_left} />}
@@ -167,7 +167,7 @@ function Insights({ d, months, month, onMonth }) {
       <Card className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-fg">Monthly spend</h2>
+            <h2 className="t-section">Monthly spend</h2>
             <p className="text-3xl font-extrabold tabular text-fg mt-1">{fmtINR(spent)}</p>
             <p className="text-sm text-muted mt-1">
               {change == null ? "No payments the month before to compare with." : (
@@ -209,7 +209,7 @@ function Insights({ d, months, month, onMonth }) {
       </Card>
 
       <Card className="p-5 sm:p-6">
-        <h2 className="text-lg font-bold text-fg mb-3">Where you spent</h2>
+        <h2 className="t-section mb-3">Where you spent</h2>
         {d.categories.length === 0 ? <EmptyState icon={CreditCard} title="Nothing this month" text="Payments made with this card through Kredo show up here by category." /> : (
           <ul className="space-y-4">
             {d.categories.map((cat) => (

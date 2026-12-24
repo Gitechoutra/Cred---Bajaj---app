@@ -42,7 +42,7 @@ export function SelfTransferPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
         <Card className="p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-            <h2 className="text-lg font-bold text-fg">Your transfers</h2>
+            <h2 className="t-section">Your transfers</h2>
             <Button size="sm" variant="secondary" onClick={() => setOpen(true)} disabled={!cfg}>
               <ArrowRightLeft className="w-4 h-4" aria-hidden />Transfer to my bank
             </Button>

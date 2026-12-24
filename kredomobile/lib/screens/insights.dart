@@ -1,4 +1,4 @@
-/// Insights (spending, credit use, dues, credit scores) and Rewards (points, offers, invites). All of it is the customer's own data.
+/// Insights (spending, credit use, dues, credit scores) and Kredo Coins (balance, earning, redeeming, history, offers, invites). All of it is the customer's own data.
 library;
 
 import 'dart:math';
@@ -250,6 +250,28 @@ class _MonthBarsState extends State<MonthBars> {
 }
 
 // ── Rewards ──
+/// The Kredo Coin mark: a forest coin with a mint rim and a K. Static.
+class KredoCoinMark extends StatelessWidget {
+  final double size;
+  const KredoCoinMark({super.key, this.size = 32});
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF0F4433), border: Border.all(color: const Color(0xFF1FF7C0), width: size / 16)),
+          child: Container(
+            width: size * .7,
+            height: size * .7,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0x591FF7C0))),
+            child: Text('K', style: TextStyle(color: const Color(0xFFE9FFF6), fontSize: size * .38, fontWeight: FontWeight.w800, height: 1)),
+          ),
+        ),
+      );
+}
+
 String _pts(dynamic n) => '${groupIn(toNum(n) ?? 0)} Kredo Coin${(toNum(n) ?? 0).abs() == 1 ? '' : 's'}';
 
 class RewardsScreen extends StatefulWidget {
@@ -262,7 +284,7 @@ class RewardsScreen extends StatefulWidget {
 class _RewardsScreenState extends State<RewardsScreen> with Loads {
   Json? r, offers, history;
   List<Json> rows = [];
-  late String tab = const ['offers', 'cards', 'history', 'invite'].contains(widget.tab) ? widget.tab : 'foryou';
+  late String tab = const ['earn', 'offers', 'cards', 'history', 'invite'].contains(widget.tab) ? widget.tab : 'foryou';
   String error = '', code = '', codeError = '';
   bool busy = false;
 
@@ -292,35 +314,114 @@ class _RewardsScreenState extends State<RewardsScreen> with Loads {
   Widget build(BuildContext context) {
     final x = r;
     Widget body() {
-      final rules = x!['rules'] as Map, exp = x['expiring'] as Map, list = jsonList(offers!['offers']), least = toNum(rules['min_redeem_points']) ?? 0, cap = toNum(rules['max_points_per_payment']) ?? 0;
+      final rules = x!['rules'] as Map, exp = x['expiring'] as Map, list = jsonList(offers!['offers']);
+      final redeem = (x['redeem'] as Map?) ?? const {'enabled': true, 'options': []};
+      final canRedeem = redeem['enabled'] != false;
+      Widget stat(String k, dynamic v) => Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            T(k, size: 12, color: Colors.white60),
+            const Gap(2),
+            T(groupIn(toNum(v) ?? 0), size: 18, w: 700, color: Colors.white),
+          ]));
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         DarkPanel(pad: 22, children: [
-          const Row(children: [Icon(LucideIcons.sparkles, size: 16, color: Color(0xCCB3FFEA)), Gap(8), T('KREDO COINS', size: 12, w: 600, ls: 1.6, color: Color(0xCCB3FFEA))]),
-          CountUp(toNum(x['balance']) ?? 0, format: (v) => groupIn(v.round()), style: kText(size: 38, w: 800, color: Colors.white, spacing: -1)),
-          if ((toNum(rules['point_value_inr']) ?? 0) > 0) T('Worth ${fmtINR(x['worth'])} off your fees', color: Colors.white70),
-          const Gap(12),
-          T(
-              x['enabled'] != true
-                  ? 'Rewards are paused right now. Your coins are safe.'
-                  : 'Earn ${rules['points_per_100']} per ₹100 of bills paid${cap > 0 ? ', up to $cap a payment' : ''}. Use ${least > 1 ? '$least or more ' : 'them '}when you review a payment.',
-              color: Colors.white70, h: 1.4),
-          if ((toNum(exp['points']) ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 8), child: T('${_pts(exp['points'])} expire from ${_day(exp['on'])}', color: const Color(0xFFF6E7B4))),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const T('COIN BALANCE', size: 11, w: 600, ls: 1.6, color: Color(0xCCB3FFEA)),
+              const Gap(6),
+              T(groupIn(toNum(x['balance']) ?? 0), size: 40, w: 800, color: Colors.white, ls: -1),
+              T(x['enabled'] != true ? 'Kredo Coins are paused right now. Your coins are safe.'
+                  : (toNum(rules['point_value_inr']) ?? 0) > 0 && canRedeem ? "Worth ${fmtINR(x['worth'])} off Kredo's fees" : 'Kredo Coins',
+                  color: Colors.white70, h: 1.4),
+            ])),
+            const KredoCoinMark(size: 56),
+          ]),
+          const Gap(16),
+          Container(height: 1, color: Colors.white12),
+          const Gap(14),
+          Row(children: [stat('Total coins earned', x['earned_total']), stat('Earned this month', x['earned_this_month'])]),
+          if ((toNum(exp['points']) ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 12), child: T('${_pts(exp['points'])} expire from ${_day(exp['on'])}', color: const Color(0xFFF6E7B4))),
         ]),
         const Gap(18),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: Segmented(value: tab, tabs: [('foryou', 'For you'), ('offers', 'Offers ${list.length}'), ('cards', (toNum(x['scratch_cards']) ?? 0) > 0 ? 'Scratch ${x['scratch_cards']}' : 'Scratch cards'), ('history', 'Coins history'), ('invite', 'Invite')], onChanged: (t) {
+          child: Segmented(value: tab, tabs: [('foryou', 'Redeem Coins'), ('earn', 'Earn Coins'), ('history', 'Rewards history'), ('offers', list.isEmpty ? 'Offers' : 'Offers ${list.length}'), ('cards', (toNum(x['scratch_cards']) ?? 0) > 0 ? 'Scratch ${x['scratch_cards']}' : 'Scratch cards'), ('invite', 'Invite')], onChanged: (t) {
           setState(() => tab = t);
           if (t == 'history') page(1);
         })),
         const Gap(18),
-        if (tab == 'foryou') CoinStoreTab(onChange: load) else if (tab == 'offers') ..._offers(list, jsonList(offers!['used'])) else if (tab == 'cards') ScratchCardsTab(onChange: load) else if (tab == 'history') _history() else ..._invite((x['referral'] as Map).cast<String, dynamic>()),
+        if (tab == 'foryou') ..._redeem(canRedeem, jsonList(redeem['options'])) else if (tab == 'earn') ..._earn(rules) else if (tab == 'offers') ..._offers(list, jsonList(offers!['used'])) else if (tab == 'cards') ScratchCardsTab(onChange: load) else if (tab == 'history') _history() else ..._invite((x['referral'] as Map).cast<String, dynamic>()),
       ]);
     }
 
-    return KPage(back: ('/dashboard', 'Home'), title: 'Rewards & offers', text: 'Kredo Coins from your payments, coupons that cut your fees, and friends you invite.', onRefresh: load, children: [
+    return KPage(back: ('/dashboard', 'Home'), title: 'Kredo Coins', text: 'Earn coins on the bills you pay, track every coin, and redeem them for rewards.', onRefresh: load, children: [
       if (error.isNotEmpty) LoadError(error, load) else if (x == null) const Bones(2, 170) else body(),
     ]);
+  }
+
+  static const _redeemIcons = {'FEE_COUPON': LucideIcons.ticketPercent, 'CASHBACK': LucideIcons.badgeIndianRupee, 'BILL_DISCOUNT': LucideIcons.receiptText, 'GIFT_VOUCHER': LucideIcons.gift, 'EXCLUSIVE_OFFER': LucideIcons.star};
+
+  List<Widget> _redeem(bool canRedeem, List<Json> options) {
+    final soon = options.where((o) => o['status'] != 'LIVE').toList();
+    return [
+      if (canRedeem) CoinStoreTab(onChange: load) else const Note(text: 'Redeeming coins is not open yet. You keep earning, and your coins are safe until it opens.'),
+      if (soon.isNotEmpty) ...[
+        const Gap(22),
+        T(canRedeem ? 'More ways to redeem' : 'Ways to redeem', size: 17, w: 700),
+        const Gap(4),
+        const Muted('These open once their value and rules are final. Nothing is charged or converted until then.'),
+        const Gap(12),
+        for (final o in soon)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: KCard(
+              child: Row(children: [
+                Container(width: 38, height: 38, decoration: BoxDecoration(color: context.c.surface2, borderRadius: BorderRadius.circular(10)), child: Icon(_redeemIcons[o['key']] ?? LucideIcons.gift, size: 18, color: context.c.muted)),
+                const Gap(12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [T('${o['title']}', w: 600), Muted('${o['text'] ?? ''}', size: 12)])),
+                const Gap(8),
+                Pill(o['status'] == 'PAUSED' ? 'Paused' : 'Coming soon', icon: LucideIcons.lock),
+              ]),
+            ),
+          ),
+      ],
+    ];
+  }
+
+  List<Widget> _earn(Map rules) {
+    final per = toNum(rules['points_per_100']) ?? 0, cap = toNum(rules['max_points_per_payment']) ?? 0, month = toNum(rules['max_points_per_month']) ?? 0, days = toNum(rules['expiry_days']) ?? 0;
+    final eligible = (rules['eligible'] as List?)?.map((e) => '$e').toList(), excluded = (rules['excluded'] as List?)?.map((e) => '$e').toList() ?? const ['Card to bank transfers'];
+    return [
+      KCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const T('Payments that earn coins', size: 17, w: 700),
+          const Gap(10),
+          if (eligible == null) const Muted('Bill payments you make on Kredo.') else if (eligible.isEmpty) const Muted('No payment types earn coins right now.') else Wrap(spacing: 8, runSpacing: 8, children: [for (final e in eligible) Pill(e, tone: 'success')]),
+          const Gap(14),
+          const T('NEVER EARNS COINS', size: 11, w: 600, ls: 1.4),
+          const Gap(8),
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final e in excluded) Pill(e)]),
+          const Gap(10),
+          Lined([
+            LineItem(title: 'Rate', trailing: T('${groupIn(per)} per ₹100', w: 600)),
+            LineItem(title: 'Per payment', trailing: T(cap > 0 ? 'Up to ${groupIn(cap)}' : 'None right now', w: 600)),
+            LineItem(title: 'Per month', trailing: T(month > 0 ? 'Up to ${groupIn(month)}' : 'No limit', w: 600)),
+            LineItem(title: 'Expiry', trailing: T(days > 0 ? '${groupIn(days)} days' : 'Never', w: 600)),
+          ]),
+        ]),
+      ),
+      const Gap(14),
+      const KCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          T('How coins are added', size: 17, w: 700),
+          Gap(8),
+          Muted('• Coins are added only after Kredo confirms with the payment gateway that your payment went through and the biller was paid.\n'
+              '• Failed, pending and cancelled payments do not earn coins.\n'
+              '• Each payment earns coins once, however many times it is checked.\n'
+              '• If a payment is refunded in full, the coins it earned are taken back.\n'
+              '• You get a notification every time coins are added or taken back.'),
+        ]),
+      ),
+    ];
   }
 
   static String _value(Json o) => switch (o['kind']) {
@@ -372,12 +473,14 @@ class _RewardsScreenState extends State<RewardsScreen> with Loads {
         Lined([
           for (final h in rows)
             Builder(builder: (_) {
-              final p = toNum(h['points']) ?? 0;
+              final p = toNum(h['points']) ?? 0, pay = h['payment'] as Map?;
               return LineItem(
-                title: '${h['label']}',
-                sub: '${h['description'] ?? ''}',
+                title: pay != null ? '${pay['name']}' : '${h['label']}',
+                sub: pay != null ? '${h['label']} · ${fmtINR(pay['amount'])} payment' : '${h['description'] ?? ''}',
                 below: T('${_day(h['created_at'])}${p > 0 && h['expires_at'] != null ? ' · expires ${_day(h['expires_at'])}' : ''}', size: 12, color: c.subtle),
                 trailing: T('${p > 0 ? '+' : '−'}${groupIn(p.abs())}', w: 700, color: p > 0 ? c.successFg : c.fg),
+                arrow: pay != null,
+                onTap: pay != null ? () => context.push('/dashboard/bill-pay/payments/${pay['id']}') : null,
               );
             }),
         ]),

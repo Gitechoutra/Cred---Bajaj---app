@@ -40,11 +40,11 @@ export function SavingsBox({ rewards, onChange, busy }) {
   };
   return (
     <div className="rounded-2xl border border-line p-4 space-y-3">
-      <p className="flex items-center gap-2 text-sm font-semibold text-fg"><BadgePercent className="w-4 h-4 text-accent" aria-hidden />Offers & points</p>
+      <p className="flex items-center gap-2 text-sm font-semibold text-fg"><BadgePercent className="w-4 h-4 text-accent" aria-hidden />Offers & Kredo Coins</p>
       {applied ? (
         <div className="flex items-center justify-between gap-3 rounded-xl bg-success-soft border border-mint-600/30 px-3 py-2">
           <span className="text-sm text-fg min-w-0"><b className="font-mono">{applied}</b> · {rewards.offer_title}
-            {rewards.bonus_points > 0 && <span className="block text-xs text-muted">+{rewards.bonus_points} points once the bill is paid</span>}</span>
+            {rewards.bonus_points > 0 && <span className="block text-xs text-muted">+{rewards.bonus_points} Kredo Coins once the bill is paid</span>}</span>
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => change({ offer_code: "" })}>Remove</Button>
         </div>
       ) : (
@@ -72,7 +72,7 @@ export function SavingsBox({ rewards, onChange, busy }) {
         <label className="flex items-center gap-3 text-sm text-fg cursor-pointer">
           <input type="checkbox" className="w-4 h-4 accent-[var(--le-accent)]" disabled={busy} checked={rewards.points_used > 0} onChange={(e) => change({ use_points: e.target.checked })} />
           <span className="inline-flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-gold-fg" aria-hidden />
-            Use {points} points — {fmtINR(rewards.points_used ? rewards.points_value : rewards.points_available_value)} off the fee</span>
+            Use {points.toLocaleString("en-IN")} Kredo Coins — {fmtINR(rewards.points_used ? rewards.points_value : rewards.points_available_value)} off the fee</span>
         </label>
       )}
     </div>

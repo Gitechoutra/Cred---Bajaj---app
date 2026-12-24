@@ -1,16 +1,19 @@
-"""Reward points, offers and referrals."""
+"""Kredo Coins (stored as reward points), offers and referrals."""
 
 from datetime import timedelta
 from decimal import Decimal
 from typing import Optional
 
 from fastapi import Depends, Request
+from sqlalchemy import func
 
 from portal import db
 from portal.helpers import coin_store, rewards, scratch
 from portal.helpers.audit import audit
 from portal.helpers.auth import Auth, auth_required
 from portal.helpers.fees import ALL, FEE_CATEGORIES
+from portal.helpers.bill_catalogue import CATEGORY_BY_CODE
+from portal.models.bill_pay import BillPayments
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.validators import money
 from portal.models.base import iso, utcnow
@@ -23,8 +26,29 @@ from portal.settings import config
 
 from . import logger, router
 
-KIND_LABEL = {'EARN': 'Earned', 'PROMO': 'Offer bonus', 'REFERRAL': 'Referral', 'SCRATCH': 'Scratch card', 'REDEEM': 'Used', 'RETURN': 'Returned',
-              'CLAWBACK': 'Taken back', 'EXPIRE': 'Expired', 'ADJUST': 'Adjusted by Kredo'}
+KIND_LABEL = {'EARN': 'Earned on a payment', 'PROMO': 'Offer bonus', 'REFERRAL': 'Referral', 'SCRATCH': 'Scratch card', 'REDEEM': 'Redeemed',
+              'RETURN': 'Returned', 'CLAWBACK': 'Taken back (refund)', 'EXPIRE': 'Expired', 'ADJUST': 'Adjusted by Kredo'}
+HISTORY_FILTERS = {'earned': lambda q: q.filter(RewardLedger.points > 0), 'used': lambda q: q.filter(RewardLedger.points < 0)}
+
+
+def serialize_entry(r, pays):
+    p = pays.get(r.txn_ref)
+    return {'id': r.public_id, 'kind': r.kind, 'label': KIND_LABEL.get(r.kind, r.kind), 'points': r.points,
+            'description': r.description, 'transaction_id': r.txn_ref, 'expires_at': iso(r.expires_at), 'created_at': iso(r.created_at),
+            'payment': {'id': p.public_id, 'name': p.biller_name or CATEGORY_BY_CODE.get(p.category_code, {}).get('name', 'Bill'),
+                        'amount': money(p.amount), 'status': p.status.value if hasattr(p.status, 'value') else str(p.status)} if p else None}
+
+
+def payments_for(rows, user_id):
+    refs = {r.txn_ref for r in rows if r.txn_ref}
+    return {p.receipt_number: p for p in BillPayments.query.filter(BillPayments.user_id == user_id, BillPayments.receipt_number.in_(refs))} if refs else {}
+
+
+def earn_rules(s):
+    return {'points_per_100': s['points_per_100'], 'max_points_per_payment': s['max_points_per_payment'],
+            'max_points_per_month': s['max_points_per_month'],
+            'point_value_inr': str(s['point_value_inr']), 'min_redeem_points': s['min_redeem_points'], 'expiry_days': s['expiry_days'],
+            'eligible': [FEE_CATEGORIES[c] for c in s['eligible_categories']], 'excluded': ['Card to bank transfers']}
 
 
 def serialize_offer(o, left):
@@ -46,6 +70,8 @@ def my_rewards(auth: Auth = Depends(auth_required)):
         soon = utcnow() + timedelta(days=30)
         expiring = [(r, left) for r, left in rewards.lots(uid) if r.expires_at and r.expires_at <= soon]
         earned = [r.points for r in RewardLedger.query.filter(RewardLedger.user_id == uid, RewardLedger.points > 0, RewardLedger.kind != 'RETURN')]
+        taken_back = -int(db.session.query(func.coalesce(func.sum(RewardLedger.points), 0))
+                          .filter(RewardLedger.user_id == uid, RewardLedger.kind == 'CLAWBACK').scalar() or 0)
         worth = max(0, bal) * Decimal(str(s['point_value_inr']))
         refs = Referrals.query.filter_by(referrer_id=uid).order_by(Referrals.created_at.desc()).limit(50).all()
         names = {u.user_id: u for u in Users.query.filter(Users.user_id.in_([r.referee_id for r in refs]))} if refs else {}
@@ -55,9 +81,12 @@ def my_rewards(auth: Auth = Depends(auth_required)):
             return (u.full_name or '').split(' ')[0] or 'Someone' if u else 'Someone'
         code = rewards.referral_code(uid)
         return ok({
-            'enabled': bool(s['enabled']), 'balance': bal, 'scratch_cards': unscratched, 'worth': money(worth), 'earned_total': sum(earned),
-            'rules': {'points_per_100': s['points_per_100'], 'max_points_per_payment': s['max_points_per_payment'],
-                      'point_value_inr': str(s['point_value_inr']), 'min_redeem_points': s['min_redeem_points'], 'expiry_days': s['expiry_days']},
+            'enabled': bool(s['enabled']), 'balance': bal, 'scratch_cards': unscratched, 'worth': money(worth),
+            'earned_total': sum(earned) - taken_back, 'earned_this_month': rewards.earned_this_month(uid),
+            'rules': earn_rules(s),
+            'redeem': {'enabled': rewards.can_redeem(s),
+                       'options': [{**o, 'status': o['status'] if rewards.can_redeem(s) or o['status'] != 'LIVE' else 'PAUSED'}
+                                   for o in rewards.REDEMPTION_TYPES]},
             'expiring': {'points': sum(left for _, left in expiring), 'on': iso(min(r.expires_at for r, _ in expiring)) if expiring else None},
             'referral': {'enabled': bool(s['enabled'] and s['referral_enabled']), 'code': code,
                          'link': f"{config['FRONTEND_URL'].rstrip('/')}/welcome?mode=register&ref={code}",
@@ -73,16 +102,18 @@ def my_rewards(auth: Auth = Depends(auth_required)):
         return server_error(logger, 'rewards')
 
 
-@router.get('/rewards/history', summary='Points history', description='Newest first. Query: page.')
+@router.get('/rewards/history', summary='Kredo Coins history',
+            description='Newest first, with the payment each entry belongs to. Query: page, show (all | earned | used).')
 def points_history(request: Request, auth: Auth = Depends(auth_required)):
     try:
         page = max(int(request.query_params.get('page', 1)), 1)
     except ValueError:
         page = 1
-    items, total, pages = db.paginate(RewardLedger.query.filter_by(user_id=auth.user.user_id).order_by(RewardLedger.reward_id.desc()), page, 20)
-    return ok({'items': [{'id': r.public_id, 'kind': r.kind, 'label': KIND_LABEL.get(r.kind, r.kind), 'points': r.points,
-                          'description': r.description, 'transaction_id': r.txn_ref, 'expires_at': iso(r.expires_at),
-                          'created_at': iso(r.created_at)} for r in items], 'total': total, 'page': page, 'pages': pages})
+    q = RewardLedger.query.filter_by(user_id=auth.user.user_id)
+    q = HISTORY_FILTERS.get(request.query_params.get('show', ''), lambda x: x)(q)
+    items, total, pages = db.paginate(q.order_by(RewardLedger.reward_id.desc()), page, 20)
+    pays = payments_for(items, auth.user.user_id)
+    return ok({'items': [serialize_entry(r, pays) for r in items], 'total': total, 'page': page, 'pages': pages})
 
 
 @router.get('/offers', summary='Offers for me', description='Live offers and coupons, and the ones already used.')
@@ -104,7 +135,7 @@ def use_referral(payload: Optional[ReferralIn] = None, auth: Auth = Depends(auth
             return fail(err, 400, code='VALIDATION_ERROR', errors={'code': err})
         db.session.commit()
         audit('REFERRAL_APPLIED', auth.user.user_id, 'USER', auth.user.public_id)
-        return ok({'message': 'Code added. You both earn points after your first bill payment.'}, 201)
+        return ok({'message': 'Code added. You both earn Kredo Coins after your first bill payment.'}, 201)
     except Exception:
         db.session.rollback()
         return server_error(logger, 'rewards/referral')
@@ -137,7 +168,7 @@ def scratch_card(card_id: str, auth: Auth = Depends(auth_required)):
         db.session.commit()
         audit('SCRATCH_CARD', auth.user.user_id, 'SCRATCH_CARD', card.public_id, details={'points': card.points})
         return ok({'card': scratch.serialize(card), 'balance': rewards.balance(auth.user.user_id),
-                   'message': f'You won {card.points} points.' if card.points else 'No points on this card. Better luck next time.'})
+                   'message': f'You won {rewards.coins_label(card.points)}.' if card.points else 'No coins on this card. Better luck next time.'})
     except scratch.ScratchError as e:
         db.session.commit()                         # keeps an expiry found on the way
         return fail(str(e), 409 if 'not found' not in str(e) else 404, code='NOT_FOUND' if 'not found' in str(e) else 'NOT_SCRATCHABLE')

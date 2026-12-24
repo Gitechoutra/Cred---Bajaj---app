@@ -454,14 +454,14 @@ class DueSlip extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0B1A14), Color(0xFF10261D), Color(0xFF053A2B)]),
-        border: Border.all(color: const Color(0x2600D9A3)),
+        borderRadius: BorderRadius.circular(22),
+        // Kredo's forest statement panel: the same deep green in both themes (website: .statement).
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0A3326), Color(0xFF062219), Color(0xFF03120D)]),
+        border: Border.all(color: const Color(0x0FFFFFFF)),
         boxShadow: const [BoxShadow(color: Color(0x5900110A), blurRadius: 30, offset: Offset(0, 16), spreadRadius: -10)],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(children: [
-        Positioned(right: -70, top: -80, child: Container(width: 220, height: 220, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color(0x3300D9A3), Color(0x0000D9A3)])))),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -874,7 +874,7 @@ const _actions = [
   ('Reminder settings', 'notifications alerts email reminders due', '/dashboard/settings#notifications', LucideIcons.bell),
   ('Transfer to self', 'transfer self bank account card to bank money send move', '/dashboard/self-transfer', LucideIcons.landmark),
   ('Loans & EMIs', 'loans emi calculator prepayment track schedule interest', '/dashboard/loans', LucideIcons.landmark),
-  ('Rewards & offers', 'rewards points offers coupons cashback refer invite friend referral', '/dashboard/rewards', LucideIcons.gift),
+  ('Kredo Coins & offers', 'kredo coins rewards points balance history redeem offers coupons cashback refer invite friend referral', '/dashboard/rewards', LucideIcons.gift),
   ('Insights & credit score', 'insights spending credit score cibil utilization analytics', '/dashboard/insights', LucideIcons.chartColumn),
   ('Change password', 'password security change', '/dashboard/settings#security', LucideIcons.keyRound),
   ('Help & support', 'help support contact complaint issue ticket problem refund', '/dashboard/help', LucideIcons.lifeBuoy),

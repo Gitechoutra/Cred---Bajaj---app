@@ -25,6 +25,17 @@
   --color-mint-900: #003A2D;
   --color-mint-950: #023D2E;
 
+  /* Forest — Kredo's deep brand green: statement panels, hero areas, the brand mark */
+  --color-forest-950: #03120D;
+  --color-forest-900: #062219;
+  --color-forest-800: #0A3326;
+  --color-forest-700: #0F4433;
+  --color-forest-600: #175A44;
+
+  /* Soft coral — overdue marks on forest surfaces only */
+  --color-coral-300: #FF8A7A;
+  --color-coral-200: #FFB4A8;
+
   /* Dark surfaces */
   --color-ink-950: #0A0F0D;
   --color-ink-900: #141A18;
@@ -83,8 +94,8 @@
   /* Radii / shadows / motion */
   --radius-card: 1.25rem;
   --radius-control: 0.875rem;
-  --shadow-card: 0 1px 2px rgb(10 15 13 / 0.04), 0 8px 24px -12px rgb(10 15 13 / 0.12);
-  --shadow-pop: 0 24px 48px -16px rgb(10 15 13 / 0.25);
+  --shadow-card: 0 1px 1px rgb(24 22 14 / 0.03), 0 6px 20px -14px rgb(24 22 14 / 0.14);
+  --shadow-pop: 0 24px 48px -18px rgb(24 22 14 / 0.28);
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
   --breakpoint-xs: 25rem;
@@ -116,15 +127,16 @@
 
 :root {
   color-scheme: light;
-  --le-page: #F4F6F5;
-  --le-page-tint: #EAFFF9;
+  /* Warm off-white page, white surfaces, warm hairlines; ink is a near-black forest. */
+  --le-page: #F5F4EF;
+  --le-page-tint: #EDF6F1;
   --le-surface: #FFFFFF;
-  --le-surface-2: #F4F6F5;
-  --le-line: #E6EAE8;
-  --le-line-strong: #C9D1DA;
-  --le-fg: #141A18;
-  --le-muted: #6B7674;
-  --le-subtle: #94A3A0;
+  --le-surface-2: #F2F1EB;
+  --le-line: #E7E5DD;
+  --le-line-strong: #D3D0C5;
+  --le-fg: #0F1A16;
+  --le-muted: #5C6863;
+  --le-subtle: #8C958F;
   --le-accent: #00614B;           /* mint text on light — AA contrast */
   --le-accent-soft: #EAFFF9;
   --le-on-primary: #0A0F0D;       /* text on mint buttons */
@@ -226,10 +238,8 @@
   color: var(--le-fg);
 }
 .admin-glow {
-  background:
-    radial-gradient(70% 60% at 0% 0%, rgb(0 245 184 / 0.07), transparent 60%),
-    radial-gradient(50% 50% at 100% 0%, rgb(201 179 122 / 0.05), transparent 60%),
-    var(--le-page);
+  /* One faint wash of forest at the top; the console reads as a calm workspace, not a lit stage. */
+  background: radial-gradient(80% 40% at 50% 0%, rgb(10 51 38 / 0.45), transparent 70%), var(--le-page);
   background-attachment: fixed;
 }
 
@@ -241,6 +251,25 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
+}
+
+/* ── Type scale: one set of roles used across the product ───────────────── */
+@layer components {
+  .t-page { font-size: 1.625rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.025em; color: var(--le-fg); }
+  @media (min-width: 40rem) { .t-page { font-size: 1.875rem; } }
+  .t-section { font-size: 1.0625rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.012em; color: var(--le-fg); }
+  .t-eyebrow { font-size: 0.6875rem; line-height: 1.2; font-weight: 650; letter-spacing: 0.14em; text-transform: uppercase; color: var(--le-muted); }
+  .t-amount { font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: lining-nums proportional-nums; }
+  .t-meta { font-size: 0.75rem; line-height: 1.35; color: var(--le-muted); }
+}
+
+/* The forest statement panel (Total due, card summaries): the same deep green in both themes, lit softly from one corner. */
+.statement {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(0 197 148 / 0.16), transparent 55%),
+    linear-gradient(160deg, var(--color-forest-800), var(--color-forest-950));
+  border: 1px solid rgb(255 255 255 / 0.06);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 24px 48px -28px rgb(3 18 13 / 0.6);
 }
 
 /* Visible, consistent focus for keyboard users */

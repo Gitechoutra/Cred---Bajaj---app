@@ -11,7 +11,7 @@ export function Num({ children, className }) {
   const text = children === null || children === undefined ? "" : String(children);
   useEffect(() => {
     const el = ref.current, m = text.match(PATTERN);
-    if (!m) return undefined;
+    if (!m || text.includes("₹")) return undefined;          // money is shown as it is, never counted up
     const to = Number(m[0].replace(/,/g, "")), from = last.current;
     last.current = to;
     if (prefersReduced() || from === to) return undefined;

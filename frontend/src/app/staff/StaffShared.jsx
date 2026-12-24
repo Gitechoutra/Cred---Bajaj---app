@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router";
 import { ChevronLeft, ChevronRight, Headset, LogOut, Search, ShieldCheck } from "lucide-react";
-import { Logo, LogoMark } from "../components/Logo";
+import { Logo } from "../components/Logo";
 import { Badge, Banner, Button, Card, EmptyState, ModalShell, Skeleton } from "../components/ui";
 import { fmtDateTime } from "../utils/format";
 import { useStaff } from "./StaffAuth";
@@ -11,7 +11,7 @@ import { StaffPaymentRow, TICKET_STATUS } from "./StaffDesk";
 export function StaffLayout() {
   const { portal, meta, status, user, logout } = useStaff();
   if (status === "loading") {
-    return <div className="min-h-dvh flex items-center justify-center bg-page"><LogoMark className="w-12 h-12 animate-pulse" /></div>;
+    return <div className="min-h-dvh flex items-center justify-center bg-page"><span className="ring-spin" role="status" aria-label="Loading" /></div>;
   }
   if (status !== "ready") return <Navigate to={meta.login} replace />;
   const Icon = portal === "admin" ? ShieldCheck : Headset;

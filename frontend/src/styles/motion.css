@@ -13,16 +13,14 @@ html.smooth-scroll { scroll-behavior: smooth; }
 @layer components {
   [data-spot], [data-tilt] { position: relative; }
 }
-:is([data-spot], [data-tilt])::before, :is([data-spot], [data-tilt])::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
-:is([data-spot], [data-tilt])::after { background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgb(0 245 184 / 0.035), transparent 65%); }
-:is([data-spot], [data-tilt])::before { padding: 1px; background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgb(0 217 163 / 0.32), transparent 70%);
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-[data-lit]::before, [data-lit]::after { opacity: 1; }
+/* No glowing outlines: surfaces answer the pointer with a quiet lift and a firmer border, nothing more.
+   Only the card pictures ([data-tilt="strong"]) catch a faint sheen, like light on plastic. */
+[data-tilt="strong"]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+[data-tilt="strong"][data-lit]::after { opacity: 1; }
 [data-tilt] { transition: transform var(--dur-lg) var(--ease-out-soft), translate var(--dur-md) var(--ease-out-soft), box-shadow var(--dur-md) var(--ease-out-soft), border-color var(--dur-sm), background-color var(--dur-sm); }
-/* Tiles lift 3px with a softer shadow. */
+/* Tiles lift 2px with a softer shadow and a firmer edge. */
 @media (hover: hover) and (pointer: fine) {
-  [data-tilt]:not([data-tilt="strong"]):hover { translate: 0 -3px; box-shadow: 0 18px 36px -24px rgb(0 0 0 / 0.38); }
+  [data-tilt]:not([data-tilt="strong"]):hover { translate: 0 -2px; box-shadow: 0 16px 32px -22px rgb(24 22 14 / 0.32); border-color: var(--le-line-strong); }
 }
 /* Card visuals tilt (at most 3°, set in tokens.js) only while the mouse is over them: a resting transform would
    re-anchor fixed elements inside. */
@@ -31,8 +29,8 @@ html.smooth-scroll { scroll-behavior: smooth; }
   background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.08), transparent 60%); }
 .tilt-near { transform: translate3d(calc(var(--px, 0) * 3px), calc(var(--py, 0) * 2px), 0); transition: transform var(--dur-sm) var(--ease-out-soft); }
 .tilt-far { transform: translate3d(calc(var(--px, 0) * -2px), calc(var(--py, 0) * -2px), 0); transition: transform var(--dur-sm) var(--ease-out-soft); }
-.lift { transition: translate 0.35s var(--ease-out-soft), box-shadow 0.35s var(--ease-out-soft), border-color 0.25s; }
-@media (hover: hover) { .lift:hover { translate: 0 -3px; box-shadow: 0 18px 36px -24px rgb(0 0 0 / 0.38); } }
+.lift { transition: translate var(--dur-md) var(--ease-out-soft), box-shadow var(--dur-md) var(--ease-out-soft), border-color var(--dur-sm); }
+@media (hover: hover) { .lift:hover { translate: 0 -2px; box-shadow: 0 16px 32px -22px rgb(24 22 14 / 0.32); } }
 
 /* ── Buttons and links ──────────────────────────────────────────────────── */
 [data-magnetic] { transition: translate var(--dur-sm) var(--ease-out-soft), scale var(--dur-xs) var(--ease-out-soft), box-shadow var(--dur-sm), background-color var(--dur-sm), border-color var(--dur-sm), color var(--dur-sm), opacity var(--dur-sm); }
@@ -50,36 +48,31 @@ html.smooth-scroll { scroll-behavior: smooth; }
 .btn-spin { animation: btn-spin 0.28s var(--ease-out-soft); }
 @keyframes btn-spin { from { width: 0; margin-right: -0.5rem; opacity: 0; } }
 
-.lucide { transition: transform 0.28s var(--ease-out-soft), rotate 0.4s var(--ease-out-soft); }
+.lucide { transition: transform var(--dur-sm) var(--ease-out-soft); }
 @media (hover: hover) {
   :is(a, button):hover > .lucide-arrow-right, :is(a, button):hover > span > .lucide-arrow-right { transform: translateX(4px); }
   :is(a, button):hover > .lucide-chevron-right { transform: translateX(3px); }
   :is(a, button):hover > .lucide-arrow-left, :is(a, button):hover > .lucide-chevron-left { transform: translateX(-3px); }
   :is(a, button):hover :is(.lucide-arrow-up-right, .lucide-external-link) { transform: translate(2px, -2px); }
-  :is(a, button):hover > .lucide-plus { rotate: 90deg; }
-  button:hover > .lucide-x { rotate: 90deg; }
-  button:hover > :is(.lucide-trash-2, .lucide-pencil) { rotate: -8deg; }
 }
 button[aria-busy="true"] > .lucide-refresh-cw { animation: turn 1s linear infinite; }
 @keyframes turn { to { rotate: 360deg; } }
-button[aria-label$="password"] > svg { animation: icon-swap 0.26s var(--ease-out-soft); }
-@keyframes icon-swap { from { opacity: 0; scale: 0.5; rotate: -25deg; } }
-.badge-pop { animation: badge-pop 0.45s var(--ease-out-soft); }
-@keyframes badge-pop { from { scale: 0.6; opacity: 0; } }
+button[aria-label$="password"] > svg { animation: appear var(--dur-sm) var(--ease-out-soft); }
+.badge-pop { animation: badge-pop var(--dur-md) var(--ease-out-soft); }
+@keyframes badge-pop { from { scale: 0.85; opacity: 0; } }
 
 .nav-line { position: relative; }
 .nav-line::after { content: ""; position: absolute; left: 0.75rem; right: 0.75rem; bottom: 0.2rem; height: 2px; border-radius: 2px; background: var(--le-accent);
   scale: 0 1; transform-origin: right; transition: scale 0.35s var(--ease-out-soft); }
 @media (hover: hover) { .nav-line:hover::after { scale: 1 1; transform-origin: left; } }
-nav [aria-current="page"] svg { animation: icon-pop var(--dur-md) var(--ease-out-soft); }
-@keyframes icon-pop { from { translate: 0 2px; opacity: 0.6; } }
+
 
 /* ── Form controls ──────────────────────────────────────────────────────── */
 .field > label { transition: color 0.2s; }
 .field:focus-within > label { color: var(--le-accent); }
 @media (hover: hover) { :is(input, select, textarea):not(:focus):not(:disabled):not([aria-invalid]):hover { border-color: color-mix(in srgb, var(--le-accent) 45%, var(--le-line-strong)); } }
-:is(input, select, textarea)[aria-invalid="true"] { animation: refuse 0.35s; }
-@keyframes refuse { 25% { translate: -4px 0; } 50% { translate: 4px 0; } 75% { translate: -2px 0; } }
+/* A field that needs attention says so with its border and message; nothing shakes. */
+:is(input, select, textarea)[aria-invalid="true"] { transition: border-color var(--dur-sm), box-shadow var(--dur-sm); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 14%, transparent); }
 /* A message opens its own space instead of pushing the form down in one jump. */
 .field-msg { display: grid; animation: field-msg 0.3s var(--ease-out-soft); }
 .field-msg > * { min-height: 0; overflow: hidden; }
@@ -87,7 +80,7 @@ nav [aria-current="page"] svg { animation: icon-pop var(--dur-md) var(--ease-out
 [role="switch"] > span { transition: transform var(--dur-md) var(--ease-out-soft), translate var(--dur-md) var(--ease-out-soft); }
 .otp-filled { animation: otp-fill 0.24s var(--ease-out-soft); }
 @keyframes otp-fill { from { scale: 0.94; } }
-.shake { animation: refuse 0.4s; }
+.shake { animation: none; }
 details[open] > *:not(summary) { animation: rise-sm 0.34s var(--ease-out-soft); }
 
 /* ── Loading ────────────────────────────────────────────────────────────── */
@@ -117,23 +110,23 @@ details[open] > *:not(summary) { animation: rise-sm 0.34s var(--ease-out-soft); 
 [role="menu"] > :nth-child(n + 6) { animation-delay: 0.125s; }
 @keyframes menu-in { from { opacity: 0; scale: 0.96; translate: 0 -6px; } }
 [role="alert"] { animation: rise-sm 0.32s var(--ease-out-soft); }
-.pill-in { animation: pill-in 0.34s var(--ease-out-soft); }
-@keyframes pill-in { from { opacity: 0; scale: 0.88; } }
+.pill-in { animation: pill-in var(--dur-md) var(--ease-out-soft); }
+@keyframes pill-in { from { opacity: 0; scale: 0.96; } }
 
 /* ── Charts ─────────────────────────────────────────────────────────────── */
-.grow-x { transform-origin: left; animation: grow-x 0.95s var(--ease-out-soft) backwards; }
-.grow-y { transform-origin: bottom; animation: grow-y 0.8s var(--ease-out-soft) backwards; }
-.draw-line { stroke-dasharray: 1; animation: draw-line 1.3s var(--ease-out-soft) backwards; }
-.fade-area { animation: appear 0.9s 0.45s ease-out backwards; }
+.grow-x { transform-origin: left; animation: grow-x var(--dur-xl) var(--ease-out-soft) backwards; }
+.grow-y { transform-origin: bottom; animation: grow-y var(--dur-lg) var(--ease-out-soft) backwards; }
+.draw-line { stroke-dasharray: 1; animation: draw-line var(--dur-xl) var(--ease-out-soft) backwards; }
+.fade-area { animation: appear var(--dur-lg) 0.2s ease-out backwards; }
 @keyframes grow-x { from { scale: 0 1; } }
 @keyframes grow-y { from { scale: 1 0; } }
 @keyframes draw-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
-/* ── Receipts: lines print one after another ────────────────────────────── */
-.print-lines > * { animation: rise-sm 0.45s var(--ease-out-soft) 0.62s backwards; }
-.print-lines > :nth-child(1) { animation-delay: 0.2s; } .print-lines > :nth-child(2) { animation-delay: 0.25s; } .print-lines > :nth-child(3) { animation-delay: 0.3s; }
-.print-lines > :nth-child(4) { animation-delay: 0.35s; } .print-lines > :nth-child(5) { animation-delay: 0.4s; } .print-lines > :nth-child(6) { animation-delay: 0.45s; }
-.print-lines > :nth-child(7) { animation-delay: 0.5s; } .print-lines > :nth-child(8) { animation-delay: 0.55s; }
+/* ── Receipts: lines settle in quickly, one after another (all readable within 0.4s) ── */
+.print-lines > * { animation: rise-sm var(--dur-md) var(--ease-out-soft) 0.3s backwards; }
+.print-lines > :nth-child(1) { animation-delay: 0s; } .print-lines > :nth-child(2) { animation-delay: 0.03s; } .print-lines > :nth-child(3) { animation-delay: 0.06s; }
+.print-lines > :nth-child(4) { animation-delay: 0.09s; } .print-lines > :nth-child(5) { animation-delay: 0.12s; } .print-lines > :nth-child(6) { animation-delay: 0.15s; }
+.print-lines > :nth-child(7) { animation-delay: 0.18s; } .print-lines > :nth-child(8) { animation-delay: 0.21s; }
 @keyframes rise-sm { from { opacity: 0; translate: 0 7px; } }
 
 /* How far down the page you are (no script: the browser drives it from the scrollbar). */

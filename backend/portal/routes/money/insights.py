@@ -111,7 +111,7 @@ def dashboard(auth: Auth = Depends(auth_required)):
             'spend': {'month': money(_total([x for x in spend if (x['_at'] + IST).date() >= month])),
                       'previous': money(_total([x for x in spend if (x['_at'] + IST).date() < month]))},
             'rewards': {'points': bal, 'worth': money(max(0, bal) * Decimal(str(s['point_value_inr']))), 'enabled': bool(s['enabled']),
-                        'offers': len(coin_store.visible_offers(user.user_id))},
+                        'offers': len(coin_store.visible_offers(user.user_id)), 'this_month': rewards.earned_this_month(user.user_id)},
             'credit_score': _latest_score(user),
             'unread': AppNotifications.query.filter_by(user_id=user.user_id, read_at=None).count(),
         })

@@ -217,13 +217,11 @@ export function BillsHomeSection() {
     <section aria-labelledby="billpay-h" className="mb-10">
       <div className="flex items-center justify-between gap-3 mb-4">
         <div className="flex items-baseline gap-2.5">
-          <h2 id="billpay-h" className="text-lg font-bold text-fg">Bills & Payments</h2>
+          <h2 id="billpay-h" className="t-section">Bills & Payments</h2>
           {dueCount > 0 && <span className="text-xs font-semibold text-danger-fg">{plural(dueCount, "bill")} due</span>}
           {!dueCount && ov?.upcoming.length > 0 && <span className="text-xs font-semibold text-muted">{plural(ov.upcoming.length, "bill")} upcoming</span>}
         </div>
       </div>
-
-      <ReminderCard />
 
       {error ? <p className="text-sm text-muted">Bills are unavailable right now.</p> : !data ? (
         <div className={GRID}>{Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-[92px] !rounded-2xl" />)}</div>
@@ -244,17 +242,18 @@ export function BillsHomeSection() {
       )}
 
       {ov && (due.length > 0 || ov.recent_paid.length > 0) && (
-        <div className="grid md:grid-cols-2 gap-4 mt-4">
+        <div className="grid md:grid-cols-2 gap-4 mt-5">
           {due.length > 0 && (
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">Due & upcoming</p>
+            <div className={`min-w-0 ${ov.recent_paid.length ? "" : "md:col-span-2"}`}>
+              <p className="t-eyebrow mb-2">Due & upcoming</p>
               <ul className="space-y-2">{due.map((s) => <DueRow key={s.id} s={s} onPay={() => navigate(categoryHref(s.category, `?saved=${s.id}`))} />)}</ul>
             </div>
           )}
           {ov.recent_paid.length > 0 && (
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">Recently paid</p>
-              <ul className="space-y-2">
+            <div className={`min-w-0 ${due.length ? "" : "md:col-span-2"}`}>
+              <p className="t-eyebrow mb-2">Recently paid</p>
+              {/* Alone, the list spreads across the row instead of leaving half of it empty. */}
+              <ul className={due.length ? "space-y-2" : "grid gap-2 md:grid-cols-3"}>
                 {ov.recent_paid.slice(0, 3).map((p) => (
                   <li key={p.payment_id}>
                     <Link to={`/dashboard/bill-pay/payments/${p.payment_id}`}
@@ -274,6 +273,8 @@ export function BillsHomeSection() {
           )}
         </div>
       )}
+
+      <ReminderCard />
 
       {more && data && <AllBillsSheet groups={data.groups} onOpen={open} onClose={() => setMore(false)} />}
       {chooser && <SavedChooser cat={chooser} saved={savedFor(chooser.code)} onClose={() => setChooser(null)} />}

@@ -46,6 +46,8 @@ export function AppShell() {
   const location = useLocation();
   const [version, setVersion] = useState(0);
   const [unread, setUnread] = useState(0);
+  const [paying, setPaying] = useState(false);              // the Pay sheet (bottom bar on phones, top bar on desktop)
+  useEffect(() => { setPaying(false); }, [location.pathname]);
   const ready = !!user?.onboarding.complete;
   useEffect(() => {
     if (ready) api("/notifications").then((r) => r.ok && setUnread(r.data.unread));
@@ -59,11 +61,11 @@ export function AppShell() {
   if (!user.onboarding.complete) return <Navigate to={`/onboarding/${user.onboarding.next_step}`} replace />;
 
   return (
-    <AppCtx.Provider value={{ version, reload: () => setVersion((v) => v + 1), unread, setUnread }}>
+    <AppCtx.Provider value={{ version, reload: () => setVersion((v) => v + 1), unread, setUnread, paying, openPay: () => setPaying(true) }}>
       <div className="min-h-dvh bg-page">
         <RouteProgress />
         <TopBar />
-        <main className="pt-16 pb-36">
+        <main className="pt-16 pb-36 lg:pb-20">
           {/* Entrances only (see motion/reveal.js): an exit animation could be cut short by a quick tap and leave the
               next page invisible. */}
           <div key={location.pathname} data-motion-root className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-9">
@@ -71,6 +73,7 @@ export function AppShell() {
           </div>
         </main>
         <BottomBar />
+        {paying && <PaySheet onClose={() => setPaying(false)} />}
       </div>
     </AppCtx.Provider>
   );
@@ -85,6 +88,7 @@ function TopBar() {
     <header className="fixed top-0 inset-x-0 z-50 h-16 bg-surface/90 backdrop-blur-md border-b border-line">
       <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center gap-4">
         <Link to="/dashboard" aria-label="Kredo home" className="shrink-0 rounded-xl"><Logo size="sm" /></Link>
+        <DesktopNav />
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button type="button" onClick={() => navigate("/dashboard/settings#security")}
             className={`hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-xs font-semibold transition-colors
@@ -93,7 +97,7 @@ function TopBar() {
             {strong ? "MPIN + biometrics" : "MPIN only"}
           </button>
           <TopLink to="/dashboard/search" label="Search" icon={Search} />
-          <TopLink to="/dashboard/settings" label="Settings" icon={Settings} />
+          <span className="lg:hidden"><TopLink to="/dashboard/settings" label="Settings" icon={Settings} /></span>
           <BellLink />
           <AccountMenu />
         </div>
@@ -124,15 +128,45 @@ function BellLink() {
   );
 }
 
-/* ── Fixed floating bottom bar (all screen sizes) ── */
+/* ── Desktop: the main sections live in the top bar, so nothing floats over the page ── */
+function DesktopNav() {
+  const { pathname } = useLocation();
+  const { paying, openPay } = useApp();
+  return (
+    <nav aria-label="Main" className="hidden lg:flex items-center gap-1 ml-6">
+      {NAV.map((n) => {
+        const active = isActiveTab(n, pathname);
+        const cls = `relative inline-flex items-center gap-2 h-10 px-3.5 rounded-full text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-500/50
+          ${active ? "text-fg" : "text-muted hover:text-fg"}`;
+        const inner = (
+          <>
+            {active && <motion.span layoutId="top-pill" aria-hidden className="absolute inset-0 rounded-full bg-surface-2 border border-line" transition={{ type: "spring", stiffness: 520, damping: 48 }} />}
+            <n.icon className={`relative w-4 h-4 ${active ? "text-accent" : ""}`} aria-hidden />
+            <span className="relative">{n.label}</span>
+          </>
+        );
+        if (n.pay) {
+          return (
+            <button key="pay" type="button" onClick={openPay} aria-haspopup="dialog" aria-expanded={paying} aria-current={active ? "page" : undefined}
+              className="ml-1 mr-1 inline-flex items-center gap-2 h-10 px-4 rounded-full bg-mint-600 text-on-primary text-sm font-bold hover:bg-mint-700 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-mint-500/30">
+              <n.icon className="w-4 h-4" strokeWidth={2.4} aria-hidden />Pay
+            </button>
+          );
+        }
+        return <Link key={n.to} to={n.to} aria-current={active ? "page" : undefined} className={cls}>{inner}</Link>;
+      })}
+    </nav>
+  );
+}
+
+/* ── Phones and tablets: a fixed bottom bar with the raised Pay button ── */
 function BottomBar() {
   const { pathname } = useLocation();
-  const [paying, setPaying] = useState(false);
-  useEffect(() => { setPaying(false); }, [pathname]);
+  const { paying, openPay } = useApp();
   const item = "group flex flex-col items-center justify-end gap-1 pb-2.5 h-full w-full min-h-[44px] text-xs font-semibold transition-colors focus-visible:outline-none";
   return (
     <>
-      <nav aria-label="Main" className="fixed z-50 bottom-0 inset-x-0 sm:bottom-5 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2
+      <nav aria-label="Main" className="lg:hidden fixed z-50 bottom-0 inset-x-0 sm:bottom-5 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2
         pb-[env(safe-area-inset-bottom)] sm:pb-0">
         <ul className="grid grid-cols-5 items-end h-[68px] sm:w-[520px] px-1 sm:px-2 bg-surface/95 backdrop-blur-md
           border-t sm:border border-line sm:rounded-[26px] shadow-[0_-8px_24px_-16px_rgb(10_15_13/0.25)] sm:shadow-[var(--shadow-pop)]">
@@ -141,7 +175,7 @@ function BottomBar() {
             if (n.pay) {
               return (
                 <li key="pay" className="relative h-full flex justify-center">
-                  <button type="button" onClick={() => setPaying(true)} aria-haspopup="dialog" aria-expanded={paying}
+                  <button type="button" onClick={openPay} aria-haspopup="dialog" aria-expanded={paying}
                     aria-current={active ? "page" : undefined} className={`${item} ${active ? "text-accent" : "text-muted hover:text-fg"}`}>
                     {/* Raised above the bar; the label stays on the same line as the others. */}
                     <span className="absolute -top-5 left-1/2 -translate-x-1/2 w-14 h-14 rounded-full bg-mint-600 text-on-primary flex items-center justify-center
@@ -173,7 +207,6 @@ function BottomBar() {
           })}
         </ul>
       </nav>
-      {paying && <PaySheet onClose={() => setPaying(false)} />}
     </>
   );
 }
@@ -283,8 +316,8 @@ export function PageHeader({ title, text, action, back }) {
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-fg">{title}</h1>
-          {text && <p className="text-sm text-muted mt-1">{text}</p>}
+          <h1 className="t-page">{title}</h1>
+          {text && <p className="text-sm text-muted mt-1.5 max-w-2xl">{text}</p>}
         </div>
         {action}
       </div>

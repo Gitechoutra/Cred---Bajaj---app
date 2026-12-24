@@ -144,7 +144,7 @@ class _SavingsBoxState extends State<SavingsBox> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(border: Border.all(color: c.line), borderRadius: BorderRadius.circular(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [Icon(LucideIcons.badgePercent, size: 16, color: c.accent), const Gap(8), const T('Offers & points', w: 600)]),
+        Row(children: [Icon(LucideIcons.badgePercent, size: 16, color: c.accent), const Gap(8), const T('Offers & Kredo Coins', w: 600)]),
         const Gap(12),
         if (applied != null && '$applied'.isNotEmpty)
           Container(
@@ -154,7 +154,7 @@ class _SavingsBoxState extends State<SavingsBox> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Mixed([B('$applied', mono: true), ' · ${r['offer_title'] ?? ''}'], color: c.fg),
-                  if ((toNum(r['bonus_points']) ?? 0) > 0) Muted('+${r['bonus_points']} points once the bill is paid', size: 12),
+                  if ((toNum(r['bonus_points']) ?? 0) > 0) Muted('+${r['bonus_points']} Kredo Coins once the bill is paid', size: 12),
                 ]),
               ),
               KButton('Remove', kind: 'ghost', small: true, onTap: widget.busy ? null : () => change(offer: '')),
@@ -188,7 +188,7 @@ class _SavingsBoxState extends State<SavingsBox> {
             child: KCheck(
               value: used > 0,
               onChanged: widget.busy ? null : (v) => change(points: v),
-              child: T('Use $points points — ${fmtINR(used > 0 ? r['points_value'] : r['points_available_value'])} off the fee', h: 1.35),
+              child: T('Use ${groupIn(points)} Kredo Coins — ${fmtINR(used > 0 ? r['points_value'] : r['points_available_value'])} off the fee', h: 1.35),
             ),
           ),
       ]),

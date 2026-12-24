@@ -64,7 +64,7 @@ export function CoinStore({ onChange }) {
       <p className="text-xs text-muted">You earn {d.coins_per_100} Kredo Coin{d.coins_per_100 === 1 ? "" : "s"} per ₹100 of bills paid. One coin is worth {fmtINR(d.coin_value)} off Kredo's fee. Coins are added only after a payment is confirmed, and taken back if it is refunded.</p>
 
       <Card className="p-5 sm:p-6">
-        <h2 className="text-lg font-bold text-fg mb-1">Your coupons</h2>
+        <h2 className="t-section mb-1">Your coupons</h2>
         {d.coupons.length === 0 ? <p className="text-sm text-muted">Coupons you redeem appear here.</p> : (
           <ul className="divide-y divide-line">
             {d.coupons.map((c) => {

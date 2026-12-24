@@ -25,7 +25,7 @@ const ACTIONS = [
   { label: "Reminder settings", keywords: "notifications alerts email reminders due", to: "/dashboard/settings#notifications", icon: Bell },
   { label: "Transfer to self", keywords: "transfer self bank account card to bank money send move", to: "/dashboard/self-transfer", icon: Landmark },
   { label: "Loans & EMIs", keywords: "loans emi calculator prepayment track schedule interest", to: "/dashboard/loans", icon: Landmark },
-  { label: "Rewards & offers", keywords: "rewards points offers coupons cashback refer invite friend referral", to: "/dashboard/rewards", icon: Gift },
+  { label: "Kredo Coins & offers", keywords: "kredo coins rewards points balance history redeem offers coupons cashback refer invite friend referral", to: "/dashboard/rewards", icon: Gift },
   { label: "Insights & credit score", keywords: "insights spending credit score cibil utilization analytics", to: "/dashboard/insights", icon: BarChart3 },
   { label: "Change password", keywords: "password security change", to: "/dashboard/settings#security", icon: KeyRound },
   { label: "Help & support", keywords: "help support contact complaint issue ticket problem refund", to: "/dashboard/help", icon: LifeBuoy },

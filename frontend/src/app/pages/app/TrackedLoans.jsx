@@ -757,7 +757,7 @@ export function TrackedLoanPage() {
 
           <Card className="p-5 sm:p-6">
             <div className="flex items-baseline justify-between gap-3 mb-2">
-              <h2 className="text-lg font-bold text-fg">Repayment</h2>
+              <h2 className="t-section">Repayment</h2>
               <span className="text-sm text-muted tabular">{loan.instalments_paid} of {loan.instalments_total} EMIs paid</span>
             </div>
             <div className="h-2.5 rounded-full bg-surface-2 overflow-hidden" role="progressbar" aria-valuenow={Math.round(repaidPct)} aria-valuemin={0} aria-valuemax={100} aria-label="Principal repaid">
@@ -774,12 +774,12 @@ export function TrackedLoanPage() {
           </Card>
 
           <Card className="p-4 sm:p-6">
-            <h2 className="text-lg font-bold text-fg mb-3">EMI schedule</h2>
+            <h2 className="t-section mb-3">EMI schedule</h2>
             <Schedule rows={loan.schedule} />
           </Card>
 
           <Card className="p-4 sm:p-6">
-            <h2 className="text-lg font-bold text-fg mb-3">Payments recorded</h2>
+            <h2 className="t-section mb-3">Payments recorded</h2>
             {loan.payments.length === 0 ? <p className="text-sm text-muted">No payments recorded yet.</p> : (
               <ul className="divide-y divide-line">
                 {loan.payments.map((p) => (
@@ -804,7 +804,7 @@ export function TrackedLoanPage() {
         </div>
 
         <Card className="p-5 sm:p-6 lg:sticky lg:top-24">
-          <h2 className="text-lg font-bold text-fg mb-2">Loan details</h2>
+          <h2 className="t-section mb-2">Loan details</h2>
           <Row k="Status" v={<Badge tone={STATUS[loan.status].tone}>{STATUS[loan.status].label}</Badge>} />
           <Row k={loan.details?.disbursed ? "Amount to repay" : "Loan amount"} v={fmtINR(loan.principal)} />
           <Row k="Interest rate" v={`${Number(loan.annual_rate)}% per year`} />

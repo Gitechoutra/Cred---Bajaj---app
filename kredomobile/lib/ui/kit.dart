@@ -920,13 +920,10 @@ class CountUp extends StatelessWidget {
   final String Function(num) format;
   final TextStyle style;
   const CountUp(this.value, {super.key, required this.format, required this.style});
+  // Shown as it is: amounts don't count up (a moving number is harder to read and to trust).
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: value.toDouble()),
-        duration: Duration(milliseconds: context.calm ? 0 : 900),
-        curve: const Cubic(0.22, 1, 0.36, 1),
-        builder: (_, v, _) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(format((v - value).abs() < 0.005 ? value : v), maxLines: 1, overflow: TextOverflow.ellipsis, style: style, semanticsLabel: format(value))),
-      );
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(format(value), maxLines: 1, overflow: TextOverflow.ellipsis, style: style));
 }
 
 // ── Pages, sheets and toasts ──

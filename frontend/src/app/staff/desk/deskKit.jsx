@@ -71,10 +71,10 @@ export const STATUS = {
 export const LIFECYCLE = ["OPEN", "ASSIGNED", "IN_PROGRESS", "WAITING_ON_CUSTOMER", "ESCALATED", "RESOLVED", "CLOSED"];
 
 export const PRIORITY = {
-  CRITICAL: { label: "Critical", cls: "text-white bg-[#DC2626] border-[#DC2626]", bar: "#EF4444" },
-  HIGH: { label: "High", cls: "text-[#FDBA74] bg-[#F97316]/12 border-[#F97316]/35", bar: "#F97316" },
-  MEDIUM: { label: "Medium", cls: "text-[#FCD34D] bg-[#F59E0B]/10 border-[#F59E0B]/30", bar: "#F59E0B" },
-  LOW: { label: "Low", cls: "text-muted bg-surface-2 border-line-strong", bar: "#6B7674" },
+  CRITICAL: { label: "Critical", level: 4, cls: "text-danger-fg bg-danger-soft border-danger/40", bar: "#EF4444" },
+  HIGH: { label: "High", level: 3, cls: "text-[#FDBA74] bg-[#F97316]/10 border-[#F97316]/30", bar: "#F97316" },
+  MEDIUM: { label: "Medium", level: 2, cls: "text-warning-fg bg-transparent border-line-strong", bar: "#F59E0B" },
+  LOW: { label: "Low", level: 1, cls: "text-muted bg-transparent border-line", bar: "#6B7674" },
 };
 export const PRIORITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
 
@@ -107,9 +107,14 @@ export const StatusPill = ({ status }) => <Pill status={status} map={STATUS} />;
 
 export function PriorityTag({ priority, compact }) {
   const p = PRIORITY[priority] || PRIORITY.MEDIUM;
+  // Four rising bars, filled up to the level: readable at a glance and without colour.
   return (
-    <span key={priority} className={`pill-in ${priority === "CRITICAL" ? "crit" : ""} inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-bold uppercase tracking-wide whitespace-nowrap ${p.cls}`}>
-      {priority === "CRITICAL" && <AlertOctagon className="w-3 h-3" aria-hidden />}{compact ? p.label.slice(0, 4) : p.label}
+    <span key={priority} className={`pill-in inline-flex items-center gap-1.5 h-6 px-2 rounded-md border text-[11.5px] font-semibold whitespace-nowrap ${p.cls}`}>
+      {priority === "CRITICAL" ? <AlertOctagon className="w-3 h-3" aria-hidden /> : (
+        <span aria-hidden className="inline-flex items-end gap-[2px] h-3">
+          {[1, 2, 3, 4].map((n) => <span key={n} className="w-[3px] rounded-[1px]" style={{ height: `${n * 25}%`, background: n <= p.level ? p.bar : "var(--le-line-strong)" }} />)}
+        </span>
+      )}{compact ? p.label.slice(0, 4) : p.label}
     </span>
   );
 }

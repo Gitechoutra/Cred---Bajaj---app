@@ -109,7 +109,7 @@ export function HelpPage() {
         action={!creating && <Button size="sm" onClick={() => setCreating(true)}>New request</Button>} />
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] gap-6 items-start">
         <Card className="p-4 sm:p-6">
-          <h2 className="text-lg font-bold text-fg mb-3">Your requests</h2>
+          <h2 className="t-section mb-3">Your requests</h2>
           {error ? <Banner tone="error" action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>}>{error}</Banner>
             : tickets === null ? <div className="space-y-2.5">{[0, 1].map((i) => <Skeleton key={i} className="h-16" />)}</div>
             : tickets.length === 0 ? <EmptyState icon={LifeBuoy} title="No requests yet" text="If something isn't right, raise a request — we'll get back to you." />
@@ -135,7 +135,7 @@ export function HelpPage() {
         </Card>
         {creating && (
           <Card className="p-5 sm:p-6">
-            <h2 className="text-lg font-bold text-fg mb-4">New request</h2>
+            <h2 className="t-section mb-4">New request</h2>
             <NewRequest initialRef={params.get("ref") || ""}
               onCreated={(t, msg) => { toast("success", msg); navigate(`/dashboard/help/${t.id}`); }} />
           </Card>

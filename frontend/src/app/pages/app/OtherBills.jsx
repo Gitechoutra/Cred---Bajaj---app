@@ -120,7 +120,7 @@ export function OtherBillsPage() {
 
       {transfers?.length > 0 && (
         <Card className="p-4 sm:p-6 mt-6">
-          <h2 className="text-lg font-bold text-fg mb-2">Recent transfers</h2>
+          <h2 className="t-section mb-2">Recent transfers</h2>
           <ul className="divide-y divide-line">{transfers.map((t) => <TransferRow key={t.transfer_id} t={t} />)}</ul>
         </Card>
       )}

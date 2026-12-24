@@ -39,7 +39,7 @@ def coin_store_view(auth: Auth = Depends(auth_required)):
         now = utcnow()
         mine = CoinRedemptions.query.filter_by(user_id=uid).order_by(CoinRedemptions.created_at.desc()).limit(50).all()
         return ok({
-            'enabled': bool(s['enabled']), 'balance': bal,
+            'enabled': bool(s['enabled']), 'redeem_enabled': rewards.can_redeem(s), 'balance': bal,
             'coin_value': str(coin_store.coin_value()), 'coins_per_100': s['points_per_100'],
             'items': [{'key': i['key'], 'title': i['title'], 'value': money(i['value']), 'coins': i['coins'], 'valid_days': i['valid_days'],
                        'terms': coin_store.TERMS, 'affordable': bal >= i['coins']} for i in coin_store.catalogue()],

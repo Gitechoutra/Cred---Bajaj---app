@@ -23,7 +23,7 @@ export function startPointer() {
   function resolve() {
     const t = target instanceof Element ? target : null;
     const k = t?.closest("[data-tilt='strong']") || null;
-    const s = t?.closest("[data-tilt], [data-spot]") || null;
+    const s = t?.closest("[data-tilt]") || null;          // plain cards ([data-spot]) no longer light up
     if (k !== tilt) {
       if (tilt) { delete tilt.dataset.tilting; clear(tilt, "--rx", "--ry", "--px", "--py"); }
       tilt = k; tiltBox = k && box(k);

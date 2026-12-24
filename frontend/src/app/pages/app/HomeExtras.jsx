@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { ArrowRight, ChevronLeft, ChevronRight, Coins, CreditCard, Gift, Plus, ReceiptText, ScanLine } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, CreditCard, Gift, Plus, ReceiptText, ScanLine } from "lucide-react";
 import { CardPreview } from "../../components/CardPreview";
 import { Skeleton } from "../../components/ui";
+import { KredoCoin } from "./KredoCoin";
 import { fmtINR } from "../../utils/format";
 
 /** Where one card's bill is paid (the existing card bill form, with this card chosen). */
@@ -31,7 +32,7 @@ export function MemberLine({ createdOn, rewards }) {
         <Link to="/dashboard/rewards" aria-label={`${rewards.points} Kredo Coins. Open rewards`}
           className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-line bg-surface text-xs font-semibold text-fg
             hover:border-mint-600/40 transition-colors">
-          <Coins className="w-3.5 h-3.5 text-accent" aria-hidden />
+          <KredoCoin className="w-4 h-4" />
           <span className="tabular">{Number(rewards.points).toLocaleString("en-IN")}</span> Kredo Coins
         </Link>
       )}
@@ -50,16 +51,16 @@ export function QuickActions({ payNow }) {
     <section aria-label="Quick actions" className="mb-8">
       <ul className="grid grid-cols-4 gap-2 sm:gap-3">
         <li>
-          <Link to={payNow} data-magnetic className="h-full min-h-[84px] flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-mint-600 text-on-primary
-            text-xs sm:text-sm font-semibold shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-500/50 focus-visible:ring-offset-2">
-            <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center" aria-hidden><CreditCard className="w-[18px] h-[18px]" /></span>Pay now
+          <Link to={payNow} data-magnetic className="h-full min-h-[84px] sm:min-h-[64px] flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1.5 sm:gap-3 sm:px-4 rounded-2xl bg-mint-600 text-on-primary
+            text-xs sm:text-sm font-bold hover:bg-mint-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-500/50 focus-visible:ring-offset-2">
+            <span className="w-9 h-9 rounded-xl bg-white/25 flex items-center justify-center shrink-0" aria-hidden><CreditCard className="w-[18px] h-[18px]" /></span>Pay now
           </Link>
         </li>
         {items.map((a) => (
           <li key={a.to}>
-            <Link to={a.to} className="lift h-full min-h-[84px] flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface
-              text-xs sm:text-sm font-semibold text-fg hover:border-mint-600/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-500/50">
-              <span className="w-9 h-9 rounded-xl bg-accent-soft text-accent flex items-center justify-center" aria-hidden><a.icon className="w-[18px] h-[18px]" /></span>
+            <Link to={a.to} className="lift h-full min-h-[84px] sm:min-h-[64px] flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1.5 sm:gap-3 sm:px-4 rounded-2xl border border-line bg-surface
+              text-xs sm:text-sm font-semibold text-fg hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint-500/50">
+              <span className="w-9 h-9 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0" aria-hidden><a.icon className="w-[18px] h-[18px]" /></span>
               {a.label}
             </Link>
           </li>
@@ -94,7 +95,7 @@ export function CardsCarousel({ cards, holder }) {
   return (
     <section aria-labelledby="yc-h" className="mb-10">
       <div className="flex items-center justify-between gap-3 mb-4">
-        <h2 id="yc-h" className="text-lg font-bold text-fg">Your cards</h2>
+        <h2 id="yc-h" className="t-section">Your cards</h2>
         <div className="flex items-center gap-2">
           {list.length > 1 && (
             <span className="hidden sm:flex gap-1">

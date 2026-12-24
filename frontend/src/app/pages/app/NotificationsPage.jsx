@@ -31,10 +31,10 @@ export function NotificationsPage() {
         : !d.dues.length && !d.notifications.length ? <EmptyState icon={Bell} title="You're all caught up" text="Payments, refunds and due dates appear here." />
         : (
           <div className="space-y-6 max-w-3xl">
-            {d.dues.length > 0 && <Card className="p-4 sm:p-5"><h2 className="text-lg font-bold text-fg mb-1">Due soon</h2><DueList dues={d.dues} /></Card>}
+            {d.dues.length > 0 && <Card className="p-4 sm:p-5"><h2 className="t-section mb-1">Due soon</h2><DueList dues={d.dues} /></Card>}
             {d.notifications.length > 0 && (
               <Card className="p-4 sm:p-5">
-                <h2 className="text-lg font-bold text-fg mb-1">Recent</h2>
+                <h2 className="t-section mb-1">Recent</h2>
                 <ul className="divide-y divide-line">
                   {d.notifications.map((n) => {
                     const body = (

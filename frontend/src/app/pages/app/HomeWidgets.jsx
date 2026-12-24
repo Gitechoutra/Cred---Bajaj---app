@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { animate, motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { ArrowUpRight, CalendarClock, CreditCard, Landmark } from "lucide-react";
 import { fmtINR } from "../../utils/format";
 import { Skeleton } from "../../components/ui";
@@ -16,17 +16,9 @@ export const item = {
   show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE } },
 };
 
-/** Animates a number from 0 to `value` once; null renders the formatter's placeholder. */
-export function CountUp({ value, format = (n) => n, duration = 0.9 }) {
-  const reduce = useReducedMotion();
-  const target = num(value);
-  const [n, setN] = useState(reduce || target === null ? target : 0);
-  useEffect(() => {
-    if (target === null || reduce) { setN(target); return; }
-    const c = animate(0, target, { duration, ease: EASE, onUpdate: setN });
-    return () => c.stop();
-  }, [target, reduce, duration]);
-  return <>{format(n)}</>;
+/** A figure shown as it is. Amounts don't count up: a moving number is harder to read and to trust. */
+export function CountUp({ value, format = (n) => n }) {
+  return <>{format(num(value))}</>;
 }
 
 /* ── Money transfer tiles ───────────────────────────────────────────────── */

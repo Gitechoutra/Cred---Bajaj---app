@@ -1,10 +1,8 @@
 import { Link } from "react-router";
-import { motion } from "motion/react";
 import { ArrowRight, ChevronRight, Plus } from "lucide-react";
 import { fmtINR } from "../../utils/format";
 import { dueLabel } from "../../utils/loans";
 import { Skeleton } from "../../components/ui";
-import { CountUp } from "./HomeWidgets";
 
 const SHOWN = 4;
 const inr = (v) => fmtINR(v, { decimals: Number(v) % 1 ? 2 : 0 });
@@ -17,66 +15,84 @@ function target(x, cards) {
 }
 const shortTitle = (x) => x.title.replace(/ card •••• \d{4}$/, "");
 
-function Pocket({ children }) {
+/** Urgency of one due: overdue, due within 5 days, or later. */
+const urgency = (x) => (x.days_left < 0 ? "late" : x.days_left <= 5 ? "soon" : "later");
+const TONE = { late: "bg-coral-300", soon: "bg-gold-300", later: "bg-mint-400/70" };
+const LABEL = { late: "Overdue", soon: "Within 5 days", later: "Later" };
+
+/** One thin bar split by how urgent the money is. Only dues with an amount count; the legend names each part. */
+function UrgencyBar({ dues }) {
+  const parts = ["late", "soon", "later"].map((k) => ({ k, v: dues.filter((x) => x.amount != null && urgency(x) === k).reduce((s, x) => s + Number(x.amount), 0) })).filter((p) => p.v > 0);
+  const sum = parts.reduce((s, p) => s + p.v, 0);
+  if (!sum || parts.length < 2) return null;
   return (
-    <div className="relative -mx-3 -mt-4 rounded-t-xl rounded-b-[26px] p-3.5 border border-[#30473b] bg-[linear-gradient(#1c2e25,#132019)] shadow-[0_-10px_18px_-8px_rgb(0_0_0/0.45)]">
-      <span aria-hidden className="pointer-events-none absolute inset-[5px] rounded-t-lg rounded-b-[21px] border border-dashed border-[#3d574a]" />
-      {children}
+    <div className="mt-4">
+      <div className="flex h-1.5 gap-[3px] rounded-full overflow-hidden" role="img"
+        aria-label={parts.map((p) => `${LABEL[p.k]} ${inr(p.v)}`).join(", ")}>
+        {parts.map((p) => <span key={p.k} className={`grow-x h-full rounded-full ${TONE[p.k]}`} style={{ width: `${(p.v / sum) * 100}%` }} />)}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-white/65" aria-hidden>
+        {parts.map((p) => <span key={p.k} className="inline-flex items-center gap-1.5"><span className={`w-2 h-2 rounded-full ${TONE[p.k]}`} />{LABEL[p.k]} <span className="text-white/90 font-semibold tabular">{inr(p.v)}</span></span>)}
+      </div>
     </div>
   );
 }
-const GO = "btn-shine relative flex items-center justify-between gap-3 w-full min-h-[54px] px-4 sm:px-5 rounded-2xl bg-[#00D9A3] text-[#04120c] font-extrabold text-[16px] shadow-[inset_0_-3px_0_#00a67d] active:translate-y-0.5 active:shadow-none transition-transform focus-visible:outline-white";
 
-/** Home: what you owe, on a paper slip in a dark wallet (`d` is GET /dashboard). One button pays the soonest. */
+const GO = "btn-shine relative flex items-center justify-between gap-3 w-full min-h-[52px] px-4 sm:px-5 rounded-2xl bg-mint-600 text-ink-950 font-bold text-[15px] hover:bg-mint-400 active:translate-y-px transition-[background-color,translate] duration-200 focus-visible:outline-white";
+
+/** Home: what you owe, on Kredo's forest statement panel (`d` is GET /dashboard). One button pays the soonest. */
 export function DueSlip({ d, cards, failed }) {
   if (failed && !d) return null;
-  if (!d) return <Skeleton className="h-72 !rounded-[26px] mb-10" />;
+  if (!d) return <Skeleton className="h-72 !rounded-[var(--radius-card)] mb-10" />;
   const dues = d.dues, known = dues.filter((x) => x.amount != null), blank = dues.length - known.length;
   const total = known.reduce((s, x) => s + Number(x.amount), 0);
   const next = dues.find((x) => x.type !== "TRACKED_LOAN") || dues[0];
   const more = d.dues_total - Math.min(SHOWN, dues.length);
   const partial = d.dues_total > dues.length;
   return (
-    <section data-atom aria-label="What you owe" className="mb-10 px-3 max-w-xl">
-      <motion.div initial={{ y: 56 }} animate={{ y: 0 }} transition={{ duration: 0.7, ease: [0.2, 0.9, 0.2, 1] }}
-        className="rounded-t-[16px] bg-[#f0ede2] text-[#15201a] px-4 sm:px-5 pt-5 pb-8">
+    <section data-atom aria-label="What you owe" className="statement relative mb-10 rounded-[var(--radius-card)] overflow-hidden text-white p-5 sm:p-6">
+      <div className="relative">
+        <div className="flex items-center justify-between gap-3">
+          <p className="t-eyebrow !text-mint-300/90">{dues.length === 0 ? "Total due" : partial ? `Next ${dues.length} bills due` : "Total due"}</p>
+          {d.overdue > 0 && <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-coral-300/15 text-coral-200 text-xs font-semibold">{d.overdue} overdue</span>}
+        </div>
         {dues.length === 0 ? (
           <>
-            <p className="text-sm text-[#5d665f]">Total due</p>
-            <p className="text-[34px] leading-tight font-black tracking-[-0.03em]">Nothing due</p>
-            <p className="text-sm text-[#5d665f] mt-1">Add your card bills and billers to see everything you owe here.</p>
+            <p className="t-amount text-[34px] leading-tight mt-1">Nothing due</p>
+            <p className="text-sm text-white/65 mt-1 max-w-sm">Add your card bills and billers to see everything you owe here.</p>
           </>
         ) : (
           <>
-            <p className="text-sm text-[#5d665f]">{partial ? `Next ${dues.length} bills due` : "Total due"}{d.overdue > 0 && <span className="font-bold text-[#b23a08]"> · {d.overdue} overdue</span>}</p>
-            <p className="text-[44px] leading-[1.05] font-black tracking-[-0.04em] tabular">{known.length ? <CountUp value={total} format={(v) => inr(Number(v) === total ? total : Math.round(v))} /> : "Amount not added"}</p>
-            {blank > 0 && known.length > 0 && <p className="text-[13px] text-[#5d665f] mt-1">{blank === 1 ? "1 bill has" : `${blank} bills have`} no amount yet</p>}
-            <ul className="mt-3.5">
+            <p className="t-amount text-[40px] sm:text-[46px] leading-[1.05] mt-1">{known.length ? inr(total) : "Amount not added"}</p>
+            {blank > 0 && known.length > 0 && <p className="text-[13px] text-white/60 mt-1">{blank === 1 ? "1 bill has" : `${blank} bills have`} no amount yet</p>}
+            <UrgencyBar dues={dues} />
+            <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
               {dues.slice(0, SHOWN).map((x, i) => (
-                <li key={x.path + x.title + i} className="border-t border-dashed border-[#bdb8a5]">
-                  <Link to={target(x, cards)} className="flex items-center gap-3 min-h-[54px] py-1.5 focus-visible:outline-[#15201a]">
+                <li key={x.path + x.title + i}>
+                  <Link to={target(x, cards)} className="group flex items-center gap-3 min-h-[54px] py-1.5 -mx-2 px-2 rounded-xl hover:bg-white/[0.04] transition-colors focus-visible:outline-white">
+                    <span aria-hidden className={`w-1.5 h-8 rounded-full shrink-0 ${TONE[urgency(x)]}`} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold text-[15px] truncate">{x.title.replace(/ card •••• (\d{4})$/, " •• $1")}</span>
-                      <span className={`block text-[13px] ${x.days_left <= 1 ? "font-bold text-[#b23a08]" : "text-[#5d665f]"}`}>{dueLabel(x.days_left)}</span>
+                      <span className={`block text-[13px] ${x.days_left <= 1 ? "font-semibold text-coral-200" : "text-white/60"}`}>{dueLabel(x.days_left)}</span>
                     </span>
-                    <span className="font-extrabold tabular whitespace-nowrap">{x.amount != null ? inr(x.amount) : "—"}</span>
-                    <ChevronRight className="w-4 h-4 text-[#5d665f] shrink-0" aria-hidden />
+                    <span className="font-bold tabular whitespace-nowrap">{x.amount != null ? inr(x.amount) : "—"}</span>
+                    <ChevronRight className="w-4 h-4 text-white/40 shrink-0" aria-hidden />
                   </Link>
                 </li>
               ))}
             </ul>
-            {more > 0 && <Link to="/dashboard/insights" className="inline-flex items-center min-h-11 text-sm font-bold underline underline-offset-4">See all {d.dues_total}</Link>}
+            {more > 0 && <Link to="/dashboard/insights" className="inline-flex items-center min-h-11 text-sm font-semibold text-mint-300 hover:underline underline-offset-4">See all {d.dues_total}</Link>}
           </>
         )}
-      </motion.div>
-      <Pocket>
-        {next ? (
-          <Link to={target(next, cards)} data-magnetic className={GO}>
-            <span className="min-w-0 truncate">{next.type === "TRACKED_LOAN" ? "Open" : "Pay"} {shortTitle(next)}</span>
-            <span className="flex items-center gap-2 shrink-0 tabular">{next.amount != null && inr(next.amount)}<ArrowRight className="w-5 h-5" aria-hidden /></span>
-          </Link>
-        ) : <Link to="/dashboard/bill-pay" data-magnetic className={GO}>Add or pay a bill<Plus className="w-5 h-5" aria-hidden /></Link>}
-      </Pocket>
+        <div className="mt-4">
+          {next ? (
+            <Link to={target(next, cards)} data-magnetic className={GO}>
+              <span className="min-w-0 truncate">{next.type === "TRACKED_LOAN" ? "Open" : "Pay"} {shortTitle(next)}</span>
+              <span className="flex items-center gap-2 shrink-0 tabular">{next.amount != null && inr(next.amount)}<ArrowRight className="w-5 h-5" aria-hidden /></span>
+            </Link>
+          ) : <Link to="/dashboard/bill-pay" data-magnetic className={GO}>Add or pay a bill<Plus className="w-5 h-5" aria-hidden /></Link>}
+        </div>
+      </div>
     </section>
   );
 }

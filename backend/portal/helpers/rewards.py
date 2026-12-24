@@ -1,9 +1,19 @@
-"""Reward points, coupons and referrals.
+"""Kredo Coins (stored as reward "points"), coupons and referrals.
 
-Points are an append-only ledger (reward_ledger); the balance is the sum. Every credit has a unique
+Coins are an append-only ledger (reward_ledger); the balance is the sum. Every credit has a unique
 `ref_key`, so a webhook, a status check and a page reload can never credit the same thing twice.
-Points and fee coupons only ever reduce Kredo's own fee (and the tax on it) — never the amount the
-biller receives — and points cannot be turned into cash.
+Coins are earned only from settlement.sync_bill, i.e. after the server has verified with the gateway that
+the bill was collected AND delivered; the browser or app never tells us a payment succeeded.
+
+Earning rules (all Admin-editable, see DEFAULTS): `points_per_100` coins per ₹100 of the bill amount,
+`max_points_per_payment`, `max_points_per_month` (0 = no monthly limit) and `eligible_categories` (fee
+categories from helpers/fees.py). Card-to-bank transfers (BENEFICIARY) never earn coins.
+
+Redemption: coins and fee coupons only ever reduce Kredo's own fee (and the tax on it) — never the amount
+the biller receives — and coins cannot be turned into cash. `redemption_enabled` switches spending off
+everywhere (store and checkout) without touching anyone's balance. REDEMPTION_TYPES lists the ways coins
+can be spent; only those marked LIVE have code behind them, the rest are shown as "Coming soon" until their
+value and rules are approved.
 """
 
 import secrets
@@ -14,7 +24,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 
 from portal import db
-from portal.helpers.fees import ALL, fee_category
+from portal.helpers.fees import ALL, FEE_CATEGORIES, fee_category
 from portal.models.base import utcnow
 from portal.models.bill_pay import BillPayments, FulfilmentStatus, PaymentStatus
 from portal.models.platform import (
@@ -23,12 +33,26 @@ from portal.models.platform import (
 from portal.models.users import Users
 
 CENT = Decimal('0.01')
+NEVER_EARN = ('BENEFICIARY',)               # card-to-bank transfers: never earn coins, whatever the settings say
+EARN_CATEGORIES = [c for c in FEE_CATEGORIES if c not in NEVER_EARN]
 DEFAULTS = {
     'enabled': True, 'points_per_100': 1, 'max_points_per_payment': 500, 'point_value_inr': '0.10',
     'min_redeem_points': 100, 'expiry_days': 365,
+    'max_points_per_month': 0, 'eligible_categories': list(EARN_CATEGORIES), 'redemption_enabled': True,
     'referral_enabled': True, 'referrer_points': 100, 'referee_points': 50, 'referral_min_amount': '100',
     'referral_window_days': 7,
 }
+
+
+# Ways to spend coins. LIVE ones work today; PLANNED ones are shown as "Coming soon" and have no code path
+# that spends coins. To launch one: approve its value and rules, build it, then mark it LIVE here.
+REDEMPTION_TYPES = [
+    {'key': 'FEE_COUPON', 'title': 'Fee coupons', 'text': "Money off Kredo's convenience fee on one payment.", 'status': 'LIVE'},
+    {'key': 'CASHBACK', 'title': 'Cashback', 'text': 'Turn coins into cashback.', 'status': 'PLANNED'},
+    {'key': 'BILL_DISCOUNT', 'title': 'Bill payment discounts', 'text': 'Use coins for money off a bill payment.', 'status': 'PLANNED'},
+    {'key': 'GIFT_VOUCHER', 'title': 'Gift vouchers', 'text': 'Swap coins for vouchers from partner brands.', 'status': 'PLANNED'},
+    {'key': 'EXCLUSIVE_OFFER', 'title': 'Exclusive Kredo offers', 'text': 'Members-only deals unlocked with coins.', 'status': 'PLANNED'},
+]
 
 
 class OfferError(Exception):
@@ -37,7 +61,55 @@ class OfferError(Exception):
 
 def settings():
     row = db.session.get(PlatformSettings, 'rewards')
-    return {**DEFAULTS, **(row.value if row and isinstance(row.value, dict) else {})}
+    s = {**DEFAULTS, **(row.value if row and isinstance(row.value, dict) else {})}
+    s['eligible_categories'] = [c for c in (s.get('eligible_categories') or []) if c in EARN_CATEGORIES]
+    return s
+
+
+def can_redeem(s=None):
+    s = s or settings()
+    return bool(s['enabled'] and s['redemption_enabled'])
+
+
+def eligible(bill_code, s=None):
+    """Does a payment of this bill type earn coins?"""
+    s = s or settings()
+    cat = fee_category(bill_code)
+    return cat not in NEVER_EARN and cat in s['eligible_categories']
+
+
+def coins_for(amount, s=None):
+    """Coins one payment earns before the monthly limit: whole coins only, capped per payment."""
+    s = s or settings()
+    pts = int((Decimal(str(amount)) / 100 * Decimal(str(s['points_per_100']))).to_integral_value(rounding=ROUND_DOWN))
+    return max(0, min(pts, int(s['max_points_per_payment'] or 0)))
+
+
+def month_start(now=None):
+    """Start of this calendar month in India, as naive UTC (how the database stores times)."""
+    ist = (now or utcnow()) + timedelta(hours=5, minutes=30)
+    return ist.replace(day=1, hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)
+
+
+def earned_this_month(user_id):
+    """Coins earned from payments this month, after any taken back for refunds."""
+    since = month_start()
+    earn = db.session.query(func.coalesce(func.sum(RewardLedger.points), 0)).filter(
+        RewardLedger.user_id == user_id, RewardLedger.kind == 'EARN', RewardLedger.created_at >= since).scalar() or 0
+    back = db.session.query(func.coalesce(func.sum(RewardLedger.points), 0)).filter(
+        RewardLedger.user_id == user_id, RewardLedger.kind == 'CLAWBACK', RewardLedger.ref_key.like('CLAWBACK:EARN:%'),
+        RewardLedger.created_at >= since).scalar() or 0
+    return max(0, int(earn) + int(back))
+
+
+def _notify(user_id, ref_key, title, body):
+    from portal.helpers.settlement import notify     # settlement imports this module
+    notify(user_id, 'REWARD', ref_key, title, body, '/dashboard/rewards?tab=history')
+
+
+def coins_label(n):
+    n = abs(int(n))
+    return f'{n:,} Kredo Coin' + ('' if n == 1 else 's')
 
 
 # ── ledger ──────────────────────────────────────────────────────────────────
@@ -83,7 +155,7 @@ def expire(user_id):
     now = utcnow()
     n = 0
     for r, left in lots(user_id):
-        if r.expires_at and r.expires_at <= now and post(user_id, 'EXPIRE', -left, f'EXPIRE:{r.reward_id}', 'Points expired'):
+        if r.expires_at and r.expires_at <= now and post(user_id, 'EXPIRE', -left, f'EXPIRE:{r.reward_id}', 'Kredo Coins expired'):
             n += left
     return n
 
@@ -157,7 +229,7 @@ def points_for(user_id, quote, already=Decimal('0')):
     s = settings()
     value = Decimal(str(s['point_value_inr']))
     room = quote.charges - already
-    if not s['enabled'] or value <= 0 or room <= 0:
+    if not can_redeem(s) or value <= 0 or room <= 0:
         return 0, Decimal('0.00')
     have = balance(user_id)
     if have < int(s['min_redeem_points']):
@@ -212,27 +284,44 @@ def collected(user_id, txn_ref):
 
 
 def paid(user_id, txn_ref, amount, category_name):
-    """The bill is paid: earn points, confirm the coupon, reward the referral. Safe to call repeatedly."""
+    """The bill is collected and delivered (verified by the server): earn coins, confirm the coupon, reward the
+    referral. Safe to call repeatedly. The customer gets their own "coins credited" notice, so this returns 0 and
+    the payment notice does not repeat it."""
     s = settings()
     r = OfferRedemptions.query.filter_by(txn_ref=txn_ref, status='HELD').first()
     if r:
         r.status = 'REDEEMED'
-        if r.points:
-            post(user_id, 'PROMO', r.points, f'PROMO:{txn_ref}', f'Offer bonus: {r.offer.title}', txn_ref, _expiry())
+        if r.points and post(user_id, 'PROMO', r.points, f'PROMO:{txn_ref}', f'Offer bonus: {r.offer.title}', txn_ref, _expiry()):
+            _notify(user_id, f'COINS:PROMO:{txn_ref}', f'{coins_label(r.points)} credited', f'Offer bonus: {r.offer.title}.')
     if not s['enabled']:
         return 0
-    pts = min(int(Decimal(amount) / 100 * Decimal(str(s['points_per_100']))), int(s['max_points_per_payment']))
-    earned = post(user_id, 'EARN', pts, f'EARN:{txn_ref}', f'{category_name} payment', txn_ref, _expiry()) if pts > 0 else False
+    txn = BillPayments.query.filter_by(receipt_number=txn_ref, user_id=user_id).first()
+    if (txn is None or txn.status != PaymentStatus.SUCCESS or txn.fulfilment_status != FulfilmentStatus.SUCCESS
+            or not eligible(txn.category_code, s)):
+        _referral_reward(user_id, Decimal(amount), s)
+        return 0
+    if RewardLedger.query.filter_by(ref_key=f'EARN:{txn_ref}').first() is None:
+        pts = coins_for(amount, s)
+        month_cap = int(s['max_points_per_month'] or 0)
+        if month_cap:
+            pts = min(pts, max(0, month_cap - earned_this_month(user_id)))
+        if pts > 0 and post(user_id, 'EARN', pts, f'EARN:{txn_ref}', f'{category_name} payment', txn_ref, _expiry()):
+            _notify(user_id, f'COINS:{txn_ref}', f'{coins_label(pts)} credited',
+                    f'For your {category_name.lower()} payment of ₹{Decimal(amount):,.2f}.')
     _referral_reward(user_id, Decimal(amount), s)
-    return pts if earned else 0
+    return 0
 
 
 def refunded(user_id, txn_ref):
-    """A paid bill was refunded in full: take back what it earned."""
+    """A paid bill was refunded in full: take back what it earned (once)."""
+    back = 0
     for kind in ('EARN', 'PROMO', 'SCRATCH'):
         e = RewardLedger.query.filter_by(ref_key=f'{kind}:{txn_ref}').first()
-        if e:
-            post(user_id, 'CLAWBACK', -e.points, f'CLAWBACK:{kind}:{txn_ref}', f'Payment {txn_ref} was refunded', txn_ref)
+        if e and post(user_id, 'CLAWBACK', -e.points, f'CLAWBACK:{kind}:{txn_ref}', f'Payment {txn_ref} was refunded', txn_ref):
+            back += e.points
+    if back:
+        _notify(user_id, f'COINS:BACK:{txn_ref}', f'{coins_label(back)} taken back',
+                f'Payment {txn_ref} was refunded, so the coins it earned were removed.')
 
 
 # ── referrals ───────────────────────────────────────────────────────────────
@@ -285,8 +374,12 @@ def _referral_reward(user_id, amount, s):
         return
     owner = db.session.get(Users, ref.referrer_id)
     if owner is not None and owner.status == 'ACTIVE':
-        post(ref.referrer_id, 'REFERRAL', int(s['referrer_points']), f'REFERRAL:{ref.referral_id}:A', 'A friend you referred paid a bill',
-             expires_at=_expiry())
-    post(user_id, 'REFERRAL', int(s['referee_points']), f'REFERRAL:{ref.referral_id}:B', 'Welcome reward for joining with a code',
-         expires_at=_expiry())
+        if post(ref.referrer_id, 'REFERRAL', int(s['referrer_points']), f'REFERRAL:{ref.referral_id}:A', 'A friend you referred paid a bill',
+                expires_at=_expiry()):
+            _notify(ref.referrer_id, f'COINS:REFERRAL:{ref.referral_id}:A', f"{coins_label(s['referrer_points'])} credited",
+                    'A friend you invited paid their first bill.')
+    if post(user_id, 'REFERRAL', int(s['referee_points']), f'REFERRAL:{ref.referral_id}:B', 'Welcome reward for joining with a code',
+            expires_at=_expiry()):
+        _notify(user_id, f'COINS:REFERRAL:{ref.referral_id}:B', f"{coins_label(s['referee_points'])} credited",
+                'Your welcome reward for joining with a friend\'s code.')
     ref.status, ref.rewarded_at = 'REWARDED', utcnow()
