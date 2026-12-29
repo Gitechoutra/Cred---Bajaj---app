@@ -233,6 +233,7 @@ void main() {
       'press-edit-loan': ('/dashboard/tracked/${ids['loan']}', ['Edit']),
       'press-add-score': ('/dashboard/insights', ['Add score']),
       'press-filters': ('/dashboard/history', ['Filters']),
+      'press-download': ('/dashboard/history', ['Download']),
       'press-reward-history': ('/dashboard/rewards', ['Rewards history']),
       'press-earn-coins': ('/dashboard/rewards', ['Earn Coins']),
       'press-pay-sheet': ('/dashboard', ['Pay']),

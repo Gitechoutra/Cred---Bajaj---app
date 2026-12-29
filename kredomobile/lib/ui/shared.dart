@@ -15,18 +15,29 @@ import 'kit.dart';
 import 'parts.dart';
 
 // ── Files ──
-String _mime(String name) => name.endsWith('.pdf') ? 'application/pdf' : name.endsWith('.csv') ? 'text/csv' : 'application/octet-stream';
+String _mime(String name) => name.endsWith('.pdf')
+    ? 'application/pdf'
+    : name.endsWith('.csv')
+        ? 'text/csv'
+        : name.endsWith('.xlsx')
+            ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            : 'application/octet-stream';
 
 /// Downloads a file from the server and lets the customer choose where to keep it.
-Future<void> saveFromServer(String path, String name) async {
+Future<bool> saveFromServer(String path, String name, {String? saved}) async {
   final r = await auth.file(path);
   final bytes = r.bytes;
-  if (!r.result.ok || bytes == null) return toast('error', r.result.message);
+  if (!r.result.ok || bytes == null) {
+    toast('error', r.result.message);
+    return false;
+  }
   try {
     final where = await FilePicker.saveFile(fileName: name, bytes: bytes, mimeType: _mime(name));
-    if (where != null) toast('success', '$name saved.');
+    if (where != null) toast('success', saved ?? '$name saved.');
+    return where != null;
   } catch (_) {
     toast('error', "The file couldn't be saved on this phone.");
+    return false;
   }
 }
 
@@ -63,6 +74,49 @@ class _DownloadButtonState extends State<DownloadButton> {
         await saveFromServer(widget.path, widget.name);
         if (mounted) setState(() => busy = false);
       });
+}
+
+/// One Download button for the transaction history: a sheet offers Excel or CSV of exactly what the list shows (same filters).
+class ExportButton extends StatefulWidget {
+  final String query;
+  final int count;
+  final bool filtered;
+  const ExportButton({super.key, required this.query, required this.count, this.filtered = false});
+  @override
+  State<ExportButton> createState() => _ExportButtonState();
+}
+
+class _ExportButtonState extends State<ExportButton> {
+  static const _formats = [
+    ('xlsx', 'Excel (.xlsx)', 'Formatted report with dates and ₹\u00a0amounts', LucideIcons.fileSpreadsheet),
+    ('csv', 'CSV (.csv)', 'Plain data for Excel, Google Sheets or any app', LucideIcons.fileText),
+  ];
+  bool busy = false;
+
+  Future<void> _pick() async {
+    final n = widget.count;
+    final what = '$n transaction${n == 1 ? '' : 's'}';
+    final fmt = await showSheet<String>(context,
+        title: 'Download transactions',
+        subtitle: '$what · ${widget.filtered ? "matching what's shown" : 'your full history'}',
+        builder: (sheet) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (key, label, text, icon) in _formats)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: LineItem(key: ValueKey('export-$key'), leading: IconTile(icon, size: 42), title: label, sub: text, onTap: () => Navigator.pop(sheet, key)),
+                ),
+            ]));
+    if (fmt == null || !mounted) return;
+    setState(() => busy = true);
+    final day = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30)).toIso8601String().substring(0, 10);
+    await saveFromServer('/transactions/export?format=$fmt${widget.query.isEmpty ? '' : '&${widget.query}'}', 'kredo-transactions-$day.$fmt',
+        saved: '${fmt == 'xlsx' ? 'Excel' : 'CSV'} file saved with $what.');
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => KButton('Download',
+      kind: 'secondary', small: true, icon: LucideIcons.download, trailing: LucideIcons.chevronDown, loading: busy, onTap: widget.count > 0 ? _pick : null);
 }
 
 // ── Money lines ──

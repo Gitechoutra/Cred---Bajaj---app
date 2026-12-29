@@ -807,10 +807,16 @@ class _TransactionsState extends State<Transactions> with Loads {
       SearchField(value: f['q'] ?? '', placeholder: 'Search merchant, category or amount', onChanged: (v) => set('q', v)),
       const Gap(10),
       Row(children: [
-        KButton('Filters${active > 0 ? ' ($active)' : ''}', kind: 'secondary', small: true, icon: LucideIcons.slidersHorizontal, onTap: () => setState(() => open = !open)),
-        const Gap(8),
-        DownloadButton(path: '/transactions/export${q.isEmpty ? '' : '?$q'}', name: 'kredo-transactions.csv', label: 'CSV', icon: LucideIcons.download, small: true, enabled: rows.isNotEmpty),
-        const Spacer(),
+        // Filters and Download wrap onto two lines on a small phone with large text.
+        Expanded(
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            KButton('Filters${active > 0 ? ' ($active)' : ''}', kind: 'secondary', small: true, icon: LucideIcons.slidersHorizontal, onTap: () => setState(() => open = !open)),
+            ExportButton(
+                query: q,
+                count: rows.isEmpty ? 0 : (toNum(d?['total']) ?? rows.length).toInt(),
+                filtered: active > 0 || (f['q'] ?? '').trim().isNotEmpty || view != 'all' || widget.kind.isNotEmpty || widget.cardId.isNotEmpty),
+          ]),
+        ),
         Semantics(
           button: true,
           label: layout == 'list' ? 'Group by category' : 'Show as a list',

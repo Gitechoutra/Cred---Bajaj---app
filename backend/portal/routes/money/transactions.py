@@ -1,16 +1,16 @@
-"""Every transaction of the customer: list, one, CSV export, PDF receipt."""
+"""Every transaction of the customer: list, one, export (Excel or CSV), PDF receipt."""
 
 import csv
 import io
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from fastapi import Depends, Request
 from fastapi.responses import Response
 
-from portal.helpers import receipt_pdf, settlement
+from portal.helpers import receipt_pdf, settlement, xlsx
 from portal.helpers.auth import Auth, auth_required
-from portal.helpers.dates import IST
+from portal.helpers.dates import IST, today_ist
 from portal.helpers.responses import fail, ok, server_error
 from portal.helpers.transactions import KINDS, STATUSES, collect, find, matches, public
 from portal.models.linked_cards import LinkedCards
@@ -87,26 +87,70 @@ def _cell(v):
     return "'" + v if v[:1] in ('=', '+', '-', '@', '\t', '\r') else v
 
 
-@router.get('/transactions/export', summary='Download my transactions (CSV)', description='Same filters as GET /transactions.',
-            dependencies=[rate_limit('10 per minute')])
+METHODS = {'credit_card': 'Credit card', 'debit_card': 'Debit card', 'card': 'Card', 'upi': 'UPI', 'upi_app': 'UPI app',
+           'net_banking': 'Net banking', 'netbanking': 'Net banking', 'wallet': 'Wallet', 'paid_to_lender': 'Paid to lender',
+           'emi': 'Card EMI', 'cardless_emi': 'Cardless EMI', 'pay_later': 'Pay later', 'paylater': 'Pay later'}
+CARD_METHODS = ('credit_card', 'debit_card', 'card', 'emi')
+
+
+def method_label(x):
+    """How it was paid, in words. A card shows only its last 4 digits."""
+    code = (x.get('method') or '').lower()
+    name = METHODS.get(code) or code.replace('_', ' ').capitalize() or '—'
+    return f"{name} •••• {x['card_last4']}" if x.get('card_last4') and code in CARD_METHODS else name
+
+
+# The export's columns, the same in Excel and CSV: (header, Excel kind, Excel width)
+EXPORT_COLUMNS = [
+    ('Transaction ID', xlsx.TEXT, 22), ('Date & time (IST)', xlsx.DATETIME, 20), ('Description', xlsx.TEXT, 42),
+    ('Category', xlsx.TEXT, 18), ('Type', xlsx.TEXT, 20), ('Payment method', xlsx.TEXT, 22),
+    ('Amount (₹)', xlsx.MONEY, 14), ('Platform fee (₹)', xlsx.MONEY, 15), ('Provider charge (₹)', xlsx.MONEY, 17),
+    ('Tax on fee (₹)', xlsx.MONEY, 14), ('Discount (₹)', xlsx.MONEY, 13), ('Total amount (₹)', xlsx.MONEY, 16),
+    ('Status', xlsx.TEXT, 18), ('Payment reference', xlsx.TEXT, 26), ('Biller / bank reference', xlsx.TEXT, 24),
+    ('Refund', xlsx.TEXT, 16), ('Failure reason', xlsx.TEXT, 36)]
+
+
+def export_row(x):
+    """One transaction as export values, in EXPORT_COLUMNS order. Never a full card number or any secret."""
+    # UPI hand-offs and recorded loan payments have no payment ID: their Kredo reference (upi-…, loan-…) stands in.
+    return [x['transaction_id'] or x['id'], (x['_at'] + IST).replace(microsecond=0), ' · '.join(p for p in (x['title'], x['subtitle']) if p),
+            x['category_name'], x['kind_label'], method_label(x), x['amount'], x['fee'], x['provider_charge'], x['tax'], x['discount'],
+            x['total'], x['status_label'], x['provider_ref'], x['biller_ref'],
+            x['refund_status'].replace('_', ' ').capitalize() if x['refund_status'] not in (None, 'NONE') else '', x['failure_reason']]
+
+
+def _csv_value(v):
+    if isinstance(v, datetime):
+        return f'{v:%Y-%m-%d %H:%M}'
+    return _cell(v)
+
+
+@router.get('/transactions/export', summary='Download my transactions (Excel or CSV)',
+            description='Same filters as GET /transactions. format=csv (default) or xlsx.', dependencies=[rate_limit('10 per minute')])
 def export(request: Request, auth: Auth = Depends(auth_required)):
     try:
         what, how, err = _args(request, auth.user)
         if err:
             return err
+        fmt = (request.query_params.get('format') or 'csv').lower()
+        if fmt not in ('csv', 'xlsx'):
+            return fail('Choose Excel or CSV.', 400, code='VALIDATION_ERROR')
+        rows = [export_row(x) for x in collect(auth.user.user_id, **what) if matches(x, **how)]
+        if not rows:
+            return fail('There are no transactions to download.', 404, code='NO_TRANSACTIONS')
+        name = f'kredo-transactions-{today_ist():%Y-%m-%d}.{fmt}'
+        headers = {'Content-Disposition': f'attachment; filename="{name}"', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'}
+        if fmt == 'xlsx':
+            body = xlsx.build(EXPORT_COLUMNS, rows, sheet='Transactions', title=f"{config['APP_NAME']} transactions",
+                              strong=('Total amount (₹)',))
+            return Response(content=body, headers=headers,
+                            media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         buf = io.StringIO()
         w = csv.writer(buf)
-        w.writerow(['Date (IST)', 'Transaction ID', 'Type', 'Category', 'Details', 'Amount', 'Platform fee', 'Provider charge', 'Tax', 'Discount',
-                    'Total', 'Status', 'Method', 'Card', 'Provider reference', 'Biller / bank reference', 'Refund', 'Failure reason'])
-        for x in collect(auth.user.user_id, **what):
-            if matches(x, **how):
-                w.writerow([_cell(v) for v in (
-                    f"{x['_at'] + IST:%Y-%m-%d %H:%M}", x['transaction_id'], x['kind_label'], x['category_name'],
-                    f"{x['title']} · {x['subtitle']}", x['amount'], x['fee'], x['provider_charge'], x['tax'], x['discount'], x['total'],
-                    x['status_label'], x['method'], f"•••• {x['card_last4']}" if x['card_last4'] else '', x['provider_ref'], x['biller_ref'],
-                    x['refund_status'] if x['refund_status'] not in (None, 'NONE') else '', x['failure_reason'])])
-        return Response(content='﻿' + buf.getvalue(), media_type='text/csv; charset=utf-8', headers={
-            'Content-Disposition': 'attachment; filename="kredo-transactions.csv"', 'Cache-Control': 'private, no-store'})
+        w.writerow([h for h, _, _ in EXPORT_COLUMNS])
+        w.writerows([_csv_value(v) for v in row] for row in rows)
+        # The byte-order mark makes Excel read ₹ and • correctly; Google Sheets ignores it.
+        return Response(content='\ufeff' + buf.getvalue(), media_type='text/csv; charset=utf-8', headers=headers)
     except Exception:
         return server_error(logger, 'transactions/export')
 
